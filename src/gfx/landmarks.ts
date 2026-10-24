@@ -1,0 +1,557 @@
+// Procedural landmarks per track (stylised, original geometry — no external models).
+import * as THREE from 'three';
+import type { Track } from '../game/track';
+
+type HeightFn = (x: number, z: number) => number;
+type Rand = () => number;
+
+const mats = new Map<string, THREE.MeshStandardMaterial>();
+function mat(color: number, o: { rough?: number; metal?: number; emissive?: number; ei?: number } = {}): THREE.MeshStandardMaterial {
+  const key = `${color}:${o.rough}:${o.metal}:${o.emissive}:${o.ei}`;
+  let m = mats.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.8, metalness: o.metal ?? 0, emissive: o.emissive ?? 0, emissiveIntensity: o.ei ?? 1 });
+    mats.set(key, m);
+  }
+  return m;
+}
+
+function mesh(geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
+  const me = new THREE.Mesh(geo, m);
+  me.position.set(x, y, z);
+  me.castShadow = true;
+  me.receiveShadow = true;
+  return me;
+}
+
+/** Point beside the track at lap distance s, `off` meters beyond the barrier. */
+function beside(track: Track, s: number, side: number, off: number): { p: THREE.Vector3; yaw: number } {
+  const i = track.indexAt(s);
+  const p = track.sample(s, side * (track.wallAt(i) + off));
+  const t = track.tangents[i];
+  return { p, yaw: Math.atan2(t.x, t.z) };
+}
+
+function sectorRange(track: Track, name: string): [number, number] {
+  const idx = track.def.sectors.findIndex((s) => s.name === name);
+  let a = -1, b = -1;
+  for (let i = 0; i < track.sectorAt.length; i++) if (track.sectorAt[i] === idx) { if (a < 0) a = track.dist[i]; b = track.dist[i]; }
+  return a < 0 ? [0, track.length * 0.3] : [a, b];
+}
+
+/** A clear spot far from every part of the loop (for big landmarks). */
+function farSpot(track: Track, s: number, side: number, off: number, minClear = 40): { p: THREE.Vector3; yaw: number } {
+  for (let k = 0; k < 8; k++) {
+    const b = beside(track, s, side, off + k * 25);
+    const h = track.query(b.p.x, b.p.z);
+    if (Math.abs(h.lateral) > track.wallAt(h.index) + minClear) return b;
+  }
+  return beside(track, s, side, off + 220);
+}
+
+function ground(g: THREE.Object3D, h: HeightFn, p: THREE.Vector3, yaw = 0): THREE.Object3D {
+  g.position.set(p.x, h(p.x, p.z), p.z);
+  g.rotation.y = yaw;
+  return g;
+}
+
+// ---------- builders ----------
+
+function maqamEchahid(): THREE.Group {
+  const g = new THREE.Group();
+  const concrete = mat(0xe8e2d6, { rough: 0.7 });
+  // Three palm leaves rising and leaning together.
+  const leaf = new THREE.Shape();
+  leaf.moveTo(-4, 0);
+  leaf.bezierCurveTo(-4.5, 14, -2.5, 30, 0, 44);
+  leaf.bezierCurveTo(1.2, 30, 3, 14, 3, 0);
+  leaf.lineTo(-4, 0);
+  const geo = new THREE.ExtrudeGeometry(leaf, { depth: 1.4, bevelEnabled: true, bevelSize: 0.4, bevelThickness: 0.4, bevelSegments: 2, curveSegments: 18 });
+  for (let k = 0; k < 3; k++) {
+    const holder = new THREE.Group();
+    holder.rotation.y = (k / 3) * Math.PI * 2;
+    const m = mesh(geo, concrete, 0, 0, 5.5);
+    m.rotation.x = -0.12;
+    holder.add(m);
+    g.add(holder);
+  }
+  g.add(mesh(new THREE.CylinderGeometry(3, 3.6, 4, 24), concrete, 0, 40, 0));
+  g.add(mesh(new THREE.SphereGeometry(2.4, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), concrete, 0, 42, 0));
+  // Plaza and eternal flame.
+  g.add(mesh(new THREE.CylinderGeometry(24, 24, 0.6, 48), mat(0xd8cfbf), 0, 0.3, 0));
+  g.add(mesh(new THREE.ConeGeometry(0.9, 2.6, 12), mat(0xff8a1f, { emissive: 0xff5a00, ei: 2.2 }), 0, 1.9, 0));
+  return g;
+}
+
+function crane(): THREE.Group {
+  const g = new THREE.Group();
+  const yellow = mat(0xffb01f, { rough: 0.5, metal: 0.3 });
+  for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) g.add(mesh(new THREE.BoxGeometry(0.8, 26, 0.8), yellow, x, 13, z));
+  g.add(mesh(new THREE.BoxGeometry(8, 1.5, 8), yellow, 0, 26, 0));
+  const boom = mesh(new THREE.BoxGeometry(1.2, 1.2, 34), yellow, 0, 27.5, -10);
+  g.add(boom);
+  g.add(mesh(new THREE.BoxGeometry(4, 3, 4), mat(0x2b2b3a), 0, 28.5, 4));
+  return g;
+}
+
+function containerStack(rand: Rand): THREE.Group {
+  const g = new THREE.Group();
+  const colors = [0xd23b2b, 0x1f6bd9, 0x2fa84f, 0xffb01f, 0x8a3fd9, 0xe8e8e8];
+  for (let x = 0; x < 3; x++) for (let y = 0; y < 1 + Math.floor(rand() * 3); y++) {
+    g.add(mesh(new THREE.BoxGeometry(2.6, 2.6, 6), mat(colors[Math.floor(rand() * colors.length)], { rough: 0.6, metal: 0.2 }), x * 2.8, 1.3 + y * 2.6, 0));
+  }
+  return g;
+}
+
+function cubeHouse(rand: Rand, palette: number[], domeColor?: number): THREE.Group {
+  const g = new THREE.Group();
+  const w = 4 + rand() * 4, d = 4 + rand() * 4, h = 3 + rand() * 6;
+  const c = palette[Math.floor(rand() * palette.length)];
+  g.add(mesh(new THREE.BoxGeometry(w, h, d), mat(c, { rough: 0.9 }), 0, h / 2, 0));
+  if (rand() < 0.5) g.add(mesh(new THREE.BoxGeometry(w * 0.6, h * 0.5, d * 0.6), mat(c, { rough: 0.9 }), w * 0.15, h + h * 0.25, 0));
+  // Windows/doors.
+  const dark = mat(0x2a4a7a, { rough: 0.4 });
+  g.add(mesh(new THREE.BoxGeometry(1, 1.4, 0.1), dark, -w * 0.2, h * 0.55, d / 2 + 0.05));
+  g.add(mesh(new THREE.BoxGeometry(1, 2, 0.1), domeColor !== undefined ? mat(domeColor) : dark, w * 0.2, 1, d / 2 + 0.05));
+  if (domeColor !== undefined && rand() < 0.35) g.add(mesh(new THREE.SphereGeometry(Math.min(w, d) * 0.35, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(domeColor, { rough: 0.4 }), 0, h, 0));
+  return g;
+}
+
+function tower(height: number, color: number, segments = 4): THREE.Group {
+  // Lattice-style tapered tower (Tokyo Tower / Paris-like).
+  const g = new THREE.Group();
+  const m = mat(color, { rough: 0.5, metal: 0.4 });
+  const leg = new THREE.CylinderGeometry(0.5, 1, height, 6);
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const lm = mesh(leg, m, Math.cos(a) * height * 0.09, height / 2, Math.sin(a) * height * 0.09);
+    lm.rotation.z = Math.cos(a) * 0.17;
+    lm.rotation.x = -Math.sin(a) * 0.17;
+    g.add(lm);
+  }
+  for (let i = 1; i <= segments; i++) {
+    const y = (i / (segments + 1)) * height;
+    const r = height * 0.18 * (1 - y / height) + 0.8;
+    g.add(mesh(new THREE.BoxGeometry(r * 2, 0.8, r * 2), m, 0, y, 0));
+  }
+  g.add(mesh(new THREE.CylinderGeometry(0.2, 0.6, height * 0.25, 6), m, 0, height * 1.1, 0));
+  return g;
+}
+
+function mountain(rand: Rand, h: number, color: number, snowCap: boolean): THREE.Group {
+  const g = new THREE.Group();
+  const geo = new THREE.ConeGeometry(h * 0.9, h, 7 + Math.floor(rand() * 4), 3);
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) < h / 2 - 1) { pos.setX(i, pos.getX(i) * (0.85 + rand() * 0.3)); pos.setZ(i, pos.getZ(i) * (0.85 + rand() * 0.3)); }
+  geo.computeVertexNormals();
+  g.add(mesh(geo, mat(color, { rough: 1 }), 0, h / 2, 0));
+  if (snowCap) g.add(mesh(new THREE.ConeGeometry(h * 0.33, h * 0.36, 9), mat(0xffffff, { rough: 0.6 }), 0, h * 0.83, 0));
+  return g;
+}
+
+function mesa(rand: Rand, color: number): THREE.Group {
+  const g = new THREE.Group();
+  const h = 40 + rand() * 50, r = 30 + rand() * 40;
+  g.add(mesh(new THREE.CylinderGeometry(r, r * 1.25, h, 9), mat(color, { rough: 1 }), 0, h / 2, 0));
+  g.add(mesh(new THREE.CylinderGeometry(r * 1.02, r, 4, 9), mat(new THREE.Color(color).multiplyScalar(1.15).getHex(), { rough: 1 }), 0, h + 1, 0));
+  return g;
+}
+
+function pyramid(size: number): THREE.Mesh {
+  const m = mesh(new THREE.ConeGeometry(size * 0.75, size, 4), mat(0xe0b878, { rough: 0.95 }), 0, size / 2, 0);
+  m.rotation.y = Math.PI / 4;
+  return m;
+}
+
+function obelisk(h: number): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.9, 1.3, h, 4), mat(0xd8b070), 0, h / 2, 0));
+  g.add(mesh(new THREE.ConeGeometry(1.0, 2, 4), mat(0xffd23f, { metal: 0.6, rough: 0.3 }), 0, h + 1, 0));
+  return g;
+}
+
+function colosseum(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xd9b88a, { rough: 0.95 });
+  const ring = new THREE.CylinderGeometry(38, 40, 26, 48, 1, true, 0, Math.PI * 1.5);
+  const m = mesh(ring, stone, 0, 13, 0);
+  (m.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+  g.add(m);
+  const arch = new THREE.BoxGeometry(3, 5, 2.4);
+  const dark = mat(0x5a4632);
+  for (let lvl = 0; lvl < 3; lvl++) for (let k = 0; k < 36; k++) {
+    const a = (k / 48) * Math.PI * 2;
+    if (a > Math.PI * 1.5) continue;
+    const am = mesh(arch, dark, Math.cos(a) * 40.2, 4 + lvl * 8, Math.sin(a) * 40.2);
+    am.rotation.y = -a;
+    g.add(am);
+  }
+  return g;
+}
+
+function greatWall(track: Track, h: HeightFn, rand: Rand): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xb8a888, { rough: 0.95 });
+  for (let k = 0; k < 26; k++) {
+    const s = (k / 26) * track.length;
+    const b = beside(track, s, k % 2 ? 1 : -1, 28 + rand() * 20);
+    const seg = mesh(new THREE.BoxGeometry(5, 6, 26), stone);
+    seg.position.set(b.p.x, h(b.p.x, b.p.z) + 3, b.p.z);
+    seg.rotation.y = b.yaw;
+    g.add(seg);
+    if (k % 4 === 0) {
+      const t = mesh(new THREE.BoxGeometry(8, 11, 8), stone);
+      t.position.set(b.p.x, h(b.p.x, b.p.z) + 5.5, b.p.z);
+      g.add(t);
+    }
+  }
+  return g;
+}
+
+function pagoda(): THREE.Group {
+  const g = new THREE.Group();
+  const red = mat(0xc8302b), roof = mat(0x2b4a3a, { rough: 0.6 });
+  for (let i = 0; i < 5; i++) {
+    const r = 7 - i * 1.1;
+    g.add(mesh(new THREE.BoxGeometry(r * 1.4, 3.2, r * 1.4), red, 0, 1.6 + i * 4.2, 0));
+    g.add(mesh(new THREE.ConeGeometry(r * 1.4, 1.6, 4), roof, 0, 3.8 + i * 4.2, 0).rotateY(Math.PI / 4));
+  }
+  return g;
+}
+
+function torii(): THREE.Group {
+  const g = new THREE.Group();
+  const red = mat(0xe83a2b, { rough: 0.5 });
+  for (const x of [-4, 4]) g.add(mesh(new THREE.CylinderGeometry(0.5, 0.6, 9, 10), red, x, 4.5, 0));
+  g.add(mesh(new THREE.BoxGeometry(12, 0.9, 1.1), red, 0, 9.2, 0));
+  g.add(mesh(new THREE.BoxGeometry(10, 0.6, 0.8), red, 0, 7.6, 0));
+  return g;
+}
+
+function neonSign(rand: Rand): THREE.Group {
+  const g = new THREE.Group();
+  const cols = [0xff3fa4, 0x2fe0ff, 0xffe14d, 0x7dff6a, 0xb45cff];
+  const c = cols[Math.floor(rand() * cols.length)];
+  const h = 10 + rand() * 18;
+  const w = 8 + rand() * 6, d = 8 + rand() * 6;
+  g.add(mesh(new THREE.BoxGeometry(w, h, d), mat(0x2a2f50, { rough: 0.5 }), 0, h / 2, 0));
+  // Lit windows and a big neon sign on the track-facing side.
+  for (let y = 2; y < h - 2; y += 3) g.add(mesh(new THREE.BoxGeometry(w * 0.8, 0.8, 0.1), mat(0xfff0c0, { emissive: 0xffe0a0, ei: 0.8 }), 0, y, d / 2 + 0.05));
+  for (let i = 0; i < 3; i++) g.add(mesh(new THREE.BoxGeometry(w * 0.9, 1.4, 0.3), mat(c, { emissive: c, ei: 3.5 }), 0, h * (0.35 + i * 0.22), d / 2 + 0.3));
+  g.add(mesh(new THREE.BoxGeometry(0.4, h * 0.5, w * 0.5), mat(c, { emissive: c, ei: 3 }), w / 2 + 0.3, h * 0.6, 0));
+  return g;
+}
+
+function skyscraper(rand: Rand, tint: number): THREE.Group {
+  const g = new THREE.Group();
+  const h = 50 + rand() * 90, w = 12 + rand() * 10;
+  const glass = mat(tint, { rough: 0.15, metal: 0.8 });
+  g.add(mesh(new THREE.BoxGeometry(w, h, w), glass, 0, h / 2, 0));
+  g.add(mesh(new THREE.BoxGeometry(w * 0.7, h * 0.2, w * 0.7), glass, 0, h + h * 0.1, 0));
+  return g;
+}
+
+function needleTower(): THREE.Group {
+  const g = new THREE.Group();
+  const glass = mat(0xc8d8e8, { rough: 0.1, metal: 0.9 });
+  for (let i = 0; i < 6; i++) g.add(mesh(new THREE.CylinderGeometry(7 - i, 8 - i, 40, 6), glass, 0, 20 + i * 40, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.3, 1.5, 60, 6), glass, 0, 270, 0));
+  return g;
+}
+
+function sailHotel(): THREE.Group {
+  const g = new THREE.Group();
+  const sail = new THREE.Shape();
+  sail.moveTo(0, 0); sail.quadraticCurveTo(26, 40, 4, 110); sail.lineTo(0, 110); sail.lineTo(0, 0);
+  const m = mesh(new THREE.ExtrudeGeometry(sail, { depth: 18, bevelEnabled: false, curveSegments: 20 }), mat(0xf4f6fa, { rough: 0.3 }));
+  m.position.z = -9;
+  g.add(m);
+  g.add(mesh(new THREE.BoxGeometry(3, 115, 3), mat(0xd0d6e0, { metal: 0.6 }), 0, 57, 0));
+  return g;
+}
+
+function archTower(): THREE.Group {
+  // Tall tapered tower with an arch cut-out near the top.
+  const g = new THREE.Group();
+  const glass = mat(0x8fb4d0, { rough: 0.12, metal: 0.85 });
+  g.add(mesh(new THREE.BoxGeometry(22, 150, 14), glass, 0, 75, 0));
+  g.add(mesh(new THREE.TorusGeometry(10, 2.2, 10, 24, Math.PI), mat(0xd0d6e0, { metal: 0.8, rough: 0.2 }), 0, 158, 0));
+  for (const x of [-9, 9]) g.add(mesh(new THREE.BoxGeometry(4, 16, 14), glass, x, 158, 0));
+  return g;
+}
+
+function clockTower(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xc8b48a, { rough: 0.9 });
+  g.add(mesh(new THREE.BoxGeometry(10, 60, 10), stone, 0, 30, 0));
+  g.add(mesh(new THREE.BoxGeometry(12, 12, 12), stone, 0, 66, 0));
+  for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const face = mesh(new THREE.CircleGeometry(4.2, 32), mat(0xfff6d8, { emissive: 0xfff2c0, ei: 0.4 }));
+    face.position.set(Math.sin(r) * 6.05, 66, Math.cos(r) * 6.05);
+    face.rotation.y = r;
+    g.add(face);
+  }
+  g.add(mesh(new THREE.ConeGeometry(8.5, 22, 4), mat(0x3a4a5a, { rough: 0.6 }), 0, 83, 0).rotateY(Math.PI / 4));
+  return g;
+}
+
+function castle(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xa8a090, { rough: 0.95 });
+  g.add(mesh(new THREE.BoxGeometry(40, 16, 30), stone, 0, 8, 0));
+  for (const [x, z] of [[-20, -15], [20, -15], [-20, 15], [20, 15]]) {
+    g.add(mesh(new THREE.CylinderGeometry(5, 5.5, 26, 16), stone, x, 13, z));
+    g.add(mesh(new THREE.ConeGeometry(6, 9, 16), mat(0x3a5a8a), x, 30.5, z));
+  }
+  g.add(mesh(new THREE.BoxGeometry(14, 30, 14), stone, 0, 15, 0));
+  return g;
+}
+
+function windmill(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(2.5, 3.5, 12, 12), mat(0xf4f0e8), 0, 6, 0));
+  g.add(mesh(new THREE.ConeGeometry(3.2, 3, 12), mat(0x8a5a3a), 0, 13.5, 0));
+  const blades = new THREE.Group();
+  blades.position.set(0, 11, 3.3);
+  for (let k = 0; k < 4; k++) {
+    const b = mesh(new THREE.BoxGeometry(1.2, 9, 0.2), mat(0xffffff), 0, 4.5, 0);
+    const holder = new THREE.Group();
+    holder.rotation.z = (k / 4) * Math.PI * 2;
+    holder.add(b);
+    blades.add(holder);
+  }
+  blades.userData.spin = 0.8;
+  g.add(blades);
+  return g;
+}
+
+function yurt(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(4, 4, 3, 20), mat(0xf4ecdc), 0, 1.5, 0));
+  g.add(mesh(new THREE.ConeGeometry(4.4, 2.4, 20), mat(0xe8dcc0), 0, 4.2, 0));
+  g.add(mesh(new THREE.BoxGeometry(1.4, 2, 0.2), mat(0xc8302b), 0, 1, 4.05));
+  return g;
+}
+
+function lighthouse(): THREE.Group {
+  const g = new THREE.Group();
+  for (let i = 0; i < 6; i++) g.add(mesh(new THREE.CylinderGeometry(2.6 - i * 0.15, 2.8 - i * 0.15, 4, 16), mat(i % 2 ? 0xffffff : 0xd21f2b), 0, 2 + i * 4, 0));
+  g.add(mesh(new THREE.CylinderGeometry(1.6, 1.6, 2.6, 12), mat(0xfff4b0, { emissive: 0xfff0a0, ei: 2 }), 0, 25.3, 0));
+  g.add(mesh(new THREE.ConeGeometry(2.2, 2.4, 12), mat(0x2b2b3a), 0, 27.8, 0));
+  return g;
+}
+
+function bullRing(): THREE.Group {
+  const g = new THREE.Group();
+  const m = mesh(new THREE.CylinderGeometry(26, 27, 12, 40, 1, true), mat(0xe8d8b8, { rough: 0.9 }), 0, 6, 0);
+  (m.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+  g.add(m);
+  g.add(mesh(new THREE.TorusGeometry(26.5, 0.8, 8, 40), mat(0xb83a2a), 0, 12, 0).rotateX(Math.PI / 2));
+  return g;
+}
+
+function volcano(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(22, 110, 120, 18, 1, true), mat(0x4a4a4a, { rough: 1 }), 0, 60, 0));
+  g.add(mesh(new THREE.CircleGeometry(22, 18), mat(0xff5a1f, { emissive: 0xff3a00, ei: 2 }), 0, 119, 0).rotateX(-Math.PI / 2));
+  return g;
+}
+
+function papelPicado(track: Track, h: HeightFn): THREE.Group {
+  const g = new THREE.Group();
+  const cols = [0xff3fa4, 0xffb01f, 0x2fe0ff, 0x7dff6a, 0xb45cff];
+  for (let k = 0; k < 10; k++) {
+    const s = (k / 10) * track.length + 30;
+    const i = track.indexAt(s);
+    const p = track.sample(s, 0);
+    const t = track.tangents[i];
+    const holder = new THREE.Group();
+    holder.position.set(p.x, h(p.x, p.z) + 7, p.z);
+    holder.rotation.y = Math.atan2(t.x, t.z) + Math.PI / 2;
+    const w = (track.wallAt(i)) * 2;
+    for (let f = 0; f < 14; f++) {
+      const flag = mesh(new THREE.PlaneGeometry(1.4, 1.8), new THREE.MeshStandardMaterial({ color: cols[f % cols.length], side: THREE.DoubleSide, roughness: 0.8 }));
+      flag.position.set(0, -0.9 - Math.sin((f / 13) * Math.PI) * 1.2, -w / 2 + (f / 13) * w);
+      flag.rotation.y = Math.PI / 2;
+      flag.castShadow = false;
+      holder.add(flag);
+    }
+    g.add(holder);
+  }
+  return g;
+}
+
+function stepPyramid(): THREE.Group {
+  const g = new THREE.Group();
+  for (let i = 0; i < 6; i++) g.add(mesh(new THREE.BoxGeometry(40 - i * 6, 5, 40 - i * 6), mat(0xb89a6a, { rough: 0.95 }), 0, 2.5 + i * 5, 0));
+  g.add(mesh(new THREE.BoxGeometry(6, 6, 6), mat(0x9a7a4a), 0, 33, 0));
+  return g;
+}
+
+function sugarloaf(): THREE.Group {
+  const g = new THREE.Group();
+  const s = mesh(new THREE.SphereGeometry(60, 20, 14), mat(0x5a7a4a, { rough: 1 }), 0, 30, 0);
+  s.scale.set(0.8, 1.6, 0.8);
+  g.add(s);
+  return g;
+}
+
+function tableMountain(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(160, 220, 90, 10), mat(0x7a7a6a, { rough: 1 }), 0, 45, 0));
+  g.add(mesh(new THREE.BoxGeometry(260, 6, 80), mat(0xf4f6fa, { rough: 1 }), 0, 92, 0));
+  return g;
+}
+
+function yacht(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(4, 2, 14), mat(0xffffff, { rough: 0.3 }), 0, 1, 0));
+  g.add(mesh(new THREE.BoxGeometry(3, 1.8, 6), mat(0x1d3c78, { rough: 0.2, metal: 0.4 }), 0, 2.9, -1));
+  return g;
+}
+
+function arc(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xe8dcc0, { rough: 0.9 });
+  g.add(mesh(new THREE.BoxGeometry(10, 40, 18), stone, -14, 20, 0));
+  g.add(mesh(new THREE.BoxGeometry(10, 40, 18), stone, 14, 20, 0));
+  g.add(mesh(new THREE.BoxGeometry(38, 12, 18), stone, 0, 46, 0));
+  return g;
+}
+
+function favela(rand: Rand): THREE.Group {
+  return cubeHouse(rand, [0xff8a5a, 0xffd23f, 0x5fc8ff, 0x7dff6a, 0xff5fa2, 0xf4ecdc]);
+}
+
+function carnivalFloat(rand: Rand): THREE.Group {
+  const g = new THREE.Group();
+  const c = [0xff3fa4, 0xffd23f, 0x1fbf6a, 0x2fe0ff][Math.floor(rand() * 4)];
+  g.add(mesh(new THREE.BoxGeometry(5, 2, 12), mat(c, { rough: 0.4 }), 0, 1.5, 0));
+  g.add(mesh(new THREE.SphereGeometry(3, 16, 12), mat(0xffd23f, { metal: 0.6, rough: 0.3 }), 0, 5, 2));
+  g.add(mesh(new THREE.ConeGeometry(1.4, 5, 8), mat(c, { emissive: c, ei: 0.6 }), 0, 6, -3));
+  return g;
+}
+
+function redBus(): THREE.Group {
+  const g = new THREE.Group();
+  const red = mat(0xd21f2b, { rough: 0.4 });
+  g.add(mesh(new THREE.BoxGeometry(2.6, 4.2, 9), red, 0, 2.6, 0));
+  g.add(mesh(new THREE.BoxGeometry(2.7, 0.8, 8.4), mat(0x1a1a2a, { rough: 0.2 }), 0, 3.4, 0));
+  g.add(mesh(new THREE.BoxGeometry(2.7, 0.8, 8.4), mat(0x1a1a2a, { rough: 0.2 }), 0, 1.8, 0));
+  return g;
+}
+
+function cypress(): THREE.Mesh {
+  const m = mesh(new THREE.ConeGeometry(1.4, 12, 10), mat(0x2f5a2f, { rough: 1 }), 0, 6, 0);
+  m.scale.set(1, 1, 1);
+  return m;
+}
+
+function logCabin(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(8, 4, 6), mat(0x8a5a3a), 0, 2, 0));
+  g.add(mesh(new THREE.ConeGeometry(6, 3, 4), mat(0xe8f0f8), 0, 5.5, 0).rotateY(Math.PI / 4));
+  return g;
+}
+
+function stoneChurch(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xa8805a, { rough: 0.95 });
+  g.add(mesh(new THREE.CylinderGeometry(8, 8, 8, 16), stone, 0, 4, 0));
+  g.add(mesh(new THREE.ConeGeometry(9.5, 6, 16), mat(0x6a4a2a), 0, 11, 0));
+  return g;
+}
+
+function stupa(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.SphereGeometry(8, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffffff, { rough: 0.6 }), 0, 0, 0));
+  g.add(mesh(new THREE.ConeGeometry(2, 9, 12), mat(0xffd23f, { metal: 0.6, rough: 0.3 }), 0, 12, 0));
+  return g;
+}
+
+function medinaGate(): THREE.Group {
+  const g = new THREE.Group();
+  const clay = mat(0xc87a4a, { rough: 0.95 });
+  g.add(mesh(new THREE.BoxGeometry(8, 16, 6), clay, -9, 8, 0));
+  g.add(mesh(new THREE.BoxGeometry(8, 16, 6), clay, 9, 8, 0));
+  g.add(mesh(new THREE.BoxGeometry(26, 5, 6), clay, 0, 18.5, 0));
+  g.add(mesh(new THREE.TorusGeometry(5, 1, 8, 20, Math.PI), mat(0x1f7a4a), 0, 13, 3.1));
+  return g;
+}
+
+// ---------- placement ----------
+
+export function buildLandmarks(track: Track, h: HeightFn, rand: Rand): THREE.Group {
+  const g = new THREE.Group();
+  const L = track.length;
+  const add = (o: THREE.Object3D, b: { p: THREE.Vector3; yaw: number }, scale = 1) => { ground(o, h, b.p, b.yaw); o.scale.setScalar(scale); g.add(o); };
+  const along = (from: number, to: number, count: number, side: number | 'both', off: [number, number], make: () => THREE.Object3D, scale: [number, number] = [1, 1]) => {
+    for (let k = 0; k < count; k++) {
+      const s = from + ((k + rand() * 0.6) / count) * (to - from);
+      const sd = side === 'both' ? (k % 2 ? 1 : -1) : side;
+      const b = beside(track, s, sd, off[0] + rand() * (off[1] - off[0]));
+      const hit = track.query(b.p.x, b.p.z);
+      if (Math.abs(hit.lateral) < track.wallAt(hit.index) + off[0] - 1) continue;
+      b.yaw += sd > 0 ? Math.PI / 2 : -Math.PI / 2;
+      add(make(), b, scale[0] + rand() * (scale[1] - scale[0]));
+    }
+  };
+
+  for (const id of track.def.landmarks) {
+    switch (id) {
+      case 'maqam-echahid': { const [a, b] = sectorRange(track, 'Maqam Echahid'); add(maqamEchahid(), farSpot(track, (a + b) / 2, -1, 50)); break; }
+      case 'port-cranes': { const [a, b] = sectorRange(track, 'Port of Algiers'); along(a, b, 4, 1, [14, 24], crane); along(a, b, 10, 'both', [8, 30], () => containerStack(rand)); break; }
+      case 'kasbah': { const [a, b] = sectorRange(track, 'Kasbah'); along(a, b, 40, 'both', [2.5, 14], () => cubeHouse(rand, [0xffffff, 0xf4f0e8, 0xe8f0f8], 0x2f6bd9), [0.9, 1.3]); break; }
+      case 'tokyo-tower': add(tower(80, 0xff4a2b, 5), farSpot(track, L * 0.3, 1, 90)); break;
+      case 'neon-signs': along(0, L, 26, 'both', [6, 30], () => neonSign(rand)); break;
+      case 'torii': add(torii(), beside(track, L * 0.55, -1, 3)); break;
+      case 'mountains': case 'jagged-peaks':
+        for (let k = 0; k < 8; k++) add(mountain(rand, 120 + rand() * 120, track.def.palette.snow ? 0x8a9aaa : 0x7a8a6a, id === 'mountains' || rand() < 0.4), farSpot(track, (k / 8) * L, k % 2 ? 1 : -1, 260 + rand() * 120, 120));
+        break;
+      case 'log-cabins': along(0, L, 8, 'both', [10, 40], logCabin); break;
+      case 'clock-tower': add(clockTower(), farSpot(track, L * 0.15, 1, 50)); break;
+      case 'castle': add(castle(), farSpot(track, L * 0.6, -1, 80)); break;
+      case 'red-buses': along(0, L, 6, 'both', [4, 10], redBus); break;
+      case 'medina-gate': add(medinaGate(), beside(track, L * 0.04, 1, 4)); break;
+      case 'clay-walls': along(0, L, 30, 'both', [3, 16], () => cubeHouse(rand, [0xc87a4a, 0xd98a5a, 0xb86a3a])); break;
+      case 'palm-oasis': along(L * 0.6, L * 0.9, 1, -1, [30, 40], () => new THREE.Group()); break;
+      case 'windmills': along(0, L, 6, 'both', [20, 60], windmill, [1, 1.4]); break;
+      case 'gantry-signs': break;
+      case 'volcano': add(volcano(), farSpot(track, L * 0.4, -1, 260, 150)); break;
+      case 'waterfall': case 'rope-bridge': break;
+      case 'red-rock': add(mesa(rand, 0xc8503a), farSpot(track, L * 0.3, 1, 160, 100)); break;
+      case 'reef-coast': case 'nile': case 'dunes': case 'marigolds': break;
+      case 'table-mountain': add(tableMountain(), farSpot(track, L * 0.5, 1, 420, 220)); break;
+      case 'lighthouse': add(lighthouse(), farSpot(track, L * 0.75, -1, 40)); break;
+      case 'yurts': along(0, L, 12, 'both', [12, 50], yurt); break;
+      case 'stupa-hill': add(stupa(), farSpot(track, L * 0.55, 1, 70)); break;
+      case 'arch-tower': add(archTower(), farSpot(track, L * 0.25, -1, 90)); break;
+      case 'skyscrapers': along(0, L, 22, 'both', [30, 110], () => skyscraper(rand, track.def.id === 'dubai' ? 0x8fb4d0 : 0x9fc0d8)); break;
+      case 'stone-church': add(stoneChurch(), farSpot(track, L * 0.2, -1, 40)); break;
+      case 'papel-picado': g.add(papelPicado(track, h)); break;
+      case 'pyramid-step': add(stepPyramid(), farSpot(track, L * 0.45, 1, 70)); break;
+      case 'sugarloaf': add(sugarloaf(), farSpot(track, L * 0.15, 1, 220, 120)); break;
+      case 'favela-houses': { const [a, b] = sectorRange(track, 'Favela Climb'); along(a, b, 36, 'both', [3, 22], () => favela(rand)); break; }
+      case 'carnival-floats': { const [a, b] = sectorRange(track, 'Sambadrome'); along(a, b, 8, 'both', [4, 10], () => carnivalFloat(rand)); break; }
+      case 'great-wall': g.add(greatWall(track, h, rand)); break;
+      case 'pagoda': add(pagoda(), farSpot(track, L * 0.35, 1, 50)); break;
+      case 'lattice-tower': add(tower(90, 0x7a6a5a, 4), farSpot(track, L * 0.62, -1, 90)); break;
+      case 'arc': add(arc(), farSpot(track, L * 0.8, 1, 40)); break;
+      case 'yachts': along(0, L, 8, 1, [60, 110], yacht); break;
+      case 'needle-tower': add(needleTower(), farSpot(track, L * 0.35, 1, 140)); break;
+      case 'sail-hotel': add(sailHotel(), farSpot(track, L * 0.7, -1, 160)); break;
+      case 'mesas': for (let k = 0; k < 7; k++) add(mesa(rand, 0xb84a2a), farSpot(track, (k / 7) * L, k % 2 ? 1 : -1, 200 + rand() * 120, 100)); break;
+      case 'colosseum': add(colosseum(), farSpot(track, L * 0.12, -1, 60)); break;
+      case 'cypress': along(0, L, 40, 'both', [4, 30], cypress); break;
+      case 'cliff-village': { const [a, b] = sectorRange(track, 'Amalfi Drop'); along(a, b, 24, 'both', [4, 26], () => cubeHouse(rand, [0xffe0b0, 0xffc8a0, 0xf4f0e8, 0xffd8d0])); break; }
+      case 'blue-domes': case 'white-houses': { along(0, L, id === 'white-houses' ? 44 : 10, 'both', [3, 26], () => cubeHouse(rand, [0xffffff, 0xf8f8ff], 0x1f5fd9), [0.9, 1.3]); break; }
+      case 'sea-cliffs': for (let k = 0; k < 6; k++) add(mesa(rand, 0xa8603a), farSpot(track, (k / 6) * L, 1, 180, 90)); break;
+      case 'bull-ring': add(bullRing(), farSpot(track, L * 0.3, -1, 50)); break;
+      case 'pyramids': for (const [f, sz, off] of [[0.2, 90, 160], [0.27, 70, 200], [0.33, 50, 170]] as const) add(pyramid(sz), farSpot(track, L * f, 1, off, 100)); break;
+      case 'obelisks': along(0, L, 8, 'both', [4, 10], () => obelisk(14)); break;
+      default: break;
+    }
+  }
+  g.userData.animate = (t: number) => g.traverse((o) => { if (o.userData.spin) o.rotation.z = t * o.userData.spin; });
+  return g;
+}

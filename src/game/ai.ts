@@ -1,0 +1,161 @@
+// AI drivers: racing line + corner speed, drifting, hazard avoidance, pod tactics, ultimates.
+// Samy uses the dedicated Time Stop decision tree (GDD 6.3).
+import * as THREE from 'three';
+import { podById } from '../data/powerups';
+import type { Kart, Controls } from './kart';
+import type { Race } from './race';
+
+const ATTACK_ULTS = new Set(['quantum-shrink', 'tectonic-slam', 'bass-drop', 'plunder-aura', 'tesla-tether', 'zero-g', 'solar-flare', 'echo-blast']);
+const SPEED_ULTS = new Set(['airtime-surge', 'hyper-draft', 'spectral-chain', 'wind-cutter', 'hydro-surge']);
+const TRAIL_ULTS = new Set(['phosphor-trail', 'bramble-trap', 'sandstorm-shield']);
+
+export class AIDriver {
+  readonly kart: Kart;
+  private readonly race: Race;
+  private readonly seed: number;
+  private itemDelay = 0;
+  private ultDelay = 0;
+  private stuck = 0;
+  private reverse = 0;
+  private driftHold = 0;
+  private readonly tmp = new THREE.Vector3();
+
+  constructor(kart: Kart, race: Race, seed: number) {
+    this.kart = kart;
+    this.race = race;
+    this.seed = seed;
+    this.itemDelay = 1 + (seed % 5) * 0.4;
+  }
+
+  think(dt: number): Controls {
+    const k = this.kart, race = this.race, t = race.track;
+    const c: Controls = { throttle: 1, steer: 0, drift: false, nitro: false, item: false, ult: false };
+    if (k.busted) return c;
+
+    // Rubber banding toward the player keeps the pack together (light in boss races).
+    const player = race.player;
+    const gap = player.raceDist - k.raceDist;
+    const band = race.cfg.format === 'boss' ? 0.0004 : 0.0009;
+    const diff = 1 + (race.cfg.difficulty ?? 0) * 0.05;
+    k.data.band = THREE.MathUtils.clamp(1 + gap * band, 0.92, 1.1) * diff;
+
+    // Look ahead along the racing line, dodging hazards.
+    const look = 10 + Math.max(k.speed, 0) * 0.5;
+    const s = k.hit.s + look;
+    const idx = t.indexAt(s);
+    let lane = t.line[idx] + Math.sin(this.seed * 1.7 + race.time * 0.13) * 1.2;
+    for (const e of race.entities) {
+      if (e.dead || !['mine', 'slick', 'spikes', 'barrier', 'spring', 'trail', 'well', 'container'].includes(e.kind) || e.owner === k) continue;
+      const h = t.query(e.pos.x, e.pos.z, e.hint);
+      const ds = t.deltaS(k.hit.s, h.s);
+      if (ds > 4 && ds < look + 25 && Math.abs(h.lateral - lane) < e.radius + 2.5) {
+        lane = h.lateral + (h.lateral > 0 ? -1 : 1) * (e.radius + 3.5);
+      }
+    }
+    const half = t.halfWidthAt(idx) - 1.5;
+    lane = THREE.MathUtils.clamp(lane, -half, half);
+    if (k.has('blind')) lane += Math.sin(race.time * 3 + this.seed) * 4;
+    const target = t.sample(s, lane, this.tmp);
+    let d = Math.atan2(target.x - k.pos.x, target.z - k.pos.z) - k.heading;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    c.steer = THREE.MathUtils.clamp(-d * 2.6, -1, 1);
+
+    // Corner speed: lift/brake when faster than the track's safe speed ahead.
+    const safe = t.safeSpeed[t.indexAt(k.hit.s + 4)] * (k.isPlayer ? 1 : Number(k.data.band ?? 1)) * 1.05;
+    if (k.speed > safe + 3) c.throttle = -0.5;
+    else if (k.speed > safe) c.throttle = 0.2;
+
+    // Drift through real bends; release on over-rotation.
+    const corner = Math.abs(d);
+    const bend = Math.abs(t.curvature[idx]);
+    if (!k.drifting && k.speed > 16 && (corner > 0.3 || (bend > 0.02 && corner > 0.15))) this.driftHold = 0.5 + corner;
+    if (k.drifting) {
+      this.driftHold -= dt;
+      const over = Math.sign(c.steer) !== 0 && Math.sign(c.steer) !== k.driftDir && corner > 0.12;
+      if (over) this.driftHold = 0;
+      c.drift = !over && (this.driftHold > 0 || (corner > 0.15 && k.driftLevel < 2));
+      c.steer = THREE.MathUtils.clamp(c.steer * 1.2, -1, 1);
+    } else c.drift = this.driftHold > 0;
+
+    // Nitro on straights.
+    if (k.nitro >= 0.66 && bend < 0.006 && corner < 0.1 && k.boostTime <= 0) c.nitro = true;
+
+    // Stuck recovery.
+    const disabled = k.has('timestop') || k.has('zerog');
+    if (!disabled && Math.abs(k.speed) < 2.5 && this.reverse <= 0) this.stuck += dt; else this.stuck = 0;
+    if (this.stuck > 0.7) { this.reverse = 1; this.stuck = 0; }
+    if (this.reverse > 0) { this.reverse -= dt; c.throttle = -1; c.steer = -Math.sign(c.steer || 1); c.drift = false; }
+
+    this.pods(dt, c);
+    this.ultimate(dt, c);
+    return c;
+  }
+
+  private pods(dt: number, c: Controls): void {
+    const k = this.kart, race = this.race;
+    if (!k.slots.length || k.podCharge > 0) return;
+    this.itemDelay -= dt;
+    if (this.itemDelay > 0) return;
+    const pod = podById(k.slots[0]);
+    const ahead = race.ahead(k, 80);
+    const behind = race.active.some((o) => o !== k && k.raceDist - o.raceDist > 0 && k.raceDist - o.raceDist < 20);
+    const threatened = race.entities.some((e) => !e.dead && e.target === k && ['seeker', 'hackdrone', 'mud', 'web'].includes(e.kind));
+    let use = false;
+    switch (pod.kind) {
+      case 'boost': use = Math.abs(k.steerVis) < 0.3 || pod.id === 'mag-tether' && !!ahead; break;
+      case 'seeker': case 'attack': use = !!ahead || pod.id === 'kinetic-wave' && race.near(k, 12).length > 0 || pod.id === 'piston-ram' && race.near(k, 7).length > 0; break;
+      case 'hazard': use = behind || pod.id === 'gravity-well' && !!ahead; break;
+      case 'defense': use = threatened || k.place === 1 || pod.id === 'phase-shift'; break;
+      case 'global': use = k.place > 3; break;
+      case 'utility': use = true; break;
+    }
+    if (use || this.itemDelay < -8) { c.item = true; this.itemDelay = 0.6 + Math.random() * 1.4; }
+  }
+
+  private ultimate(dt: number, c: Controls): void {
+    const k = this.kart, race = this.race;
+    const lap = Math.max(1, k.lapOf(race.track.length));
+    if (k.ult < 1 || k.ultLapUsed === lap || k.ultTime > 0 || k.ultWindup > 0) return;
+    if (k.driver.ultimate === 'time-stop') { c.ult = this.samyDecision(); return; }
+    this.ultDelay += dt;
+    const near = race.near(k, 25).length;
+    const ahead = race.ahead(k, 90);
+    const id = k.driver.ultimate;
+    let go = false;
+    if (ATTACK_ULTS.has(id)) go = near > 0;
+    else if (SPEED_ULTS.has(id)) go = id === 'spectral-chain' ? !!ahead : Math.abs(k.steerVis) < 0.35;
+    else if (TRAIL_ULTS.has(id)) go = race.active.some((o) => o !== k && k.raceDist - o.raceDist > 0 && k.raceDist - o.raceDist < 35);
+    else go = race.entities.some((e) => !e.dead && e.target === k) || near > 1;
+    // Don't hoard: use it before the lap ends.
+    const lapFrac = (k.raceDist / race.track.length) % 1;
+    if (go && this.ultDelay > 1 + (this.seed % 3) || lapFrac > 0.85 && this.ultDelay > 1) { c.ult = true; this.ultDelay = 0; }
+  }
+
+  /** GDD 6.3 — Samy's Time Stop triggers. */
+  private samyDecision(): boolean {
+    const k = this.kart, race = this.race, t = race.track;
+    const player = race.player;
+    // 1. Defensive intercept: a homing projectile aimed at Samy within 30 m.
+    const incoming = race.entities.some((e) => !e.dead && e.target === k && ['seeker', 'hackdrone', 'mud', 'web', 'frost'].includes(e.kind) && e.pos.distanceTo(k.pos) < 30);
+    if (incoming) return true;
+    const finalLap = k.lapOf(t.length) >= race.laps;
+    const lapFrac = ((k.raceDist % t.length) + t.length) % t.length / t.length;
+    const gap = k.raceDist - player.raceDist;
+    // 3. End-game clutch on the final lap.
+    if (finalLap) {
+      const straight = Math.abs(t.curvature[t.indexAt(k.hit.s + 30)]) < 0.006;
+      if (gap > 0 && gap < 10 && lapFrac > 0.82 && straight) return true; // leading: break the slipstream
+      const kasbah = t.def.sectors.findIndex((s) => s.name === 'Kasbah');
+      const sector = t.sectorAt[k.hit.index];
+      if (gap < 0 && (kasbah < 0 ? lapFrac > 0.4 && lapFrac < 0.7 : sector === kasbah)) return true; // trailing: freeze them in the S-bends
+      return false;
+    }
+    // 2. Apex gap-freezer: a tight bend or a jump within 40 m, player close.
+    const nearPlayer = Math.abs(gap) < 40;
+    let bendAhead = false;
+    for (let d = 10; d <= 40; d += 5) if (Math.abs(t.curvature[t.indexAt(k.hit.s + d)]) > 0.022) bendAhead = true;
+    const jumpAhead = t.jumpsS.some((j) => { const dd = t.deltaS(k.hit.s, j); return dd > 0 && dd < 40; });
+    return nearPlayer && (bendAhead || jumpAhead);
+  }
+}

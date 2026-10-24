@@ -1,0 +1,312 @@
+// Visual for one kart: model, paint, wheels, driver, cosmetics, status effects, bust animation.
+import * as THREE from 'three';
+import { loadGLB, cloneScene, recolorBody } from './assets';
+import { cosmeticById } from '../data/economy';
+import type { Kart } from '../game/kart';
+
+const shadowTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(64, 64, 10, 64, 64, 62);
+  gr.addColorStop(0, 'rgba(0,0,0,0.55)');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+
+export class KartView {
+  readonly kart: Kart;
+  readonly root = new THREE.Group();
+  private readonly tilt = new THREE.Group();
+  private readonly body = new THREE.Group();
+  private wheels: { node: THREE.Object3D; front: boolean }[] = [];
+  private driverSeat: THREE.Object3D | null = null;
+  private flyer: THREE.Object3D | null = null;
+  private mixers: THREE.AnimationMixer[] = [];
+  private flyerActions: { drive?: THREE.AnimationAction; fall?: THREE.AnimationAction } = {};
+  private bodyMats: THREE.MeshStandardMaterial[] = [];
+  private readonly extras: Record<string, THREE.Object3D> = {};
+  private flame!: THREE.Mesh;
+  private glow: THREE.Mesh | null = null;
+  private glowMode = 'none';
+  private glowColor = new THREE.Color();
+  private loaded = false;
+  private time = 0;
+
+  constructor(kart: Kart, private readonly world: THREE.Group) {
+    this.kart = kart;
+    this.root.add(this.tilt);
+    this.tilt.add(this.body);
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 5.2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+    blob.rotation.x = -Math.PI / 2;
+    blob.position.y = 0.04;
+    blob.renderOrder = 1;
+    this.root.add(blob);
+    this.extras.blob = blob;
+  }
+
+  async load(): Promise<void> {
+    const k = this.kart;
+    const { car, driver, cosmetics } = k.setup;
+    const gltf = await loadGLB(`cars/${car.body}.glb`);
+    const model = cloneScene(gltf);
+    const finish = cosmetics.finish ? cosmeticById(cosmetics.finish) : null;
+    const paint = finish?.look.paint !== undefined ? Number(finish.look.paint) : driver.colors.paint;
+    recolorBody(model, paint, car.body);
+    // Scale: karts ~3.3 m long, cars ~4.2 m.
+    const box = new THREE.Box3().setFromObject(model);
+    const len = box.max.z - box.min.z;
+    const isKart = car.body.startsWith('kart');
+    const scale = (isKart ? 3.3 : 4.2) / len;
+    model.scale.setScalar(scale);
+    model.position.y = -box.min.y * scale;
+    this.body.add(model);
+
+    model.traverse((o) => {
+      if (/^wheel/.test(o.name)) { o.rotation.order = 'YXZ'; this.wheels.push({ node: o, front: /front/.test(o.name) }); }
+      if (o.name === 'character') { this.driverSeat = o; o.visible = false; }
+      const m = o as THREE.Mesh;
+      if (m.isMesh && !/wheel/.test(m.name + m.parent?.name)) {
+        const mat = (m.material as THREE.MeshStandardMaterial).clone();
+        if (finish) {
+          mat.roughness = Number(finish.look.roughness ?? mat.roughness);
+          mat.metalness = Number(finish.look.metalness ?? mat.metalness);
+          if (finish.look.emissive) { mat.emissive = new THREE.Color(driver.colors.glow); mat.emissiveIntensity = Number(finish.look.emissive) * 0.5; }
+        }
+        m.material = mat;
+        this.bodyMats.push(mat);
+      }
+    });
+
+    // Driver: seated in open karts; also used as the ejected "flyer" when busted.
+    const charG = await loadGLB(`chars/${driver.model}.glb`);
+    const seated = cloneScene(charG);
+    if (this.driverSeat) {
+      seated.scale.setScalar(scale * 1.05);
+      seated.position.copy(this.driverSeat.position).multiplyScalar(scale).add(model.position);
+      this.body.add(seated);
+      const mixer = new THREE.AnimationMixer(seated);
+      const clip = charG.animations.find((a) => a.name === 'drive') ?? charG.animations.find((a) => a.name === 'sit');
+      if (clip) mixer.clipAction(clip).play();
+      this.mixers.push(mixer);
+      this.extras.seated = seated;
+    }
+    const flyer = cloneScene(charG);
+    flyer.scale.setScalar(2.4);
+    flyer.visible = false;
+    this.world.add(flyer);
+    this.flyer = flyer;
+    const fm = new THREE.AnimationMixer(flyer);
+    const fall = charG.animations.find((a) => a.name === 'fall');
+    if (fall) this.flyerActions.fall = fm.clipAction(fall);
+    this.mixers.push(fm);
+
+    this.buildCosmetics(scale, isKart);
+    this.buildStatusVisuals();
+    this.loaded = true;
+  }
+
+  private buildCosmetics(scale: number, isKart: boolean): void {
+    const k = this.kart;
+    const { cosmetics, driver } = k.setup;
+    const accent = driver.colors.accent;
+    const livery = cosmetics.livery ? cosmeticById(cosmetics.livery) : null;
+    const length = isKart ? 3.3 : 4.2;
+    const topY = new THREE.Box3().setFromObject(this.body).max.y;
+    if (livery && livery.look.pattern !== 'none') {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 256;
+      const g = c.getContext('2d')!;
+      const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+      if (livery.look.pattern === 'stripes') { g.fillStyle = hex(accent); g.fillRect(34, 0, 22, 256); g.fillRect(72, 0, 22, 256); }
+      if (livery.look.pattern === 'cyber') { g.strokeStyle = hex(driver.colors.glow); g.lineWidth = 6; for (let y = 0; y < 256; y += 40) { g.beginPath(); g.moveTo(10, y); g.lineTo(64, y + 20); g.lineTo(118, y); g.stroke(); } }
+      if (livery.look.pattern === 'tribal') { g.fillStyle = hex(accent); for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(64, 30 + i * 40, 50 - i * 6, 10, 0, 0, Math.PI * 2); g.fill(); } }
+      if (livery.look.pattern === 'flag') {
+        g.font = '120px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(driver.flag, 64, 128);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.3, length * 0.7), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }));
+      decal.rotation.x = -Math.PI / 2;
+      decal.position.set(0, topY + 0.02, 0);
+      this.body.add(decal);
+    }
+    // Rims: hub caps on the wheel outer faces (golden at max harmony).
+    const rims = cosmetics.rims ? cosmeticById(cosmetics.rims) : null;
+    const harmonyGold = k.setup.harmony.level === 2;
+    const rimColor = harmonyGold ? 0xffd23f : Number(rims?.look.color ?? 0);
+    if (rims && rims.look.style !== 'stock' || harmonyGold) {
+      for (const w of this.wheels) {
+        const r = 0.55 / scale * (isKart ? 0.8 : 1);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.55, r * 0.55, 0.06 / scale, 18),
+          new THREE.MeshStandardMaterial({ color: rimColor || 0xd0d6e0, metalness: 0.9, roughness: 0.2, emissive: rims?.look.style === 'neon' ? rimColor : 0, emissiveIntensity: 1.5 }));
+        cap.rotation.z = Math.PI / 2;
+        cap.position.x = Math.sign(w.node.position.x) * 0.12 / scale;
+        w.node.add(cap);
+        if (rims?.look.style === 'spikes') for (let a = 0; a < 6; a++) {
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(0.06 / scale, 0.3 / scale, 6), cap.material);
+          sp.position.set(Math.sign(w.node.position.x) * 0.15 / scale, Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9);
+          sp.rotation.z = -Math.sign(w.node.position.x) * Math.PI / 2;
+          w.node.add(sp);
+        }
+      }
+    }
+    // Underglow.
+    const glowC = cosmetics.underglow ? cosmeticById(cosmetics.underglow) : null;
+    if (glowC && glowC.look.mode !== 'none') {
+      this.glowMode = String(glowC.look.mode);
+      this.glowColor.setHex(Number(glowC.look.color ?? driver.colors.glow));
+      this.glow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, length * 0.95), new THREE.MeshBasicMaterial({ color: this.glowColor, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this.glow.rotation.x = -Math.PI / 2;
+      this.glow.position.y = 0.08;
+      this.root.add(this.glow);
+    }
+    // Exhaust / boost flame.
+    const ex = cosmetics.exhaust ? cosmeticById(cosmetics.exhaust) : null;
+    const flameColor = Number(ex?.look.color ?? 0xffa630);
+    this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.8, 10), new THREE.MeshBasicMaterial({ color: flameColor, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.flame.rotation.x = -Math.PI / 2;
+    this.flame.position.set(0, 0.7, -length / 2 - 0.8);
+    this.flame.visible = false;
+    this.tilt.add(this.flame);
+    // Harmony halo.
+    if (k.setup.harmony.level === 2) {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.08, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending }));
+      halo.rotation.x = Math.PI / 2;
+      halo.position.y = 0.3;
+      this.root.add(halo);
+      this.extras.halo = halo;
+    }
+  }
+
+  private buildStatusVisuals(): void {
+    const add = (name: string, o: THREE.Object3D, parent: THREE.Object3D = this.root) => { o.visible = false; parent.add(o); this.extras[name] = o; };
+    add('shield', new THREE.Mesh(new THREE.SphereGeometry(2.6, 28, 18), new THREE.MeshStandardMaterial({ color: 0x7fe9ff, transparent: true, opacity: 0.22, emissive: 0x3fb6ff, emissiveIntensity: 0.6, roughness: 0.1, depthWrite: false })));
+    this.extras.shield.position.y = 1.1;
+    add('zerog', new THREE.Mesh(new THREE.SphereGeometry(2.8, 24, 16), new THREE.MeshStandardMaterial({ color: 0xc8b4ff, transparent: true, opacity: 0.18, emissive: 0x9b5cff, emissiveIntensity: 0.8, depthWrite: false })));
+    this.extras.zerog.position.y = 1.1;
+    const wings = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 1.4), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.4 }));
+      w.position.set(s * 2.4, 1.3, -0.2);
+      w.rotation.z = s * 0.12;
+      wings.add(w);
+    }
+    add('wings', wings, this.tilt);
+    const chute = new THREE.Group();
+    const canopy = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xff5a1f, side: THREE.DoubleSide, roughness: 0.8 }));
+    canopy.rotation.x = -Math.PI / 2;
+    canopy.position.set(0, 2.2, -5.5);
+    chute.add(canopy);
+    add('chute', chute, this.tilt);
+    const drones = new THREE.Group();
+    for (let i = 0; i < 2; i++) {
+      const d = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), new THREE.MeshStandardMaterial({ color: 0xd0d6e0, emissive: 0x7fb4ff, emissiveIntensity: 1.2, metalness: 0.6, roughness: 0.2 }));
+      d.position.set(i ? 2 : -2, 2.6, 0);
+      drones.add(d);
+    }
+    add('drones', drones);
+    add('windup', new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16), new THREE.MeshBasicMaterial({ color: 0x9b5cff, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false })));
+    this.extras.windup.position.y = 1.1;
+    const lights = new THREE.Group();
+    for (const s of [-0.6, 0.6]) {
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0x3ff2ff }));
+      l.position.set(s, 0.8, 2.1);
+      lights.add(l);
+    }
+    add('headlights', lights, this.tilt);
+    add('aura', new THREE.Mesh(new THREE.RingGeometry(3, 25, 48), new THREE.MeshBasicMaterial({ color: 0x8a1f1f, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false })));
+    this.extras.aura.rotation.x = -Math.PI / 2;
+    this.extras.aura.position.y = 0.2;
+    add('burn', new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.4, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })));
+    this.extras.burn.position.y = 1.4;
+    add('ram', new THREE.Mesh(new THREE.SphereGeometry(2.4, 20, 12), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })));
+    this.extras.ram.position.y = 1.1;
+  }
+
+  update(dt: number, groundY: number): void {
+    if (!this.loaded) return;
+    this.time += dt;
+    const k = this.kart;
+    for (const m of this.mixers) m.update(dt);
+
+    this.root.visible = !k.eliminated;
+    this.root.position.copy(k.pos);
+    this.root.rotation.y = k.heading;
+    // Drift swing, slope pitch, lean, landing squash.
+    const targetYaw = k.drifting ? -k.driftDir * 0.4 : 0;
+    const roll = k.drifting ? k.driftDir * 0.08 : k.steerVis * 0.05 * Math.min(Math.abs(k.speed) / 20, 1);
+    const f = 1 - Math.exp(-10 * dt);
+    this.tilt.rotation.y += (targetYaw - this.tilt.rotation.y) * f;
+    this.tilt.rotation.z += (roll - this.tilt.rotation.z) * f;
+    this.tilt.rotation.x = k.pitch + (k.boostTime > 0 ? -0.05 : 0) + (k.airborne ? Math.min(k.airTime * 0.3, 0.25) : 0);
+    const squash = 1 - k.landImpact * 0.15;
+    this.body.scale.set(1, squash, 1);
+    // Bust: car spins out while the driver is thrown and tumbles.
+    if (k.busted) {
+      this.body.rotation.y += dt * 14;
+      const t = 1 - k.bustTime / Math.max(k.bustTotal, 0.01);
+      if (this.flyer) {
+        this.flyer.visible = true;
+        const h = Math.sin(Math.min(t, 1) * Math.PI) * 6;
+        this.flyer.position.copy(k.pos).add(new THREE.Vector3(0, 1.5 + h, 0)).addScaledVector(k.forward, t * 4);
+        this.flyer.rotation.set(t * 9, k.heading, t * 5);
+        if (this.flyerActions.fall && !this.flyerActions.fall.isRunning()) this.flyerActions.fall.reset().play();
+      }
+      if (this.extras.seated) this.extras.seated.visible = false;
+    } else {
+      this.body.rotation.y *= Math.exp(-12 * dt);
+      if (this.flyer) this.flyer.visible = false;
+      if (this.extras.seated) this.extras.seated.visible = true;
+    }
+    const shrink = k.has('shrink') ? 0.5 : 1;
+    this.tilt.scale.lerp(new THREE.Vector3(shrink, shrink, shrink), 1 - Math.exp(-8 * dt));
+
+    for (const w of this.wheels) {
+      w.node.rotation.x += (k.speed / 0.45) * dt;
+      if (w.front) w.node.rotation.y = -k.steerVis * 0.45;
+    }
+
+    const boosting = k.boostTime > 0;
+    this.flame.visible = boosting;
+    if (boosting) { const s = 0.8 + Math.random() * 0.5; this.flame.scale.set(s, s * (k.boostMul > 1.2 ? 1.6 : 1.1), s); }
+
+    // Status visuals.
+    const vis = (name: string, on: boolean) => { if (this.extras[name]) this.extras[name].visible = on; };
+    vis('shield', k.has('reflect'));
+    vis('zerog', k.has('zerog'));
+    vis('wings', k.has('glide'));
+    vis('chute', k.has('chute'));
+    vis('drones', k.has('drones'));
+    vis('aura', k.has('aura'));
+    vis('burn', k.has('burn'));
+    vis('ram', k.has('ram'));
+    vis('windup', k.ultWindup > 0 || (k.driver.ultimate === 'time-stop' && k.ultTime > 0));
+    vis('headlights', k.ultWindup > 0 ? Math.sin(this.time * 40) > 0 : k.driver.ultimate === 'time-stop' && k.ultTime > 0);
+    if (this.extras.drones.visible) this.extras.drones.rotation.y += dt * 3;
+    if (this.extras.windup.visible) this.extras.windup.scale.setScalar(1 + Math.sin(this.time * 18) * 0.12);
+    if (this.extras.halo) { this.extras.halo.rotation.z += dt; (this.extras.halo as THREE.Mesh).position.y = 0.3 + Math.sin(this.time * 3) * 0.1; }
+    if (this.extras.blob) { this.extras.blob.position.y = groundY - k.pos.y + 0.05; this.extras.blob.scale.setScalar(Math.max(0.4, 1 - (k.pos.y - groundY) * 0.12)); }
+
+    const ghost = k.has('ghost') || k.has('cloak');
+    const frozen = k.has('timestop') || k.fxv('grip', 1) < 0.2;
+    for (const m of this.bodyMats) {
+      m.transparent = ghost;
+      m.opacity = ghost ? (k.isPlayer ? 0.5 : 0.25) : 1;
+      if (frozen) { m.emissive.setHex(k.has('timestop') ? 0x4a3a8a : 0x5fc8ff); m.emissiveIntensity = 0.6; }
+      else if (k.ultTime > 0 && k.driver.ultimate !== 'time-stop') { m.emissive.setHex(k.driver.colors.glow); m.emissiveIntensity = 0.35 + Math.sin(this.time * 10) * 0.15; }
+      else if (!m.userData.keepEmissive) { m.emissive.setHex(0x000000); }
+    }
+    if (this.glow) {
+      const mat = this.glow.material as THREE.MeshBasicMaterial;
+      if (this.glowMode === 'pulse') mat.opacity = 0.5 + Math.sin(this.time * 4) * 0.35;
+      if (this.glowMode === 'rgb') mat.color.setHSL((this.time * 0.25) % 1, 1, 0.55);
+    }
+  }
+
+  dispose(): void {
+    if (this.flyer) this.world.remove(this.flyer);
+  }
+}

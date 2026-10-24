@@ -10,15 +10,15 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Raserz: Arena Clash',
-        short_name: 'Raserz',
-        description: 'Cartoon kart racing with drifts, boosts and superpowers.',
+        name: 'World Buggy Racing',
+        short_name: 'WBR',
+        description: 'Arcade buggy racing around the world: 22 drivers, 22 countries, ultimates, cups and leagues.',
         start_url: './',
         scope: './',
         display: 'fullscreen',
         orientation: 'landscape',
-        background_color: '#0b1630',
-        theme_color: '#ff4f8b',
+        background_color: '#0b0820',
+        theme_color: '#1a1446',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -26,7 +26,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,glb}'],
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Cache the display fonts so the installed app looks right offline.
         runtimeCaching: [
           {

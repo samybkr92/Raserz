@@ -1,0 +1,326 @@
+// Track runtime: centerline with elevation, jumps, per-sector width/surface, queries, racing line.
+// Pure geometry (no rendering) so it runs in tests too.
+import * as THREE from 'three';
+import type { TrackDef, Surface } from '../data/tracks';
+import { buildLoop } from '../path';
+
+export const SAMPLES = 2400;
+export const RUNOFF = 6.5;
+const START_FLAT = 70;
+const JUMP_LEN = 15;
+const JUMP_DROP = 3;
+const JUMP_HEIGHT = 2.3;
+const TARGET_LENGTH = 1900;
+
+interface Feature { at: number; amp: number; width: number }
+
+/** Deterministic hairpins/dents per track so every layout has real corners. */
+export function trackFeatures(id: string): Feature[] {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+  const count = 3 + Math.floor(rnd() * 2);
+  const out: Feature[] = [];
+  for (let i = 0; i < count; i++) {
+    const at = ((i + 0.25 + rnd() * 0.5) / count) * Math.PI * 2;
+    const out_ = rnd() < 0.6;
+    out.push({ at, amp: out_ ? 0.32 + rnd() * 0.18 : -(0.16 + rnd() * 0.08), width: out_ ? 0.2 + rnd() * 0.06 : 0.22 + rnd() * 0.05 });
+  }
+  return out;
+}
+
+export interface Hit {
+  s: number;
+  lateral: number;
+  index: number;
+  point: THREE.Vector3;
+  tangent: THREE.Vector3;
+  right: THREE.Vector3;
+}
+
+export const newHit = (): Hit => ({ s: 0, lateral: 0, index: -1, point: new THREE.Vector3(), tangent: new THREE.Vector3(), right: new THREE.Vector3() });
+
+export class Track {
+  readonly def: TrackDef;
+  readonly reverse: boolean;
+  readonly points: THREE.Vector3[] = [];
+  readonly tangents: THREE.Vector3[] = [];
+  readonly rights: THREE.Vector3[] = [];
+  readonly dist: number[] = [];
+  readonly width: number[] = [];
+  readonly surfaces: Surface[] = [];
+  readonly sectorAt: number[] = [];
+  /** Signed curvature (1/m), + = turning right. */
+  readonly curvature: number[] = [];
+  /** AI racing line lateral offset and target speed. */
+  readonly line: number[] = [];
+  readonly safeSpeed: number[] = [];
+  readonly jumpsS: number[] = [];
+  length = 0;
+  private grid = new Map<string, number[]>();
+
+  constructor(def: TrackDef, reverse = false) {
+    this.def = def;
+    this.reverse = reverse;
+    const maxHalf = Math.max(def.halfWidth, ...def.sectors.map((s) => s.halfWidth ?? 0));
+    const features = trackFeatures(def.id);
+    const shape = (R: number): [number, number][] => {
+      const control: [number, number][] = [];
+      const n = 160;
+      for (let i = 0; i < n; i++) {
+        const th = (i / n) * Math.PI * 2;
+        let r = 1;
+        for (const [k, a, ph] of def.lobes) r += a * Math.sin(k * th + ph);
+        // Peninsulas (hairpins) and dents (tight S-bends).
+        for (const f of features) {
+          let d = th - f.at;
+          while (d > Math.PI) d -= Math.PI * 2;
+          while (d < -Math.PI) d += Math.PI * 2;
+          r += f.amp * Math.exp(-((d / f.width) ** 2));
+        }
+        control.push([Math.cos(th) * R * r, Math.sin(th) * R * r]);
+      }
+      if (reverse) control.reverse();
+      return control;
+    };
+    const minR = maxHalf + RUNOFF + 6;
+    let loop = buildLoop(shape(def.radius), SAMPLES, minR);
+    // Scale to the target lap length (~1.9 km).
+    const len0 = loop.reduce((n, p, i) => n + p.distanceTo(loop[(i + 1) % SAMPLES]), 0);
+    loop = buildLoop(shape(def.radius * (TARGET_LENGTH / len0)), SAMPLES, minR);
+
+    // Start on the straightest stretch so the grid and gantry sit on a straight.
+    const turn = (i: number) => {
+      const a = loop[(i - 6 + SAMPLES) % SAMPLES], b = loop[i], c = loop[(i + 6) % SAMPLES];
+      const v1 = new THREE.Vector3().subVectors(b, a).normalize(), v2 = new THREE.Vector3().subVectors(c, b).normalize();
+      return 1 - v1.dot(v2);
+    };
+    let bestStart = 0, bestScore = Infinity;
+    for (let i = 0; i < SAMPLES; i += 8) {
+      let sum = 0;
+      for (let k = -60; k <= 30; k += 3) sum += turn((i + k + SAMPLES) % SAMPLES);
+      if (sum < bestScore) { bestScore = sum; bestStart = i; }
+    }
+    loop = [...loop.slice(bestStart), ...loop.slice(0, bestStart)];
+
+    let acc = 0;
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < SAMPLES; i++) {
+      const p = loop[i].clone();
+      if (i > 0) acc += p.distanceTo(this.points[i - 1]);
+      this.points.push(p);
+      this.dist.push(acc);
+      const t = new THREE.Vector3().subVectors(loop[(i + 1) % SAMPLES], loop[(i - 1 + SAMPLES) % SAMPLES]).setY(0).normalize();
+      this.tangents.push(t);
+      this.rights.push(new THREE.Vector3().crossVectors(t, up).normalize());
+    }
+    this.length = acc + this.points[SAMPLES - 1].distanceTo(this.points[0]);
+
+    this.buildProfile();
+    this.buildLine();
+    for (let i = 0; i < SAMPLES; i++) {
+      const p = this.points[i];
+      const key = this.cellKey(p.x, p.z);
+      let arr = this.grid.get(key);
+      if (!arr) this.grid.set(key, (arr = []));
+      arr.push(i);
+    }
+  }
+
+  private buildProfile(): void {
+    const { def, length: L } = this;
+    const fracs = def.sectors.map((s) => (this.reverse ? (1 - s.at) % 1 : s.at));
+    // Sector lookup by lap fraction (reversed tracks mirror the fractions).
+    const order = def.sectors.map((s, i) => ({ s, at: fracs[i], i })).sort((a, b) => a.at - b.at);
+    const sectorOf = (f: number) => {
+      let cur = order[order.length - 1];
+      for (const o of order) if (f >= o.at) cur = o;
+      return cur;
+    };
+    this.jumpsS.push(...def.jumps.map((j) => (this.reverse ? (1 - j) : j) * L));
+    const rawW: number[] = [];
+    for (let i = 0; i < SAMPLES; i++) {
+      const s = this.dist[i];
+      const f = s / L;
+      const sec = sectorOf(f);
+      this.sectorAt.push(sec.i);
+      rawW.push(sec.s.halfWidth ?? def.halfWidth);
+      this.surfaces.push(sec.s.surface ?? def.surface);
+      // Rolling hills, flattened around the start/finish straight.
+      const { amp, count, phase } = def.hills;
+      let y = amp * Math.sin((2 * Math.PI * count * s) / L + phase);
+      y += amp * 0.35 * Math.sin((2 * Math.PI * (count * 2 + 1) * s) / L + phase * 1.7);
+      const dStart = Math.min(s, L - s);
+      y *= THREE.MathUtils.smoothstep(dStart, START_FLAT * 0.5, START_FLAT * 1.6);
+      this.points[i].y = y;
+    }
+    // Smooth width changes over ~30 m.
+    const win = Math.round(30 / (L / SAMPLES));
+    for (let i = 0; i < SAMPLES; i++) {
+      let sum = 0;
+      for (let k = -win; k <= win; k++) sum += rawW[(i + k + SAMPLES) % SAMPLES];
+      this.width.push(sum / (win * 2 + 1));
+    }
+    // Kicker ramps: a short climb then a sharp drop, so cars launch off the lip.
+    for (const js of this.jumpsS) {
+      for (let i = 0; i < SAMPLES; i++) {
+        let d = this.dist[i] - js;
+        if (d < -L / 2) d += L;
+        if (d > L / 2) d -= L;
+        let h = 0;
+        if (d >= 0 && d < JUMP_LEN) h = JUMP_HEIGHT * Math.pow(d / JUMP_LEN, 1.4);
+        else if (d >= JUMP_LEN && d < JUMP_LEN + JUMP_DROP) h = JUMP_HEIGHT * (1 - (d - JUMP_LEN) / JUMP_DROP);
+        this.points[i].y += h;
+      }
+    }
+  }
+
+  private buildLine(): void {
+    const n = SAMPLES;
+    for (let i = 0; i < n; i++) {
+      const a = this.tangents[(i - 4 + n) % n], b = this.tangents[(i + 4) % n];
+      const ds = this.segLen(i) * 8;
+      const cross = a.x * b.z - a.z * b.x; // + = turning left in x/z
+      this.curvature.push(-cross / Math.max(ds, 1e-3));
+    }
+    // Racing line: drift to the outside before a bend, clip the inside apex.
+    const look = Math.round(25 / (this.length / n));
+    const raw: number[] = [];
+    for (let i = 0; i < n; i++) {
+      let c = 0;
+      for (let k = 0; k < look; k++) c += this.curvature[(i + k) % n];
+      c /= look;
+      raw.push(THREE.MathUtils.clamp(c * 60, -1, 1) * this.width[i] * 0.62);
+    }
+    const sm = Math.round(18 / (this.length / n));
+    for (let i = 0; i < n; i++) {
+      let sum = 0;
+      for (let k = -sm; k <= sm; k++) sum += raw[(i + k + n) % n];
+      this.line.push(sum / (sm * 2 + 1));
+    }
+    // Safe cornering speed from radius (lateral grip ~26 m/s² arcade), worst case over the next 60 m.
+    const radiusSpeed = this.curvature.map((c) => Math.sqrt(26 / Math.max(Math.abs(c), 1e-4)));
+    const ahead = Math.round(60 / (this.length / n));
+    for (let i = 0; i < n; i++) {
+      let v = Infinity;
+      for (let k = 0; k < ahead; k++) {
+        const d = (k * this.length) / n;
+        // Allow braking: v² ≤ v_corner² + 2·a·d with a ≈ 18 m/s².
+        v = Math.min(v, Math.sqrt(radiusSpeed[(i + k) % n] ** 2 + 2 * 18 * d));
+      }
+      this.safeSpeed.push(v);
+    }
+  }
+
+  private segLen(i: number): number {
+    return this.points[i].distanceTo(this.points[(i + 1) % SAMPLES]);
+  }
+
+  private cellKey(x: number, z: number): string {
+    return `${Math.floor(x / 30)},${Math.floor(z / 30)}`;
+  }
+
+  wrapS(s: number): number {
+    return ((s % this.length) + this.length) % this.length;
+  }
+
+  indexAt(s: number): number {
+    const w = this.wrapS(s);
+    let lo = 0, hi = SAMPLES - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (this.dist[mid] <= w) lo = mid; else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  /** Interpolated center-line position (with elevation) at lap distance s, shifted laterally. */
+  sample(s: number, lateral = 0, out = new THREE.Vector3()): THREE.Vector3 {
+    const i = this.indexAt(s);
+    const j = (i + 1) % SAMPLES;
+    const s0 = this.dist[i], s1 = j === 0 ? this.length : this.dist[j];
+    const f = THREE.MathUtils.clamp((this.wrapS(s) - s0) / Math.max(s1 - s0, 1e-6), 0, 1);
+    out.lerpVectors(this.points[i], this.points[j], f);
+    return out.addScaledVector(this.rights[i], lateral);
+  }
+
+  heightAt(s: number): number {
+    const i = this.indexAt(s);
+    const j = (i + 1) % SAMPLES;
+    const s0 = this.dist[i], s1 = j === 0 ? this.length : this.dist[j];
+    const f = THREE.MathUtils.clamp((this.wrapS(s) - s0) / Math.max(s1 - s0, 1e-6), 0, 1);
+    return this.points[i].y + (this.points[j].y - this.points[i].y) * f;
+  }
+
+  halfWidthAt(i: number): number {
+    return this.width[i];
+  }
+
+  wallAt(i: number): number {
+    return this.width[i] + RUNOFF;
+  }
+
+  query(x: number, z: number, hint = -1, out: Hit = newHit()): Hit {
+    let best = -1, bestD = Infinity;
+    const scan = (i: number) => {
+      const p = this.points[i];
+      const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+      if (d < bestD) { bestD = d; best = i; }
+    };
+    if (hint >= 0) {
+      for (let k = -50; k <= 50; k++) scan((hint + k + SAMPLES) % SAMPLES);
+      // A hint can be stale after a teleport; fall back to the grid if we're far away.
+      if (bestD > 60 * 60) best = -1;
+    }
+    if (best < 0) {
+      bestD = Infinity;
+      const cx = Math.floor(x / 30), cz = Math.floor(z / 30);
+      for (let r = 0; r < 6 && best < 0; r++) {
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          for (const i of this.grid.get(`${cx + dx},${cz + dz}`) ?? []) scan(i);
+        }
+        // One more ring after the first hit to be sure the nearest is found.
+        if (best >= 0) for (let dx = -r - 1; dx <= r + 1; dx++) for (let dz = -r - 1; dz <= r + 1; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r + 1) continue;
+          for (const i of this.grid.get(`${cx + dx},${cz + dz}`) ?? []) scan(i);
+        }
+      }
+      if (best < 0) for (let i = 0; i < SAMPLES; i++) scan(i);
+    }
+    const p = this.points[best], t = this.tangents[best], r = this.rights[best];
+    const along = (x - p.x) * t.x + (z - p.z) * t.z;
+    out.index = best;
+    out.s = this.wrapS(this.dist[best] + along);
+    out.lateral = (x - p.x) * r.x + (z - p.z) * r.z;
+    out.point.copy(p);
+    out.tangent.copy(t);
+    out.right.copy(r);
+    return out;
+  }
+
+  deltaS(a: number, b: number): number {
+    let d = b - a;
+    if (d > this.length / 2) d -= this.length;
+    if (d < -this.length / 2) d += this.length;
+    return d;
+  }
+
+  /** Evenly spaced, low-curvature lap positions (boost pads, pod rows, gates). */
+  spots(count: number, offset: number): number[] {
+    const out: number[] = [];
+    for (let k = 0; k < count; k++) {
+      const target = this.wrapS(((k + offset) / count) * this.length);
+      let best = target, bestC = Infinity;
+      for (let d = -60; d <= 60; d += 5) {
+        const s = this.wrapS(target + d);
+        const i = this.indexAt(s);
+        const tooCloseToJump = this.jumpsS.some((j) => Math.abs(this.deltaS(j, s)) < 40);
+        const c = Math.abs(this.curvature[i]) + (tooCloseToJump ? 1 : 0) + (Math.min(s, this.length - s) < 50 ? 1 : 0);
+        if (c < bestC) { bestC = c; best = s; }
+      }
+      out.push(best);
+    }
+    return out;
+  }
+}

@@ -16,6 +16,18 @@ function radiusAt(p: THREE.Vector3[], i: number, k: number): number {
 export function buildLoop(control: [number, number][], samples: number, minRadius: number): THREE.Vector3[] {
   const curve = new THREE.CatmullRomCurve3(control.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
   let pts = curve.getSpacedPoints(samples).slice(0, samples);
+  // Relax, re-space, and repeat: re-spacing can tighten a corner again.
+  for (let pass = 0; pass < 4; pass++) {
+    pts = relax(pts, minRadius * (1 + pass * 0.04));
+    const relaxed = new THREE.CatmullRomCurve3(pts.filter((_, i) => i % 3 === 0), true, 'centripetal');
+    pts = relaxed.getSpacedPoints(samples).slice(0, samples);
+    if (minLoopRadius(pts) >= minRadius) break;
+  }
+  return pts;
+}
+
+function relax(input: THREE.Vector3[], minRadius: number): THREE.Vector3[] {
+  let pts = input;
   const n = pts.length;
   const k = 6;
   for (let iter = 0; iter < 400; iter++) {
@@ -32,9 +44,7 @@ export function buildLoop(control: [number, number][], samples: number, minRadiu
     }
     pts = next;
   }
-  // Re-space evenly after smoothing.
-  const relaxed = new THREE.CatmullRomCurve3(pts.filter((_, i) => i % 3 === 0), true, 'centripetal');
-  return relaxed.getSpacedPoints(samples).slice(0, samples);
+  return pts;
 }
 
 export function minLoopRadius(pts: THREE.Vector3[], k = 6): number {

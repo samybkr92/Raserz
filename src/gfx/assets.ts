@@ -1,0 +1,155 @@
+// GLB loading, caching, palette recolouring and instancing helpers.
+import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+const loader = new GLTFLoader();
+const cache = new Map<string, Promise<GLTF>>();
+const base = import.meta.env.BASE_URL ?? './';
+
+export function loadGLB(path: string): Promise<GLTF> {
+  let p = cache.get(path);
+  if (!p) {
+    p = loader.loadAsync(base + 'models/' + path).then((g) => {
+      g.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          m.castShadow = true;
+          m.receiveShadow = true;
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mat of mats) {
+            const sm = mat as THREE.MeshStandardMaterial;
+            if (sm.map) { sm.map.colorSpace = THREE.SRGBColorSpace; sm.map.anisotropy = 4; }
+            if ('roughness' in sm) { sm.roughness = Math.min(sm.roughness, 0.75); sm.envMapIntensity = 0.9; }
+          }
+        }
+      });
+      return g;
+    });
+    cache.set(path, p);
+  }
+  return p;
+}
+
+/** Deep clone that keeps skinned meshes working. */
+export function cloneScene(g: GLTF): THREE.Object3D {
+  return SkeletonUtils.clone(g.scene);
+}
+
+export const CAR_BODIES = ['race', 'race-future', 'hatchback-sports', 'sedan-sports', 'suv', 'suv-luxury', 'police', 'taxi', 'truck', 'delivery', 'van', 'firetruck', 'ambulance', 'kart-oobi', 'kart-oodi', 'kart-ooli', 'kart-oopi', 'kart-oozi'];
+export const CHARACTERS = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((x) => [`character-male-${x}`, `character-female-${x}`]);
+
+export async function preloadCore(onProgress?: (f: number) => void): Promise<void> {
+  const list = [...CAR_BODIES.map((b) => `cars/${b}.glb`), ...CHARACTERS.map((c) => `chars/${c}.glb`)];
+  let done = 0;
+  await Promise.all(list.map((p) => loadGLB(p).then(() => onProgress?.(++done / list.length))));
+}
+
+// ---------- palette recolour ----------
+
+const paletteCache = new Map<string, THREE.Texture>();
+
+/**
+ * Kenney models share a 512×512 palette of 32-px colour swatches. Repaint the swatch the body
+ * mesh uses most with the driver's colour (keeping the swatch's light-to-dark shading).
+ */
+export function recolorBody(root: THREE.Object3D, paint: number, key: string): void {
+  const body = findBody(root);
+  if (!body) return;
+  const mat = body.material as THREE.MeshStandardMaterial;
+  const src = mat.map?.image as HTMLImageElement | ImageBitmap | undefined;
+  if (!src) return;
+  const uv = body.geometry.getAttribute('uv');
+  const counts = new Map<number, number>();
+  const idx = body.geometry.index;
+  const tri = idx ? idx.count / 3 : uv.count / 3;
+  const area = (a: number, b: number, c: number) => {
+    const p = body.geometry.getAttribute('position');
+    const va = new THREE.Vector3().fromBufferAttribute(p, a), vb = new THREE.Vector3().fromBufferAttribute(p, b), vc = new THREE.Vector3().fromBufferAttribute(p, c);
+    return vb.sub(va).cross(vc.sub(va)).length();
+  };
+  for (let t = 0; t < tri; t++) {
+    const a = idx ? idx.getX(t * 3) : t * 3, b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+    const u = (uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3, v = (uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3;
+    // glTF UVs start at the top-left; swatches are 16 columns × 4 rows.
+    const cell = Math.floor(THREE.MathUtils.clamp(u, 0, 0.999) * 16) + 16 * Math.floor(THREE.MathUtils.clamp(v, 0, 0.999) * 4);
+    counts.set(cell, (counts.get(cell) ?? 0) + area(a, b, c));
+  }
+  // Ignore near-grey swatches (tyres, glass, trim): pick the most-used colourful one.
+  const w = src.width, h = src.height;
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const g = canvas.getContext('2d')!;
+  g.drawImage(src as CanvasImageSource, 0, 0);
+  const img = g.getImageData(0, 0, w, h);
+  const cw = w / 16, ch = h / 4;
+  const bright = (cell: number) => {
+    const x = (cell % 16) * cw + cw / 2, y = Math.floor(cell / 16) * ch + ch / 2;
+    const o = (Math.floor(y) * w + Math.floor(x)) * 4;
+    return Math.max(img.data[o], img.data[o + 1], img.data[o + 2]);
+  };
+  // The paint is the most-used bright swatch (tyres, glass and trim are dark).
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const pick = ranked.find(([cell]) => bright(cell) > 150)?.[0] ?? ranked[0][0];
+  const cacheKey = `${key}:${pick}:${paint}`;
+  let tex = paletteCache.get(cacheKey);
+  if (!tex) {
+    const col = new THREE.Color(paint);
+    // Palette swatches are 2 cells wide (gradient pairs); repaint the pair.
+    const pairStart = pick - (pick % 2);
+    for (const cell of [pairStart, pairStart + 1]) {
+      const x0 = Math.round((cell % 16) * cw), y0 = Math.round(Math.floor(cell / 16) * ch);
+      for (let y = y0; y < y0 + ch; y++) for (let x = x0; x < x0 + cw; x++) {
+        const o = (y * w + x) * 4;
+        const lum = (img.data[o] * 0.3 + img.data[o + 1] * 0.59 + img.data[o + 2] * 0.11) / 255;
+        const k = 0.55 + lum * 0.6;
+        img.data[o] = Math.min(255, col.r * 255 * k);
+        img.data[o + 1] = Math.min(255, col.g * 255 * k);
+        img.data[o + 2] = Math.min(255, col.b * 255 * k);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;
+    tex.magFilter = THREE.NearestFilter;
+    paletteCache.set(cacheKey, tex);
+  }
+  const m2 = mat.clone();
+  m2.map = tex;
+  body.material = m2;
+}
+
+function findBody(root: THREE.Object3D): THREE.Mesh | null {
+  let best: THREE.Mesh | null = null, bestN = -1;
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || /wheel|character/i.test(m.name + (m.parent?.name ?? ''))) return;
+    const n = m.geometry.getAttribute('position').count;
+    if (n > bestN) { bestN = n; best = m; }
+  });
+  return best;
+}
+
+// ---------- instanced props ----------
+
+/** Turns one GLB into InstancedMeshes (one per primitive) placed at the given transforms. */
+export async function instanceProp(path: string, transforms: THREE.Matrix4[]): Promise<THREE.Group> {
+  const g = await loadGLB(path);
+  const group = new THREE.Group();
+  if (transforms.length === 0) return group;
+  g.scene.updateMatrixWorld(true);
+  g.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const inst = new THREE.InstancedMesh(m.geometry, m.material, transforms.length);
+    const local = m.matrixWorld;
+    const tmp = new THREE.Matrix4();
+    transforms.forEach((t, i) => inst.setMatrixAt(i, tmp.multiplyMatrices(t, local)));
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    inst.computeBoundingSphere();
+    group.add(inst);
+  });
+  return group;
+}

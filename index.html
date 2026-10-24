@@ -3,140 +3,38 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>Raserz: Arena Clash</title>
-  <meta name="description" content="Cartoon kart racing with drifts, boosts and superpowers. Play on PC, tablet or phone." />
-  <meta name="theme-color" content="#ff4f8b" />
+  <title>World Buggy Racing</title>
+  <meta name="description" content="Arcade buggy racing around the world: 22 drivers, 22 countries, signature ultimates, cups and leagues." />
+  <meta name="theme-color" content="#1a1446" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Raserz" />
+  <meta name="apple-mobile-web-app-title" content="WBR" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet" />
 </head>
-<body data-input="keyboard">
+<body>
   <canvas id="game"></canvas>
-
-  <div id="hud" class="hidden">
-    <div class="hud-pos"><b>1</b><sup>st</sup><small>/6</small></div>
-    <div class="hud-right">
-      <div class="hud-lap">LAP <b>1</b>/3</div>
-      <div class="hud-time">0:00.00</div>
-    </div>
-    <div class="hud-item"><span class="item-icon"></span><span class="item-key"></span></div>
-    <div class="hud-power">
-      <div class="power-ring"><span class="power-icon"></span></div>
-      <div class="power-label"></div>
-    </div>
-    <div class="hud-speed"><b>0</b><small>KM/H</small></div>
-    <canvas class="hud-map" width="180" height="180"></canvas>
-    <div class="hud-msg"></div>
-    <div class="hud-count"></div>
-  </div>
-
+  <div id="fx-overlay"></div>
+  <div id="hud" class="hidden"></div>
   <div id="touch" class="hidden">
     <div class="steer-zone"><div class="steer-base"><div class="steer-knob"></div></div><span class="steer-hint">◀ drag to steer ▶</span></div>
     <div class="touch-buttons">
-      <button class="tbtn btn-power" aria-label="Superpower">⚡</button>
-      <button class="tbtn btn-item" aria-label="Use item">🎁</button>
+      <button class="tbtn btn-ult" aria-label="Ultimate">⚡</button>
+      <button class="tbtn btn-item" aria-label="Power-up">🎁</button>
+      <button class="tbtn btn-nitro" aria-label="Nitro">N2O</button>
       <button class="tbtn btn-brake" aria-label="Brake">▼</button>
       <button class="tbtn btn-drift" aria-label="Drift">DRIFT</button>
     </div>
     <button class="btn-pause" aria-label="Pause">❚❚</button>
   </div>
-
-  <div id="menus">
-    <section class="screen" data-screen="title">
-      <div class="logo">
-        <div class="logo-main">RASERZ</div>
-        <div class="logo-sub">ARENA CLASH</div>
-      </div>
-      <div class="menu-col">
-        <button class="mbtn primary" data-nav data-action="play">PLAY</button>
-        <button class="mbtn" data-nav data-action="howto">HOW TO PLAY</button>
-        <button class="mbtn" data-nav data-action="install" hidden>INSTALL APP</button>
-        <button class="mbtn small" data-nav data-action="sound">SOUND: ON</button>
-      </div>
-      <p class="hint">Keyboard · Gamepad · Touch — <span class="hint-confirm">Enter / Ⓐ to select</span></p>
-    </section>
-
-    <section class="screen" data-screen="driver" data-cols="3">
-      <h2>CHOOSE YOUR RACER</h2>
-      <div class="driver-grid"></div>
-      <div class="driver-detail"></div>
-      <div class="menu-row">
-        <button class="mbtn" data-nav data-action="back">BACK</button>
-        <button class="mbtn primary" data-nav data-action="to-track">NEXT</button>
-      </div>
-    </section>
-
-    <section class="screen" data-screen="track" data-cols="2">
-      <h2>CHOOSE A MAP</h2>
-      <div class="track-grid"></div>
-      <div class="menu-row">
-        <button class="mbtn" data-nav data-action="difficulty">DIFFICULTY: NORMAL</button>
-      </div>
-      <div class="menu-row">
-        <button class="mbtn" data-nav data-action="back">BACK</button>
-        <button class="mbtn primary" data-nav data-action="start">RACE!</button>
-      </div>
-    </section>
-
-    <section class="screen" data-screen="howto">
-      <h2>HOW TO PLAY</h2>
-      <div class="howto">
-        <p>Race 3 laps. <b>Drift</b> through corners to charge a mini-turbo — <span style="color:#3fb6ff">blue</span>, <span style="color:#ff9a1f">orange</span>, then <span style="color:#c35cff">purple</span>. Release for a boost!</p>
-        <p>Grab <b>? boxes</b> for items. Drifting and hitting rivals fills your <b>superpower</b> — every racer has a unique one.</p>
-        <p>Hold gas right before <b>GO</b> for a rocket start.</p>
-        <table>
-          <tr><th></th><th>Keyboard</th><th>Gamepad</th><th>Touch</th></tr>
-          <tr><td>Steer</td><td>← → / A D</td><td>Left stick / D-pad</td><td>Drag left side</td></tr>
-          <tr><td>Gas / Brake</td><td>↑ ↓ / W S</td><td>RT / LT (or Ⓐ / Ⓑ)</td><td>Auto / ▼</td></tr>
-          <tr><td>Drift</td><td>Space / Shift</td><td>RB / LB</td><td>DRIFT</td></tr>
-          <tr><td>Item</td><td>E / F</td><td>Ⓧ</td><td>🎁</td></tr>
-          <tr><td>Superpower</td><td>Q / R</td><td>Ⓨ</td><td>⚡</td></tr>
-          <tr><td>Pause</td><td>Esc / P</td><td>Start</td><td>❚❚</td></tr>
-        </table>
-      </div>
-      <div class="menu-row"><button class="mbtn primary" data-nav data-action="back">GOT IT</button></div>
-    </section>
-
-    <section class="screen" data-screen="install">
-      <h2>INSTALL RASERZ</h2>
-      <div class="howto">
-        <p><b>iPhone / iPad (Safari):</b> tap the <b>Share</b> button, then <b>Add to Home Screen</b>.</p>
-        <p><b>Android (Chrome):</b> tap <b>⋮</b> then <b>Install app</b> / <b>Add to Home screen</b>.</p>
-        <p><b>PC (Chrome / Edge):</b> click the install icon in the address bar.</p>
-        <p>Once installed it opens full screen and works offline.</p>
-      </div>
-      <div class="menu-row"><button class="mbtn primary" data-nav data-action="back">OK</button></div>
-    </section>
-
-    <section class="screen" data-screen="pause">
-      <h2>PAUSED</h2>
-      <div class="menu-col">
-        <button class="mbtn primary" data-nav data-action="resume">RESUME</button>
-        <button class="mbtn" data-nav data-action="restart">RESTART</button>
-        <button class="mbtn small" data-nav data-action="sound">SOUND: ON</button>
-        <button class="mbtn" data-nav data-action="quit">QUIT TO MENU</button>
-      </div>
-    </section>
-
-    <section class="screen" data-screen="results">
-      <h2 class="results-title">RESULTS</h2>
-      <ol class="results-list"></ol>
-      <div class="menu-row">
-        <button class="mbtn primary" data-nav data-action="restart">RACE AGAIN</button>
-        <button class="mbtn" data-nav data-action="next-track">NEXT MAP</button>
-        <button class="mbtn" data-nav data-action="quit">MENU</button>
-      </div>
-    </section>
-  </div>
-
+  <div id="ui" class="hidden"></div>
+  <div id="overlay" class="hidden"></div>
   <div id="rotate"><div>↻</div><p>Rotate your device to landscape</p></div>
-  <div id="loading">LOADING…</div>
+  <div id="loading"><div class="logo"><div class="l1">WORLD</div><div class="l2">BUGGY RACING</div></div><div class="loadbar"><i></i></div><p>Loading garage…</p></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

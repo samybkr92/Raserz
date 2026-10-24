@@ -1,0 +1,95 @@
+// Ties the race simulation to visuals: track, karts, entities, effects, events.
+import * as THREE from 'three';
+import type { Race, RaceEvent, Entity } from '../game/race';
+import { DRIFT_COLORS } from '../game/kart';
+import { buildTrackView, type TrackView } from './trackView';
+import { KartView } from './kartView';
+import { Effects } from './effects';
+import { makeEntityMesh, updateEntityMesh } from './entityView';
+
+const SURFACE_DUST: Record<string, number> = { dirt: 0xb8915a, sand: 0xe8c890, snow: 0xffffff, wet: 0xc8d8e8, cobble: 0xd8d0c0, asphalt: 0xe8e8f0 };
+
+export class RaceView {
+  readonly group = new THREE.Group();
+  readonly effects = new Effects();
+  readonly karts: KartView[] = [];
+  private trackView: TrackView | null = null;
+  private entityMeshes = new Map<number, THREE.Object3D>();
+  private lastWheel = new Map<number, THREE.Vector3[]>();
+  private time = 0;
+
+  constructor(readonly race: Race) {}
+
+  async build(density: number): Promise<void> {
+    this.trackView = await buildTrackView(this.race.track, density);
+    this.group.add(this.trackView.group, this.effects.group);
+    for (const k of this.race.karts) {
+      const v = new KartView(k, this.group);
+      this.karts.push(v);
+      this.group.add(v.root);
+    }
+    await Promise.all(this.karts.map((k) => k.load()));
+    for (const e of this.race.entities) this.addEntity(e);
+  }
+
+  private addEntity(e: Entity): void {
+    const owner = e.owner ? this.karts.find((k) => k.kart === e.owner)?.root : undefined;
+    const m = makeEntityMesh(e, this.race.track, owner);
+    this.entityMeshes.set(e.id, m);
+    this.group.add(m);
+  }
+
+  /** Visual reactions to simulation events; returns them for HUD/audio consumers. */
+  consume(events: RaceEvent[]): void {
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'spawn': this.addEntity(ev.e); break;
+        case 'remove': {
+          const m = this.entityMeshes.get(ev.e.id);
+          if (m) { this.group.remove(m); this.entityMeshes.delete(ev.e.id); }
+          break;
+        }
+        case 'burst': this.effects.burst(ev.pos, ev.color, ev.n); break;
+        case 'ring': this.effects.ring(ev.pos, ev.color, ev.size); break;
+        case 'beam': this.effects.beam(ev.from, ev.to, ev.color); break;
+        case 'eliminated': this.effects.burst(ev.kart.pos.clone().setY(ev.kart.pos.y + 1), 0xff3b3b, 40); break;
+        default: break;
+      }
+    }
+  }
+
+  update(dt: number): void {
+    this.time += dt;
+    const race = this.race;
+    this.trackView?.update(dt, this.time);
+    for (const v of this.karts) {
+      const k = v.kart;
+      const ground = race.track.heightAt(k.hit.s);
+      v.update(dt, ground);
+      if (k.eliminated) continue;
+      // Tyre effects.
+      const back = k.pos.clone().addScaledVector(k.forward, -1.4);
+      const right = new THREE.Vector3(-k.forward.z, 0, k.forward.x);
+      const wheels = [back.clone().addScaledVector(right, -0.95), back.clone().addScaledVector(right, 0.95)];
+      const sliding = (k.drifting || Math.abs(k.vel.dot(right)) > 4) && !k.airborne && k.speed > 6;
+      const prev = this.lastWheel.get(k.id);
+      if (sliding && prev) for (let i = 0; i < 2; i++) this.effects.skid(prev[i].clone().setY(ground), wheels[i].clone().setY(ground));
+      this.lastWheel.set(k.id, wheels);
+      if (k.drifting && k.driftLevel > 0 && Math.random() < 0.8) for (const w of wheels) this.effects.spark(w.clone().setY(ground + 0.3), DRIFT_COLORS[k.driftLevel], 3);
+      const dustC = k.onRoad ? SURFACE_DUST[k.surface] : SURFACE_DUST.dirt;
+      if ((k.drifting || !k.onRoad || k.surface === 'dirt' || k.surface === 'sand' || k.surface === 'snow') && Math.abs(k.speed) > 8 && Math.random() < 0.45) this.effects.dust(wheels[Math.random() < 0.5 ? 0 : 1].clone().setY(ground), dustC);
+      if (k.wallHit > 0.2) this.effects.spark(k.pos.clone().setY(k.pos.y + 0.8), 0xffe14d, 6, 3);
+      if (k.boostTime > 0 && Math.random() < 0.5) this.effects.dust(back.clone().setY(k.pos.y + 0.6), 0x9fdcff, 1, 0.5);
+      if (k.landImpact > 0.5) this.effects.dust(k.pos.clone().setY(ground), dustC, 4, 1.1);
+    }
+    for (const e of race.entities) {
+      const m = this.entityMeshes.get(e.id);
+      if (m) updateEntityMesh(m, e, race.track, this.time);
+    }
+    this.effects.update(dt);
+  }
+
+  dispose(): void {
+    for (const v of this.karts) v.dispose();
+  }
+}

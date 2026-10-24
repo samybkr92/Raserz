@@ -1,296 +1,346 @@
 import './style.css';
 import * as THREE from 'three';
-import { DRIVERS, POWERS } from './content';
-import { TRACKS } from './tracks';
-import { Stage } from './scene';
-import { Track } from './track';
-import { Kart, emptyControls } from './kart';
-import { Race } from './race';
-import { Hud, formatTime } from './hud';
+import { Stage, autoQuality, isTouchDevice, type Quality } from './gfx/stage';
+import { preloadCore } from './gfx/assets';
+import { Showroom } from './gfx/showroom';
+import { RaceView } from './gfx/raceView';
+import { Race, type Format, type RaceConfig, type RaceResult } from './game/race';
+import { noControls } from './game/kart';
+import { playerSetup, aiSetup, rivals } from './game/setup';
 import { Input, type NavAction } from './input';
-import { Menu, type ScreenName } from './menu';
 import { Audio } from './audio';
+import { Hud, fmtTime } from './ui/hud';
+import { Menus, type GameApi } from './ui/menus';
+import { driverById } from './data/roster';
+import { trackById, TRACKS } from './data/tracks';
+import { SECTIONS, sectionRaces } from './data/campaign';
+import { raceCoins, raceGold, type PowerClass } from './data/economy';
+import {
+  loadProfile, saveProfile, newProfile, clearCampaignRace, beatSamy, award, unlockedSection, sectionCleared, ownedClasses, type Profile,
+} from './core/profile';
+import {
+  continentalCup, intercontinentalCup, simulatedChampions, worldCup, hpLeague, playerRace, submitResult, isFinished, type Tournament,
+} from './core/tournament';
 
-type Mode = 'menu' | 'race' | 'paused' | 'results';
-const DIFFICULTY = ['EASY', 'NORMAL', 'HARD'];
+type Ctx =
+  | { kind: 'quick' }
+  | { kind: 'campaign'; section: number; index: number }
+  | { kind: 'samy' }
+  | { kind: 'tournament'; raceId: string };
+
 const STEP = 1 / 120;
 
-const store = {
-  get(key: string): string | null {
-    try { return localStorage.getItem('raserz.' + key); } catch { return null; }
-  },
-  set(key: string, v: string): void {
-    try { localStorage.setItem('raserz.' + key, v); } catch { /* storage unavailable */ }
-  },
-};
-
-class Game {
-  private readonly stage = new Stage(document.getElementById('game') as HTMLCanvasElement);
-  private readonly input = new Input(document.getElementById('touch')!);
-  private readonly menu = new Menu();
-  private readonly hud = new Hud();
-  private readonly audio = new Audio();
-  private mode: Mode = 'menu';
+class Game implements GameApi {
+  profile: Profile = loadProfile();
+  private stage: Stage;
+  private input = new Input(document.getElementById('touch')!);
+  private audio = new Audio();
+  private hud = new Hud();
+  private menus: Menus;
+  private showroomView = new Showroom();
+  private mode: 'menu' | 'loading' | 'race' | 'paused' | 'results' = 'loading';
   private race: Race | null = null;
-  private showroom: { track: Track; kart: Kart; group: THREE.Group; trackId: string; driverId: string } | null = null;
-  private driverIndex = Math.max(0, DRIVERS.findIndex((d) => d.id === store.get('driver')));
-  private trackIndex = Math.max(0, TRACKS.findIndex((t) => t.id === store.get('track')));
-  private difficulty = Number(store.get('difficulty') ?? 1) || 1;
+  private view: RaceView | null = null;
+  private ctx: Ctx = { kind: 'quick' };
+  private lastCfg: RaceConfig | null = null;
+  private lastCtx: Ctx = { kind: 'quick' };
   private time = 0;
   private last = performance.now();
-  private installPrompt: (Event & { prompt: () => Promise<void> }) | null = null;
+  private installEvt: (Event & { prompt: () => Promise<void> }) | null = null;
 
   constructor() {
-    this.audio.setMuted(store.get('muted') === '1');
-    this.buildDriverCards();
-    this.buildTrackCards();
-    this.updateLabels();
-    this.setupInstall();
-
+    const q = this.profile.settings.quality;
+    this.stage = new Stage(document.getElementById('game') as HTMLCanvasElement, q === 'auto' ? autoQuality() : q);
+    this.audio.setMuted(this.profile.settings.muted);
+    this.menus = new Menus(this);
     this.input.onNav((a) => this.onNav(a));
-    this.menu.onAction = (action, el) => this.onAction(action, el);
-    this.menu.onBack = (screen) => this.onBack(screen);
-    this.menu.onMove = () => this.audio.blip(520, 0.04, 'triangle', 0.12);
-
-    const unlock = () => this.audio.unlock();
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.mode === 'race') this.pause();
-    });
-
-    this.refreshShowroom();
-    this.menu.show('title', false);
-    document.getElementById('loading')!.remove();
+    window.addEventListener('pointerdown', () => this.audio.unlock());
+    window.addEventListener('keydown', () => this.audio.unlock());
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'race') this.pause(); });
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installEvt = e as Event & { prompt: () => Promise<void> }; });
+    document.body.dataset.input = isTouchDevice() ? 'touch' : 'keyboard';
+    this.boot();
     requestAnimationFrame(() => this.frame());
   }
 
-  // ---------- menus ----------
-
-  private buildDriverCards(): void {
-    const grid = this.menu.screen('driver').querySelector('.driver-grid')!;
-    grid.innerHTML = '';
-    DRIVERS.forEach((d, i) => {
-      const b = document.createElement('button');
-      b.className = 'card';
-      b.dataset.nav = '';
-      b.dataset.action = 'driver';
-      b.dataset.index = String(i);
-      const color = '#' + d.colors.body.toString(16).padStart(6, '0');
-      b.innerHTML = `<div class="swatch" style="background:${color}"></div><div class="name">${d.name}</div><div class="sub">${POWERS[d.power].icon} ${POWERS[d.power].name}</div>`;
-      grid.appendChild(b);
-    });
+  private async boot(): Promise<void> {
+    const bar = document.querySelector<HTMLElement>('#loading i');
+    await preloadCore((f) => { if (bar) bar.style.width = `${Math.round(f * 100)}%`; });
+    document.getElementById('loading')!.classList.add('hidden');
+    this.mode = 'menu';
+    this.menus.open('title', false);
   }
 
-  private buildTrackCards(): void {
-    const grid = this.menu.screen('track').querySelector('.track-grid')!;
-    grid.innerHTML = '';
-    TRACKS.forEach((t, i) => {
-      const b = document.createElement('button');
-      b.className = 'card';
-      b.dataset.nav = '';
-      b.dataset.action = 'track';
-      b.dataset.index = String(i);
-      const p = t.palette;
-      const c = (n: number) => '#' + n.toString(16).padStart(6, '0');
-      b.innerHTML = `<div class="swatch" style="height:44px;background:linear-gradient(${c(p.skyTop)},${c(p.skyHorizon)} 55%,${c(p.ground)} 56%,${c(p.road)})"></div><div class="name">${t.name}</div><div class="sub">${t.subtitle}</div>`;
-      grid.appendChild(b);
-    });
+  // ---------- GameApi ----------
+
+  save(): void { saveProfile(this.profile); }
+  sfx(name: string): void { this.audio.unlock(); this.audio.sfx(name); }
+  canInstall(): boolean { return !!this.installEvt || /iphone|ipad/i.test(navigator.userAgent); }
+  install(): void { if (this.installEvt) void this.installEvt.prompt(); else alert('Safari: tap Share → Add to Home Screen'); }
+
+  setQuality(q: Profile['settings']['quality']): void {
+    this.profile.settings.quality = q;
+    this.stage.setQuality(q === 'auto' ? autoQuality() : (q as Quality));
+    this.save();
   }
 
-  private updateLabels(): void {
-    const d = DRIVERS[this.driverIndex];
-    this.menu.screen('driver').querySelectorAll<HTMLElement>('.card').forEach((el, i) => el.classList.toggle('selected', i === this.driverIndex));
-    this.menu.screen('track').querySelectorAll<HTMLElement>('.card').forEach((el, i) => el.classList.toggle('selected', i === this.trackIndex));
-    const bar = (v: number) => `<div class="bar"><i style="width:${Math.round(THREE.MathUtils.clamp((v - 0.85) / 0.3, 0.08, 1) * 100)}%"></i></div>`;
-    const pw = POWERS[d.power];
-    this.menu.screen('driver').querySelector('.driver-detail')!.innerHTML =
-      `<div><span class="power-name">${pw.icon} ${pw.name}</span> — ${pw.description}</div>` +
-      `<div style="opacity:.8;margin-top:2px">${d.name}: ${d.tagline}</div>` +
-      `<div class="stat">Speed ${bar(d.stats.speed)}</div><div class="stat">Accel ${bar(d.stats.accel)}</div><div class="stat">Handling ${bar(d.stats.handling)}</div>`;
-    document.querySelectorAll<HTMLElement>('[data-action="difficulty"]').forEach((el) => (el.textContent = 'DIFFICULTY: ' + DIFFICULTY[this.difficulty]));
-    document.querySelectorAll<HTMLElement>('[data-action="sound"]').forEach((el) => (el.textContent = 'SOUND: ' + (this.audio.muted ? 'OFF' : 'ON')));
+  setMuted(m: boolean): void {
+    this.profile.settings.muted = m;
+    this.audio.setMuted(m);
+    this.save();
   }
 
-  private setupInstall(): void {
-    const btn = this.menu.screen('title').querySelector<HTMLElement>('[data-action="install"]')!;
-    const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
-    if (standalone) return;
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (ios) btn.hidden = false;
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      this.installPrompt = e as Event & { prompt: () => Promise<void> };
-      btn.hidden = false;
-    });
-    window.addEventListener('appinstalled', () => { btn.hidden = true; });
+  resetProgress(): void {
+    this.profile = newProfile();
+    this.save();
   }
 
-  private onNav(a: NavAction): void {
-    if (this.mode === 'race') {
-      if (a === 'pause') this.pause();
-      return;
+  showroom(mode: 'title' | 'garage' | 'archive' | 'track', arg?: string): void {
+    if (this.mode !== 'menu') return;
+    const p = this.profile;
+    const done = () => { this.stage.setEnvironment(this.showroomView.palette); this.stage.setContent(this.showroomView.group); };
+    if (mode === 'archive') void this.showroomView.archive(p).then(done);
+    else if (mode === 'track' && arg && this.stage.quality !== 'low') void this.showroomView.track(arg).then(done);
+    else void this.showroomView.garage(playerSetup(p, driverById(p.selected.driver).homeTrack)).then(done);
+  }
+
+  quickRace(o: { track: string; format: Format; reverse: boolean; cls: PowerClass }): void {
+    const p = this.profile;
+    const field = o.format === 'chrono' ? [] : rivals(p.selected.driver, 7);
+    this.start({
+      track: trackById(o.track), reverse: o.reverse, laps: 2, format: o.format, pods: true,
+      entrants: [playerSetup(p, o.track, o.cls), ...field.map((id, i) => aiSetup(id, o.cls, o.track, 0.35 + i * 0.05))],
+    }, { kind: 'quick' });
+  }
+
+  campaignRace(section: number, index: number): void {
+    const p = this.profile;
+    const s = SECTIONS[section - 1];
+    const r = sectionRaces(s)[index - 1];
+    const track = trackById(r.track);
+    const me = playerSetup(p, r.track, s.cls);
+    let entrants = [me];
+    if (r.format === 'boss') entrants.push(aiSetup(s.boss, s.cls, r.track, 1, true));
+    else if (r.format !== 'chrono') {
+      const pool = [s.boss, ...SECTIONS.slice(0, section).map((x) => x.boss)].filter((id, i, a) => id !== p.selected.driver && id !== 'samy' && a.indexOf(id) === i);
+      const extra = rivals(p.selected.driver, 10).filter((id) => !pool.includes(id));
+      entrants = [me, ...[...pool.reverse(), ...extra].slice(0, 7).map((id) => aiSetup(id, s.cls, r.track, r.ramp))];
     }
-    if (this.mode === 'paused' && (a === 'pause' || a === 'back')) { this.resume(); return; }
-    this.menu.nav(a);
+    this.start({ track, reverse: r.reverse, laps: 2, format: r.format, pods: true, entrants, difficulty: r.ramp }, { kind: 'campaign', section, index });
   }
 
-  private onAction(action: string, el: HTMLElement): void {
+  samyEarly(): void {
+    const p = this.profile;
+    const cls = Math.max(...ownedClasses(p.cars[p.selected.car])) as PowerClass;
+    this.start({
+      track: trackById('algiers'), reverse: false, laps: 2, format: 'boss', pods: true,
+      entrants: [playerSetup(p, 'algiers', cls), aiSetup('samy', 1000, 'algiers', 1, true)], difficulty: 1,
+    }, { kind: 'samy' });
+  }
+
+  newTournament(kind: 'continental' | 'intercontinental' | 'worldcup' | 'league', args: Record<string, string | number>): void {
+    const p = this.profile;
+    const rng = Math.random;
+    const me = p.selected.driver;
+    let t: Tournament;
+    if (kind === 'continental') t = continentalCup(args.continent as never, me);
+    else if (kind === 'intercontinental') t = intercontinentalCup(me, simulatedChampions(driverById(me).continent, me, rng));
+    else if (kind === 'worldcup') t = worldCup(me, rng);
+    else {
+      const pool = TRACKS.map((x) => x.id).sort(() => rng() - 0.5);
+      t = hpLeague(me, Number(args.cls) as PowerClass, Number(args.len) as 4 | 6 | 8 | 10, pool, rng);
+    }
+    p.tournament = t;
+    this.save();
+    this.menus.open('tournament');
+  }
+
+  tournamentRace(): void {
+    const p = this.profile;
+    const t = p.tournament as Tournament;
+    const spec = playerRace(t);
+    if (!spec) return;
+    const car = p.cars[p.selected.car];
+    const cls = (t.league?.cls ?? car.cls) as PowerClass;
+    const others = spec.entrants.filter((id) => id !== t.player);
+    this.start({
+      track: trackById(spec.track), reverse: false, laps: 2, format: spec.entrants.length === 2 ? 'boss' : 'heat', pods: true,
+      entrants: [playerSetup(p, spec.track, cls), ...others.map((id) => aiSetup(id, cls, spec.track, 0.6, spec.entrants.length === 2))],
+      difficulty: 0.6,
+    }, { kind: 'tournament', raceId: spec.id });
+  }
+
+  dropTournament(): void {
+    this.profile.tournament = null;
+    this.save();
+  }
+
+  // ---------- race lifecycle ----------
+
+  private async start(cfg: RaceConfig, ctx: Ctx): Promise<void> {
     this.audio.unlock();
-    this.audio.blip(700, 0.07, 'triangle', 0.18);
-    switch (action) {
-      case 'play':
-        this.requestFullscreen();
-        this.menu.show('driver', false, this.driverIndex);
-        break;
-      case 'howto': this.menu.show('howto', true); break;
-      case 'install':
-        if (this.installPrompt) { void this.installPrompt.prompt(); this.installPrompt = null; }
-        else this.menu.show('install', true);
-        break;
-      case 'sound':
-        this.audio.setMuted(!this.audio.muted);
-        store.set('muted', this.audio.muted ? '1' : '0');
-        this.updateLabels();
-        break;
-      case 'driver':
-        this.driverIndex = Number(el.dataset.index);
-        store.set('driver', DRIVERS[this.driverIndex].id);
-        this.updateLabels();
-        this.refreshShowroom();
-        break;
-      case 'to-track': this.menu.show('track', false, this.trackIndex); break;
-      case 'track':
-        this.trackIndex = Number(el.dataset.index);
-        store.set('track', TRACKS[this.trackIndex].id);
-        this.updateLabels();
-        this.refreshShowroom();
-        break;
-      case 'difficulty':
-        this.difficulty = (this.difficulty + 1) % DIFFICULTY.length;
-        store.set('difficulty', String(this.difficulty));
-        this.updateLabels();
-        break;
-      case 'start': this.startRace(); break;
-      case 'resume': this.resume(); break;
-      case 'restart': this.startRace(); break;
-      case 'next-track':
-        this.trackIndex = (this.trackIndex + 1) % TRACKS.length;
-        store.set('track', TRACKS[this.trackIndex].id);
-        this.updateLabels();
-        this.startRace();
-        break;
-      case 'quit': this.toMenu(); break;
-    }
-  }
-
-  private onBack(screen: ScreenName): void {
-    const to: Partial<Record<ScreenName, ScreenName>> = { driver: 'title', track: 'driver', howto: 'title', install: 'title' };
-    const next = to[screen];
-    if (screen === 'pause') this.resume();
-    else if (next) this.menu.show(next, false, next === 'driver' ? this.driverIndex : 0);
-  }
-
-  private requestFullscreen(): void {
-    if (!matchMedia('(pointer: coarse)').matches) return;
-    const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
-    try {
-      const p = el.requestFullscreen?.() ?? el.webkitRequestFullscreen?.();
-      void Promise.resolve(p).then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => {});
-    } catch { /* not supported */ }
-  }
-
-  // ---------- showroom (menu backdrop) ----------
-
-  private refreshShowroom(): void {
-    const t = TRACKS[this.trackIndex];
-    const d = DRIVERS[this.driverIndex];
-    if (this.showroom && this.showroom.trackId === t.id && this.showroom.driverId === d.id) return;
-    const group = new THREE.Group();
-    const track = this.showroom?.trackId === t.id ? this.showroom.track : new Track(t);
-    const kart = new Kart(d, true);
-    kart.placeAt(track, track.length * 0.03, 0);
-    group.add(track.group, kart.root);
-    this.showroom = { track, kart, group, trackId: t.id, driverId: d.id };
-    if (this.mode === 'menu') {
-      this.stage.setPalette(t.palette);
-      this.stage.setContent(group);
-    }
-  }
-
-  // ---------- race flow ----------
-
-  private startRace(): void {
-    this.race?.dispose();
-    const race = new Race(TRACKS[this.trackIndex], DRIVERS[this.driverIndex], this.audio, this.difficulty);
-    race.onMessage = (text, color) => this.hud.message(text, color);
-    race.onCountdown = (n) => {
-      this.hud.countdown(n);
-      this.audio.blip(n > 0 ? 440 : 880, n > 0 ? 0.18 : 0.45, 'square', 0.25);
-    };
+    this.mode = 'loading';
+    this.ctx = ctx;
+    this.lastCfg = cfg;
+    this.lastCtx = ctx;
+    this.menus.hide();
+    hideOverlay();
+    const loading = document.getElementById('loading')!;
+    loading.classList.remove('hidden');
+    loading.querySelector('p')!.textContent = `${cfg.track.flag} ${cfg.track.name}${cfg.reverse ? ' (Reverse)' : ''}`;
+    await new Promise((r) => setTimeout(r, 30));
+    this.view?.dispose();
+    const race = new Race(cfg);
+    const view = new RaceView(race);
+    await view.build(this.stage.density);
     this.race = race;
-    document.body.classList.remove('results');
-    this.stage.setPalette(race.track.def.palette);
-    this.stage.setContent(race.scene);
+    this.view = view;
+    this.stage.setEnvironment(cfg.track.palette);
+    this.stage.setContent(view.group);
     this.hud.bind(race);
     this.hud.show(true);
-    this.menu.show(null);
-    this.mode = 'race';
+    loading.classList.add('hidden');
+    const touch = document.getElementById('touch')!;
+    touch.classList.toggle('hidden', this.input.mode !== 'touch');
     this.input.setTouchDriving(true);
-    document.getElementById('touch')!.classList.toggle('hidden', this.input.mode !== 'touch');
     this.audio.music(true);
     const p = race.player;
     this.stage.follow(0, p.pos, p.heading, 0, false, 1, true);
+    this.mode = 'race';
   }
 
   private pause(): void {
     if (this.mode !== 'race') return;
     this.mode = 'paused';
-    this.menu.show('pause', true);
     this.audio.engine(0, false, false, false);
     this.audio.music(false);
+    showOverlay(`<h2>PAUSED</h2><div class="col">
+      <button class="mbtn primary" data-nav data-ov="resume">RESUME</button>
+      <button class="mbtn" data-nav data-ov="restart">RESTART</button>
+      <button class="mbtn" data-nav data-ov="quit">QUIT</button></div>`, (a) => this.overlayAction(a));
   }
 
-  private resume(): void {
-    if (this.mode !== 'paused') return;
-    this.mode = 'race';
-    this.menu.show(null);
-    this.audio.music(true);
-    this.last = performance.now();
+  private overlayAction(a: string): void {
+    this.audio.sfx('select');
+    if (a === 'resume') { hideOverlay(); this.mode = 'race'; this.audio.music(true); this.last = performance.now(); }
+    else if (a === 'restart' && this.lastCfg) { hideOverlay(); void this.start(this.lastCfg, this.lastCtx); }
+    else if (a === 'next') { hideOverlay(); this.afterResults(true); }
+    else if (a === 'quit' || a === 'menu') { hideOverlay(); this.afterResults(false); }
   }
 
-  private toMenu(): void {
+  private toMenu(screen: Parameters<Menus['open']>[0]): void {
     this.mode = 'menu';
-    document.body.classList.remove('results');
-    this.race?.dispose();
-    this.race = null;
     this.hud.show(false);
     document.getElementById('touch')!.classList.add('hidden');
     this.input.setTouchDriving(false);
     this.audio.engine(0, false, false, false);
     this.audio.music(false);
-    this.showroom = null;
-    this.refreshShowroom();
-    this.menu.show('title');
+    this.view?.dispose();
+    this.view = null;
+    this.race = null;
+    this.menus.open(screen, true);
   }
 
-  private showResults(): void {
-    const race = this.race!;
+  private afterResults(next: boolean): void {
+    const ctx = this.ctx;
+    if (ctx.kind === 'tournament') { this.toMenu('tournament'); if (next && playerRace(this.profile.tournament as Tournament)) this.tournamentRace(); return; }
+    if (ctx.kind === 'campaign') {
+      const s = SECTIONS[ctx.section - 1];
+      const nextIndex = sectionCleared(this.profile, ctx.section) + 1;
+      this.toMenu('section');
+      if (next && nextIndex <= s.races) this.campaignRace(ctx.section, nextIndex);
+      return;
+    }
+    this.toMenu(ctx.kind === 'samy' ? 'campaign' : 'quick');
+  }
+
+  /** Apply rewards/progress for the finished race and show the results card. */
+  private finish(res: RaceResult): void {
     this.mode = 'results';
     this.audio.engine(0, false, false, false);
     this.audio.music(false);
-    const place = race.player.place;
-    const title = this.menu.screen('results').querySelector('.results-title')!;
-    title.textContent = place === 1 ? 'YOU WIN!' : `${place}${['th', 'st', 'nd', 'rd'][place] ?? 'th'} PLACE`;
-    const list = this.menu.screen('results').querySelector('.results-list')!;
-    list.innerHTML = race.results().map((r) =>
-      `<li class="${r.isPlayer ? 'me' : ''}"><span class="dot" style="background:#${r.color.toString(16).padStart(6, '0')}"></span><span>${r.name}</span><span class="t">${r.estimated ? '~' : ''}${formatTime(r.time)}</span></li>`,
-    ).join('');
-    document.getElementById('touch')!.classList.add('hidden');
-    document.body.classList.add('results');
-    this.menu.show('results', true);
-    if (place === 1) for (let i = 0; i < 4; i++) setTimeout(() => this.audio.blip(523 * 2 ** (i / 4), 0.2, 'triangle', 0.25), i * 120);
+    const p = this.profile;
+    const race = this.race!;
+    const ctx = this.ctx;
+    const place = res.playerPlace;
+    const cls = race.player.setup.cls;
+    const field = race.karts.length;
+    const msgs: string[] = [];
+    let coins = 0, gold = 0, success = place <= 3, canNext = false;
+    const format = race.cfg.format;
+    if (format === 'chrono') success = !!res.success;
+    p.stats.races++;
+    if (place === 1 && format !== 'chrono') p.stats.wins++;
+    if (place <= 3 && format !== 'chrono') p.stats.podiums++;
+    p.stats.hits += race.player.hitsLanded;
+    if (res.bestLap) { const id = race.cfg.track.id; p.stats.bestLaps[id] = Math.min(p.stats.bestLaps[id] ?? Infinity, res.bestLap); }
+
+    if (ctx.kind === 'campaign') {
+      const s = SECTIONS[ctx.section - 1];
+      const boss = format === 'boss';
+      success = boss ? place === 1 : format === 'chrono' ? !!res.success : place <= 3;
+      const firstClear = success && ctx.index > sectionCleared(p, ctx.section);
+      coins = success ? raceCoins(s.cls, format === 'chrono' ? 1 : place, field) * (firstClear ? 1.5 : 1) : raceCoins(s.cls, place, field) * 0.3;
+      gold = success ? raceGold(place, boss) : 0;
+      if (success) msgs.push(...clearCampaignRace(p, ctx.section, ctx.index, boss));
+      if (boss && success && ctx.section === 20) msgs.push('🏆 CAMPAIGN COMPLETE!');
+      canNext = success && sectionCleared(p, ctx.section) < s.races;
+      if (success && boss && ctx.section < 20) msgs.push(`Section ${unlockedSection(p)} unlocked`);
+    } else if (ctx.kind === 'samy') {
+      success = place === 1;
+      coins = raceCoins(1000, place, 2) * (success ? 2 : 0.3);
+      gold = success ? 150 : 0;
+      if (success) msgs.push(...beatSamy(p));
+    } else if (ctx.kind === 'tournament') {
+      const t = p.tournament as Tournament;
+      const order = res.entries.map((e) => e.driverId);
+      submitResult(t, ctx.raceId, order, Math.random);
+      coins = raceCoins(cls, place, field);
+      gold = raceGold(place, false);
+      if (isFinished(t)) {
+        const champ = t.champion === t.player;
+        if (champ) {
+          if (t.kind === 'continental' && !p.trophies.cups.includes(t.continent!)) p.trophies.cups.push(t.continent!);
+          if (t.kind === 'intercontinental') p.trophies.intercontinental = true;
+          if (t.kind === 'worldcup') p.trophies.worldCup = true;
+          if (t.kind === 'league' && !p.trophies.leagues.includes(t.league!.cls)) p.trophies.leagues.push(t.league!.cls);
+          coins += 5000 + cls * 10;
+          gold += 100;
+          msgs.push(`🏆 ${t.title} CHAMPION!`);
+        } else msgs.push(`${t.title}: champion ${driverById(t.champion!).name}`);
+      } else if (t.playerOutRound) msgs.push(`Knocked out in ${t.playerOutRound}`);
+      else msgs.push('You advance!');
+      success = !t.playerOutRound;
+      canNext = !isFinished(t) && !!playerRace(t);
+    } else {
+      coins = raceCoins(cls, format === 'chrono' ? (res.success ? 1 : 6) : place, field);
+      gold = raceGold(place, false);
+    }
+    coins = Math.round(coins);
+    award(p, coins, gold);
+    this.save();
+    if (success) this.audio.sfx('win');
+
+    const title = format === 'chrono' ? (res.success ? `BEAT THE CLOCK! +${res.chronoLeft!.toFixed(1)}s` : 'OUT OF TIME') :
+      format === 'elimination' && race.player.eliminated ? `ELIMINATED — ${place}${['th', 'st', 'nd', 'rd'][place] ?? 'th'}` :
+      place === 1 ? 'YOU WIN!' : `${place}${['th', 'st', 'nd', 'rd'][place] ?? 'th'} PLACE`;
+    const rows = res.entries.map((e, i) => `<li class="${e.isPlayer ? 'me' : ''}"><span>${i + 1}</span><i style="background:#${e.kart.driver.colors.paint.toString(16).padStart(6, '0')}"></i><b>${e.kart.driver.flag} ${e.name}</b><em>${e.eliminated ? 'OUT ' + fmtTime(e.time) : (e.estimated ? '~' : '') + fmtTime(e.time)}</em></li>`).join('');
+    showOverlay(`<h2 class="${success ? 'win' : 'lose'}">${title}</h2>
+      ${format === 'chrono' ? '' : `<ol class="results">${rows}</ol>`}
+      <div class="rewards">🪙 +${coins.toLocaleString()} ${gold ? `· 💎 +${gold}` : ''}${res.bestLap ? ` · Best lap ${fmtTime(res.bestLap)}` : ''}</div>
+      ${msgs.map((m) => `<div class="unlock">${m}</div>`).join('')}
+      <div class="col row">
+        ${canNext ? '<button class="mbtn primary" data-nav data-ov="next">NEXT RACE</button>' : ''}
+        <button class="mbtn ${canNext ? '' : 'primary'}" data-nav data-ov="restart">RETRY</button>
+        <button class="mbtn" data-nav data-ov="menu">CONTINUE</button></div>`, (a) => this.overlayAction(a));
+  }
+
+  // ---------- input ----------
+
+  private onNav(a: NavAction): void {
+    if (overlayOpen()) { overlayNav(a); return; }
+    if (this.mode === 'race') { if (a === 'pause') this.pause(); return; }
+    if (this.mode === 'menu') this.menus.nav(a);
   }
 
   // ---------- loop ----------
@@ -303,40 +353,80 @@ class Game {
     this.time += dt;
     const controls = this.input.poll(dt);
     this.audio.tick(dt);
-
-    if ((this.mode === 'race' || this.mode === 'results') && this.race) {
-      const race = this.race;
-      const touchHidden = document.getElementById('touch')!.classList.contains('hidden');
-      if (this.mode === 'race' && touchHidden === (this.input.mode === 'touch')) {
-        document.getElementById('touch')!.classList.toggle('hidden', this.input.mode !== 'touch');
-        this.input.setTouchDriving(true);
-      }
-      // Fixed-step physics; one-shot buttons only fire on the first sub-step.
+    const race = this.race, view = this.view;
+    if ((this.mode === 'race' || this.mode === 'results') && race && view) {
       const steps = Math.max(1, Math.round(dt / STEP));
       const sub = dt / steps;
-      const c = this.mode === 'race' ? controls : emptyControls();
-      for (let i = 0; i < steps; i++) {
-        race.update(sub, i === 0 ? c : { ...c, item: false, power: false });
-      }
+      const c = this.mode === 'race' ? controls : noControls();
+      for (let i = 0; i < steps; i++) race.update(sub, i === 0 ? c : { ...c, item: false, ult: false, nitro: false });
+      this.handleEvents(race);
+      view.update(dt);
       const p = race.player;
-      if (p.spinTime > 1.1 || p.wallHitTime > 0.24) this.stage.addShake(0.35);
       const intro = race.phase === 'countdown' ? THREE.MathUtils.smoothstep(race.countdown - 0.6, 0, 3) : 0;
+      if (p.busted && p.bustTime > p.bustTotal - 0.05) this.stage.shake(0.5);
+      if (p.wallHit > 0.24) this.stage.shake(0.3);
       this.stage.follow(dt, p.pos, p.heading, p.speed, p.boostTime > 0, intro);
       this.hud.update(dt, race, this.input.mode);
-      this.audio.engine(THREE.MathUtils.clamp(p.speed / 40, 0, 1), p.boostTime > 0, p.drifting, this.mode === 'race');
-      if (this.mode === 'race' && race.phase === 'finished') this.showResults();
-    } else if (this.mode === 'menu' && this.showroom) {
-      this.showroom.track.update(dt, this.time);
-      this.stage.orbit(this.time, this.showroom.kart.pos);
+      this.audio.engine(THREE.MathUtils.clamp(p.speed / 46, 0, 1), p.boostTime > 0, p.drifting, this.mode === 'race' && !race.timeStop);
+      document.body.classList.toggle('timestop', !!race.timeStop && race.timeStop.by !== p);
+      if (this.mode === 'race' && race.done && race.outcome) this.finish(race.outcome);
+    } else if (this.mode === 'menu' || this.mode === 'loading') {
+      this.showroomView.update(dt);
+      const f = this.showroomView.focus;
+      if (this.showroomView.mode === 'track') this.stage.orbit(this.time * 0.4, f, 90, 45);
+      else if (this.showroomView.mode === 'archive') this.stage.orbit(this.time * 0.5, f, 13, 4);
+      else this.stage.orbit(this.time * 0.25, f, 8.5, 2.2);
     }
     this.stage.render();
   }
+
+  private handleEvents(race: Race): void {
+    const p = race.player;
+    for (const ev of race.events) {
+      switch (ev.type) {
+        case 'msg': if (!ev.kart || ev.kart === p) this.hud.message(ev.text, ev.color); break;
+        case 'sfx': if (!ev.kart || ev.kart === p || ev.name === 'tick' || ev.name === 'timestop') this.audio.sfx(ev.name); break;
+        case 'countdown': this.hud.countdown(ev.n); this.audio.blip(ev.n > 0 ? 440 : 880, ev.n > 0 ? 0.18 : 0.45, 'square', 0.25); break;
+        case 'bust': if (ev.kart === p) { this.audio.sfx('bust'); this.profile.stats.busts++; } break;
+        case 'ult': if (ev.kart === p) { this.audio.sfx('ult'); this.profile.stats.ultimates++; } break;
+        case 'eliminated': this.audio.sfx('bust'); break;
+        default: break;
+      }
+    }
+    this.view!.consume(race.events);
+    race.events = [];
+  }
 }
 
-// Exposed for automated play-testing.
-(window as unknown as { __raserz: Game }).__raserz = new Game();
+// ---------- overlay (pause / results) ----------
 
-// Offline support + installability (only in the real PWA build, served over HTTPS).
+let overlayHandler: ((a: string) => void) | null = null;
+let overlayFocus = 0;
+function showOverlay(html: string, onAct: (a: string) => void): void {
+  const el = document.getElementById('overlay')!;
+  el.innerHTML = `<div class="card">${html}</div>`;
+  el.classList.remove('hidden');
+  overlayHandler = onAct;
+  overlayFocus = 0;
+  focusOverlay();
+  el.onclick = (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ov]'); if (b) onAct(b.dataset.ov!); };
+}
+function hideOverlay(): void { document.getElementById('overlay')!.classList.add('hidden'); overlayHandler = null; }
+function overlayOpen(): boolean { return !document.getElementById('overlay')!.classList.contains('hidden'); }
+function focusOverlay(): void {
+  const btns = Array.from(document.querySelectorAll<HTMLElement>('#overlay [data-ov]'));
+  btns.forEach((b, i) => b.classList.toggle('focused', i === overlayFocus));
+}
+function overlayNav(a: NavAction): void {
+  const btns = Array.from(document.querySelectorAll<HTMLElement>('#overlay [data-ov]'));
+  if (a === 'confirm' && btns[overlayFocus]) overlayHandler?.(btns[overlayFocus].dataset.ov!);
+  else if (a === 'pause' || a === 'back') { if (btns.some((b) => b.dataset.ov === 'resume')) overlayHandler?.('resume'); }
+  else if (a === 'down' || a === 'right') { overlayFocus = (overlayFocus + 1) % btns.length; focusOverlay(); }
+  else if (a === 'up' || a === 'left') { overlayFocus = (overlayFocus - 1 + btns.length) % btns.length; focusOverlay(); }
+}
+
+(window as unknown as { __wbr: Game }).__wbr = new Game();
+
 if ('serviceWorker' in navigator && import.meta.env.PROD && location.protocol === 'https:') {
   import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch(() => {});
 }
