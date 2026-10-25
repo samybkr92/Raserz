@@ -369,10 +369,15 @@ export class Kart {
         this.airborne = true;
         this.pos.y = predicted;
       } else {
-        this.vy = (ground - this.pos.y) / Math.max(dt, 1e-4);
+        // Climb rate is bounded by what a slope can produce; a sudden height jump in the
+        // ground lookup must not turn into a launch.
+        const maxClimb = Math.abs(this.speed) * 0.45 + 2;
+        this.vy = THREE.MathUtils.clamp((ground - this.pos.y) / Math.max(dt, 1e-4), -maxClimb * 2, maxClimb);
         this.pos.y = ground;
       }
     }
+
+    if (this.pos.y > ground + 25) { this.pos.y = ground + 2; this.vy = 0; }
 
     // Body attitude from the slope (visual).
     const slopeF = (track.heightAt(this.hit.s + 2) - track.heightAt(this.hit.s - 2)) / 4;

@@ -58,7 +58,7 @@ export class Effects {
   private tmp = new THREE.Vector3();
 
   constructor() {
-    this.smoke = new Pool(new THREE.IcosahedronGeometry(0.5, 1), new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, opacity: 0.75, depthWrite: false }), 500);
+    this.smoke = new Pool(new THREE.IcosahedronGeometry(0.5, 1), new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, opacity: 0.45, depthWrite: false }), 500);
     this.sparks = new Pool(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ toneMapped: false }), 500);
     // Skid marks: a pool of quads written into one buffer.
     this.skidPos = new Float32Array(this.SKIDS * 4 * 3);
@@ -75,7 +75,7 @@ export class Effects {
   dust(pos: THREE.Vector3, color: number, n = 1, size = 0.7): void {
     for (let i = 0; i < n; i++) {
       this.tmp.set((Math.random() - 0.5) * 2, 0.8 + Math.random() * 1.5, (Math.random() - 0.5) * 2);
-      this.smoke.spawn(pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.3, (Math.random() - 0.5) * 0.8)), this.tmp, 0.6 + Math.random() * 0.5, size * (0.7 + Math.random() * 0.6), color, -0.5, 1.6);
+      this.smoke.spawn(pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.3, (Math.random() - 0.5) * 0.8)), this.tmp, 0.45 + Math.random() * 0.35, size * (0.7 + Math.random() * 0.6), color, -0.5, 0.9);
     }
   }
 

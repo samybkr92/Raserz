@@ -31,6 +31,12 @@ export default defineConfig({
         // Cache the display fonts so the installed app looks right offline.
         runtimeCaching: [
           {
+            // Track textures and skies load per track; keep them for offline play.
+            urlPattern: /\/env\/.*\.(webp|hdr)$/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'env', expiration: { maxEntries: 80 } },
+          },
+          {
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
             handler: 'CacheFirst',
             options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },

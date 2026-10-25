@@ -1,0 +1,15 @@
+Textures and HDRIs from Poly Haven (polyhaven.com), CC0 public domain.
+asphalt: asphalt_track
+wet: asphalt_02
+cobble: cobblestone_floor_04
+dirt: red_dirt_mud_01
+trail: stony_dirt_path
+sand: coast_sand_01
+snow: snow_02
+grass: sparse_grass
+grassland: aerial_grass_rock
+desert: aerial_sand
+snowfield: snow_field_aerial
+canyon: cracked_red_ground
+gravel: gravel
+rock: aerial_rocks_02

@@ -4,7 +4,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import type { Palette } from '../data/tracks';
+import type { Palette, SkyKey } from '../data/tracks';
+import { loadSky, sunDirection, horizonColor } from './pbr';
 
 export type Quality = 'low' | 'medium' | 'high';
 export const isTouchDevice = (): boolean => matchMedia('(pointer: coarse)').matches;
@@ -143,6 +144,7 @@ export class Stage {
 
   /** Track lighting: sky colours, fog, sun, image-based environment, weather. */
   setEnvironment(p: Palette): void {
+    this.skyToken++;
     this.skyMat.uniforms.top.value.setHex(p.skyTop);
     this.skyMat.uniforms.horizon.value.setHex(p.skyHorizon);
     this.skyMat.uniforms.sunColor.value.setHex(p.sun);
@@ -167,7 +169,32 @@ export class Stage {
     this.envRT = this.pmrem.fromScene(envScene, 0.02);
     this.scene.environment = this.envRT.texture;
     this.setWeather(p.rain ? 'rain' : p.snow ? 'snow' : null);
+    this.sky.visible = true;
   }
+
+  /** Real HDRI sky: lights and reflects the scene; optionally also the visible background. */
+  async setSky(key: SkyKey, asBackground: boolean, night = false): Promise<void> {
+    const token = ++this.skyToken;
+    const hdr = await loadSky(key);
+    if (token !== this.skyToken) return;
+    this.envRT?.dispose();
+    this.envRT = this.pmrem.fromEquirectangular(hdr);
+    this.scene.environment = this.envRT.texture;
+    this.scene.environmentIntensity = night ? 1.6 : 1.0;
+    if (asBackground) {
+      this.scene.background = hdr;
+      this.scene.backgroundIntensity = night ? 1.6 : 1.0;
+      this.sky.visible = false;
+      this.clouds.visible = false;
+      this.sunDir.copy(sunDirection(hdr));
+      const fog = horizonColor(hdr).multiplyScalar(night ? 1.6 : 1);
+      // Tone-map-ish compression so fog matches the displayed horizon.
+      fog.r = fog.r / (1 + fog.r); fog.g = fog.g / (1 + fog.g); fog.b = fog.b / (1 + fog.b);
+      fog.multiplyScalar(1.6);
+      if (this.scene.fog) (this.scene.fog as THREE.Fog).color.copy(fog);
+    }
+  }
+  private skyToken = 0;
 
   private setWeather(kind: 'rain' | 'snow' | null): void {
     if (this.weather) { this.scene.remove(this.weather); this.weather.geometry.dispose(); this.weather = null; }
@@ -178,8 +205,14 @@ export class Stage {
     for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 120; pos[i * 3 + 1] = Math.random() * 60; pos[i * 3 + 2] = (Math.random() - 0.5) * 120; }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    // Soft round sprite (rain streak / snowflake) instead of square points.
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const g2 = c.getContext('2d')!;
+    if (kind === 'rain') { const gr = g2.createLinearGradient(16, 0, 16, 32); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(220,235,255,0.9)'); g2.fillStyle = gr; g2.fillRect(14, 0, 3, 32); }
+    else { const gr = g2.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 32, 32); }
     const m = new THREE.PointsMaterial({
-      color: kind === 'rain' ? 0xaebfd8 : 0xffffff, size: kind === 'rain' ? 0.18 : 0.35, transparent: true, opacity: kind === 'rain' ? 0.6 : 0.9, depthWrite: false,
+      map: new THREE.CanvasTexture(c), size: kind === 'rain' ? 0.5 : 0.22, transparent: true, opacity: kind === 'rain' ? 0.55 : 0.85, depthWrite: false, sizeAttenuation: true,
     });
     this.weather = new THREE.Points(g, m);
     this.weather.frustumCulled = false;

@@ -70,6 +70,10 @@ export class KartView {
       const m = o as THREE.Mesh;
       if (m.isMesh && !/wheel/.test(m.name + m.parent?.name)) {
         const mat = (m.material as THREE.MeshStandardMaterial).clone();
+        // Glossy car paint by default: picks up sky reflections.
+        mat.roughness = 0.32;
+        mat.metalness = 0.12;
+        mat.envMapIntensity = 1.2;
         if (finish) {
           mat.roughness = Number(finish.look.roughness ?? mat.roughness);
           mat.metalness = Number(finish.look.metalness ?? mat.metalness);
@@ -226,7 +230,7 @@ export class KartView {
     this.extras.ram.position.y = 1.1;
   }
 
-  update(dt: number, groundY: number): void {
+  update(dt: number, groundY: number, camFade = 1): void {
     if (!this.loaded) return;
     this.time += dt;
     const k = this.kart;
@@ -293,8 +297,10 @@ export class KartView {
     const ghost = k.has('ghost') || k.has('cloak');
     const frozen = k.has('timestop') || k.fxv('grip', 1) < 0.2;
     for (const m of this.bodyMats) {
-      m.transparent = ghost;
-      m.opacity = ghost ? (k.isPlayer ? 0.5 : 0.25) : 1;
+      const op = Math.min(ghost ? (k.isPlayer ? 0.5 : 0.25) : 1, camFade);
+      m.transparent = op < 1;
+      m.opacity = op;
+      m.depthWrite = op > 0.6;
       if (frozen) { m.emissive.setHex(k.has('timestop') ? 0x4a3a8a : 0x5fc8ff); m.emissiveIntensity = 0.6; }
       else if (k.ultTime > 0 && k.driver.ultimate !== 'time-stop') { m.emissive.setHex(k.driver.colors.glow); m.emissiveIntensity = 0.35 + Math.sin(this.time * 10) * 0.15; }
       else if (!m.userData.keepEmissive) { m.emissive.setHex(0x000000); }

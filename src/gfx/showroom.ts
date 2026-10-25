@@ -25,6 +25,7 @@ export class Showroom {
   private mixers: THREE.AnimationMixer[] = [];
   private trackCache = new Map<string, THREE.Group>();
   private token = 0;
+  trackId: string | null = null;
   palette: Palette = STUDIO;
 
   private clear(): void {
@@ -156,6 +157,7 @@ export class Showroom {
     const tk = ++this.token;
     this.clear();
     this.mode = 'track';
+    this.trackId = id;
     const def = trackById(id);
     this.palette = def.palette;
     let view = this.trackCache.get(id);

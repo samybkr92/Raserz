@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import type { Track } from '../game/track';
 import { SAMPLES } from '../game/track';
 import type { Scenery, Surface } from '../data/tracks';
-import { roadTexture, groundDetail, stripeTexture, waterNormal, textTexture } from './textures';
+import { stripeTexture, waterNormal, textTexture } from './textures';
+import { pbrSet, SURFACE_SET, type SetKey } from './pbr';
 import { instanceProp } from './assets';
 import { buildLandmarks } from './landmarks';
+import { buildGrass } from './grass';
 
 const CURB = 1.3;
 
@@ -30,22 +32,41 @@ export async function buildTrackView(track: Track, density: number): Promise<Tra
     runs[0].from = runs[runs.length - 1].from - SAMPLES;
     runs.pop();
   }
+  const redDirt = ['outback', 'grand-canyon', 'marrakech', 'cape'].includes(track.def.id);
+  const tint = (c: number, k: number) => new THREE.Color(0xffffff).lerp(new THREE.Color(c), k);
   for (const run of runs) {
-    const surfColor = run.surface === 'cobble' ? lighten(pal.road, 1.35) : run.surface === 'dirt' ? pal.shoulder : run.surface === 'sand' ? pal.ground2 : run.surface === 'snow' ? 0xe8f0f8 : pal.road;
-    const { map, bump } = roadTexture(run.surface, surfColor, pal.line);
+    const key: SetKey = run.surface === 'dirt' && redDirt ? 'dirt' : SURFACE_SET[run.surface];
+    const tex = await pbrSet(key, run.surface === 'cobble' ? 4 : 3, run.surface === 'cobble' ? 4 : 2.6);
     const geo = ribbon(track, run.from, run.to + 1, (i) => -track.width[i], (i) => track.width[i], 0.03, 16);
     const mat = new THREE.MeshStandardMaterial({
-      map, bumpMap: bump, bumpScale: run.surface === 'cobble' ? 2.5 : 1,
-      roughness: run.surface === 'wet' ? 0.25 : run.surface === 'snow' ? 0.7 : 0.88, metalness: 0,
+      ...tex, color: tint(pal.road, pal.night ? 0.55 : 0.18), normalScale: new THREE.Vector2(1.2, 1.2),
+      roughness: run.surface === 'wet' ? 0.35 : 1, metalness: 0,
     });
+    if (run.surface === 'wet') mat.roughnessMap = null;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     group.add(mesh);
   }
+  // Painted markings as decals over the photo surface (asphalt/cobble/wet only).
+  const lineMat = new THREE.MeshStandardMaterial({ color: pal.line, roughness: 0.6, emissive: pal.night ? pal.line : 0x000000, emissiveIntensity: pal.night ? 0.8 : 0, polygonOffset: true, polygonOffsetFactor: -2 });
+  const painted = (i: number) => ['asphalt', 'wet', 'cobble'].includes(track.surfaces[i]);
+  for (const side of [-1, 1]) {
+    const edge = ribbon(track, 0, SAMPLES, (i) => side * (track.width[i] - 0.45) - (painted(i) ? 0.14 : 0), (i) => side * (track.width[i] - 0.45) + (painted(i) ? 0.14 : 0), 0.045, 16);
+    group.add(new THREE.Mesh(edge, lineMat));
+  }
+  const dash = document.createElement('canvas');
+  dash.width = 4; dash.height = 64;
+  const dg = dash.getContext('2d')!;
+  dg.fillStyle = '#fff'; dg.fillRect(0, 0, 4, 32);
+  const dashTex = new THREE.CanvasTexture(dash);
+  dashTex.wrapT = THREE.RepeatWrapping;
+  const center = ribbon(track, 0, SAMPLES, (i) => (painted(i) ? -0.12 : 0), (i) => (painted(i) ? 0.12 : 0), 0.045, 8);
+  group.add(new THREE.Mesh(center, new THREE.MeshStandardMaterial({ color: pal.line, alphaMap: dashTex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, emissive: pal.night ? pal.line : 0, emissiveIntensity: pal.night ? 0.8 : 0 })));
 
   // ---------- curbs + shoulders ----------
   const curbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-  const shoulderMat = new THREE.MeshStandardMaterial({ color: pal.shoulder, map: groundDetail(pal.snow ? 'snow' : 'sand'), roughness: 1 });
+  const shoulderKey: SetKey = pal.snow ? 'snow' : track.def.scenery === 'desert' ? 'sand' : track.def.water && track.def.scenery === 'palms' ? 'sand' : 'gravel';
+  const shoulderMat = new THREE.MeshStandardMaterial({ ...(await pbrSet(shoulderKey, 1.2, 2)), color: tint(pal.shoulder, 0.35), roughness: 1 });
   const ca = new THREE.Color(pal.curbA), cb = new THREE.Color(pal.curbB);
   for (const side of [-1, 1]) {
     const inner = (i: number) => side * track.width[i];
@@ -72,7 +93,7 @@ export async function buildTrackView(track: Track, density: number): Promise<Tra
   }
 
   // ---------- terrain ----------
-  const terrain = buildTerrain(track);
+  const terrain = await buildTerrain(track);
   group.add(terrain.mesh);
   if (track.def.water) {
     const wmat = new THREE.MeshStandardMaterial({ color: pal.water, roughness: 0.08, metalness: 0.35, normalMap: waterNormal(), transparent: true, opacity: 0.92 });
@@ -121,6 +142,16 @@ export async function buildTrackView(track: Track, density: number): Promise<Tra
   }
   await Promise.all([...byModel].map(async ([model, ms]) => group.add(await instanceProp(model, ms))));
 
+  // ---------- grass & flowers on green tracks ----------
+  let grassTick: ((t: number) => void) | null = null;
+  const green = ['palms', 'pines', 'jungle', 'steppe', 'city', 'mediterranean', 'highland', 'savanna'].includes(track.def.scenery) && !pal.snow;
+  if (green) {
+    const grassTint = track.def.scenery === 'savanna' ? 0xd8c070 : track.def.scenery === 'steppe' ? 0xc8d080 : 0xffffff;
+    const gr = buildGrass(track, terrain.heightAt, Math.round(9000 * density), grassTint);
+    group.add(gr.mesh);
+    grassTick = gr.tick;
+  }
+
   // ---------- landmarks ----------
   group.add(buildLandmarks(track, terrain.heightAt, rand));
 
@@ -132,6 +163,7 @@ export async function buildTrackView(track: Track, density: number): Promise<Tra
         n.offset.x = time * 0.004;
         n.offset.y = time * 0.006;
       }
+      grassTick?.(time);
       void dt;
     },
   };
@@ -198,7 +230,7 @@ function barrierGeometry(track: Track, side: number): THREE.BufferGeometry {
 
 interface Terrain { mesh: THREE.Mesh; heightAt: (x: number, z: number) => number; center: THREE.Vector3; waterLevel: number }
 
-function buildTerrain(track: Track): Terrain {
+async function buildTerrain(track: Track): Promise<Terrain> {
   const pal = track.def.palette;
   const box = new THREE.Box3().setFromPoints(track.points);
   const center = box.getCenter(new THREE.Vector3());
@@ -239,7 +271,9 @@ function buildTerrain(track: Track): Terrain {
   geo.rotateX(-Math.PI / 2);
   const p = geo.getAttribute('position') as THREE.BufferAttribute;
   const colors: number[] = [];
-  const g1 = new THREE.Color(pal.ground), g2 = new THREE.Color(pal.ground2), sh = new THREE.Color(pal.shoulder), sand = new THREE.Color(pal.shoulder).lerp(new THREE.Color(0xf4e2b0), 0.5);
+  // Vertex colours only tint the photo texture lightly (keep it bright).
+  const lift = (c: number, k: number) => new THREE.Color(0xffffff).lerp(new THREE.Color(c), k);
+  const g1 = lift(pal.ground, 0.35), g2 = lift(pal.ground2, 0.45), sh = lift(pal.shoulder, 0.4), sand = new THREE.Color(0xf4e8cc);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + center.x, z = p.getZ(i) + center.z;
     const y = heightAt(x, z);
@@ -255,9 +289,13 @@ function buildTerrain(track: Track): Terrain {
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const detail = groundDetail(pal.snow ? 'snow' : track.def.scenery === 'desert' || track.def.scenery === 'canyon' ? 'sand' : 'grass');
-  detail.repeat.set(size / 6, size / 6);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: detail, roughness: 0.95 }));
+  const TERRAIN: Record<Scenery, SetKey> = {
+    palms: 'grass', pines: 'grass', jungle: 'grass', desert: 'desert', steppe: 'grassland', city: 'grass', neon: 'grass',
+    mediterranean: 'grassland', canyon: 'canyon', snowy: 'snowfield', savanna: 'canyon', highland: 'grassland',
+  };
+  const key = TERRAIN[track.def.scenery];
+  const rep = size / (key === 'grass' ? 7 : 14);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ ...(await pbrSet(key, rep, rep)), vertexColors: true, roughness: 1 }));
   mesh.receiveShadow = true;
   return { mesh, heightAt, center, waterLevel };
 }
@@ -346,9 +384,6 @@ function seeded(seed: number): () => number {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-function lighten(c: number, k: number): number {
-  return new THREE.Color(c).multiplyScalar(k).getHex();
-}
 
 type Pick = { model: string; scale: [number, number] };
 const P = (model: string, a: number, b: number): Pick => ({ model: `props/${model}.glb`, scale: [a, b] });

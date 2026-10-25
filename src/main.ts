@@ -12,7 +12,7 @@ import { Audio } from './audio';
 import { Hud, fmtTime } from './ui/hud';
 import { Menus, type GameApi } from './ui/menus';
 import { driverById } from './data/roster';
-import { trackById, TRACKS } from './data/tracks';
+import { trackById, TRACKS, skyFor } from './data/tracks';
 import { SECTIONS, sectionRaces } from './data/campaign';
 import { raceCoins, raceGold, type PowerClass } from './data/economy';
 import {
@@ -98,7 +98,13 @@ class Game implements GameApi {
   showroom(mode: 'title' | 'garage' | 'archive' | 'track', arg?: string): void {
     if (this.mode !== 'menu') return;
     const p = this.profile;
-    const done = () => { this.stage.setEnvironment(this.showroomView.palette); this.stage.setContent(this.showroomView.group); };
+    const done = () => {
+      this.stage.setEnvironment(this.showroomView.palette);
+      const sm = this.showroomView;
+      // Studio scenes keep their backdrop but use a real sky for reflections.
+      void this.stage.setSky(sm.mode === 'track' && sm.trackId ? skyFor(sm.trackId) : 'cloudy', sm.mode === 'track');
+      this.stage.setContent(sm.group);
+    };
     if (mode === 'archive') void this.showroomView.archive(p).then(done);
     else if (mode === 'track' && arg && this.stage.quality !== 'low') void this.showroomView.track(arg).then(done);
     else void this.showroomView.garage(playerSetup(p, driverById(p.selected.driver).homeTrack)).then(done);
@@ -196,6 +202,7 @@ class Game implements GameApi {
     this.race = race;
     this.view = view;
     this.stage.setEnvironment(cfg.track.palette);
+    await this.stage.setSky(skyFor(cfg.track.id), !cfg.track.palette.night, !!cfg.track.palette.night);
     this.stage.setContent(view.group);
     this.hud.bind(race);
     this.hud.show(true);
@@ -360,6 +367,7 @@ class Game implements GameApi {
       const c = this.mode === 'race' ? controls : noControls();
       for (let i = 0; i < steps; i++) race.update(sub, i === 0 ? c : { ...c, item: false, ult: false, nitro: false });
       this.handleEvents(race);
+      view.camera.copy(this.stage.camera.position);
       view.update(dt);
       const p = race.player;
       const intro = race.phase === 'countdown' ? THREE.MathUtils.smoothstep(race.countdown - 0.6, 0, 3) : 0;

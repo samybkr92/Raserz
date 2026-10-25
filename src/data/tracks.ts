@@ -231,3 +231,12 @@ export const TRACKS: TrackDef[] = [
 ];
 
 export const trackById = (id: string): TrackDef => TRACKS.find((t) => t.id === id)!;
+
+export type SkyKey = 'clear' | 'cloudy' | 'sunset' | 'overcast' | 'night';
+const SKY: Record<string, SkyKey> = {
+  algiers: 'clear', tokyo: 'night', rocky: 'cloudy', london: 'overcast', marrakech: 'clear', autobahn: 'cloudy', jungle: 'cloudy',
+  outback: 'clear', cape: 'cloudy', steppe: 'clear', riyadh: 'clear', simien: 'cloudy', fiesta: 'sunset', rio: 'clear',
+  'great-wall': 'cloudy', riviera: 'sunset', dubai: 'clear', 'grand-canyon': 'sunset', colosseum: 'clear', santorini: 'clear',
+  'costa-brava': 'clear', pharaohs: 'clear',
+};
+export const skyFor = (id: string): SkyKey => SKY[id] ?? 'clear';

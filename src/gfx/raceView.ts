@@ -58,6 +58,9 @@ export class RaceView {
     }
   }
 
+  /** Camera position, so rivals right in front of the lens can fade out. */
+  readonly camera = new THREE.Vector3();
+
   update(dt: number): void {
     this.time += dt;
     const race = this.race;
@@ -65,7 +68,8 @@ export class RaceView {
     for (const v of this.karts) {
       const k = v.kart;
       const ground = race.track.heightAt(k.hit.s);
-      v.update(dt, ground);
+      const camD = k.isPlayer ? 99 : k.pos.distanceTo(this.camera);
+      v.update(dt, ground, THREE.MathUtils.clamp((camD - 3) / 5, 0.15, 1));
       if (k.eliminated) continue;
       // Tyre effects.
       const back = k.pos.clone().addScaledVector(k.forward, -1.4);
@@ -77,7 +81,7 @@ export class RaceView {
       this.lastWheel.set(k.id, wheels);
       if (k.drifting && k.driftLevel > 0 && Math.random() < 0.8) for (const w of wheels) this.effects.spark(w.clone().setY(ground + 0.3), DRIFT_COLORS[k.driftLevel], 3);
       const dustC = k.onRoad ? SURFACE_DUST[k.surface] : SURFACE_DUST.dirt;
-      if ((k.drifting || !k.onRoad || k.surface === 'dirt' || k.surface === 'sand' || k.surface === 'snow') && Math.abs(k.speed) > 8 && Math.random() < 0.45) this.effects.dust(wheels[Math.random() < 0.5 ? 0 : 1].clone().setY(ground), dustC);
+      if ((k.drifting || !k.onRoad || k.surface === 'dirt' || k.surface === 'sand' || k.surface === 'snow') && Math.abs(k.speed) > 8 && Math.random() < (k.surface === 'snow' ? (k.drifting ? 0.08 : 0.02) : k.drifting ? 0.3 : 0.12)) this.effects.dust(wheels[Math.random() < 0.5 ? 0 : 1].clone().setY(ground), dustC, 1, 0.45);
       if (k.wallHit > 0.2) this.effects.spark(k.pos.clone().setY(k.pos.y + 0.8), 0xffe14d, 6, 3);
       if (k.boostTime > 0 && Math.random() < 0.5) this.effects.dust(back.clone().setY(k.pos.y + 0.6), 0x9fdcff, 1, 0.5);
       if (k.landImpact > 0.5) this.effects.dust(k.pos.clone().setY(ground), dustC, 4, 1.1);
