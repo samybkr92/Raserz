@@ -106,7 +106,7 @@ export class Race {
     this.updateStandings();
   }
 
-  get laps(): number { return this.cfg.format === 'elimination' ? 99 : this.cfg.laps; }
+  get laps(): number { return this.cfg.format === 'elimination' ? 99 : this.cfg.format === 'chrono' ? 1 : this.cfg.laps; }
   get active(): Kart[] { return this.karts.filter((k) => !k.eliminated); }
 
   // ---------- setup ----------

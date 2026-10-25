@@ -68,3 +68,6 @@ export function sectionRaces(s: SectionDef): CampaignRace[] {
   }
   return out;
 }
+
+/** GDD 6.1: Samy's standard unlock needs a fully upgraded 1000 HP class car (1200 HP). */
+export const SAMY_FINALE_HP = 1200;

@@ -92,9 +92,14 @@ export function usePod(race: Race, k: Kart, pod: PodId): void {
       sfx('glide');
       break;
     case 'double-pod':
-      // Normally converted at pickup; if used directly, refill both slots.
+      // Normally converted at pickup; if used directly, fill both slots.
       k.capacity = 2;
-      race.givePod(k);
+      while (k.slots.length < 2) {
+        let next = race.rollPod(k);
+        while (next === 'double-pod') next = race.rollPod(k);
+        k.slots.push(next);
+      }
+      k.podCharge = 0.8;
       break;
     case 'slime-slick':
       race.spawn('slick', behind(k, 3.5), k.forward, { owner: k, life: 40, radius: 2.4, arm: 0.6 });

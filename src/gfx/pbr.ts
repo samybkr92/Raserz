@@ -13,8 +13,15 @@ const texLoader = new THREE.TextureLoader();
 const sets = new Map<string, Promise<PbrSet>>();
 const skies = new Map<SkyKey, Promise<THREE.DataTexture>>();
 
+const blank = (): THREE.Texture => {
+  const t = new THREE.DataTexture(new Uint8Array([200, 200, 200, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+};
+
 function load(url: string, srgb: boolean): Promise<THREE.Texture> {
-  return texLoader.loadAsync(url).then((t) => {
+  // A missing texture (offline, bad network) must never block a race from starting.
+  return texLoader.loadAsync(url).catch(() => blank()).then((t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -40,6 +47,7 @@ export function loadSky(key: SkyKey): Promise<THREE.DataTexture> {
   let p = skies.get(key);
   if (!p) {
     p = new RGBELoader().loadAsync(`${base}hdri/${key}.hdr`).then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; return t; });
+    p.catch(() => skies.delete(key));
     skies.set(key, p);
   }
   return p;

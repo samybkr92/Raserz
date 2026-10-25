@@ -1,62 +1,69 @@
-# Raserz: Arena Clash
+# World Buggy Racing
 
-Cartoon kart racing with drifts, boosts, items and a unique superpower for every racer.
-Runs in the browser on PC, tablet and phone, and installs like an app (PWA) — no app store needed.
+Arcade buggy racing around the world: 22 drivers from 22 countries, signature cars and home
+circuits, 25 Power-Up Pods, 22 Signature Ultimates, a 313-race campaign, cups, a World Cup and
+Horsepower Leagues. Runs in the browser on PC, tablet and phone and installs like an app (PWA).
 
 ## Play / develop
 
 ```bash
 npm install
-npm run dev       # local dev server
-npm run build     # production build in dist/
-npm run preview   # serve the production build
+npm run dev        # dev server
+npm test           # unit + race-simulation tests
+npm run build      # production build in dist/
+npm run preview    # serve the production build
 ```
 
-## Install on a device
-
-- **iPhone / iPad (Safari):** Share → Add to Home Screen
-- **Android (Chrome):** ⋮ → Install app
-- **PC (Chrome / Edge):** install icon in the address bar
-
-Once installed it runs full screen and works offline.
+Install on a device: Safari → Share → Add to Home Screen · Chrome → ⋮ → Install app.
 
 ## Controls
 
 | | Keyboard | Gamepad | Touch |
 |---|---|---|---|
 | Steer | ← → / A D | Left stick / D-pad | Drag left side |
-| Gas / Brake | ↑ ↓ / W S | RT / LT (or A / B) | Auto / ▼ |
-| Drift | Space / Shift | RB / LB | DRIFT |
-| Item | E / F | X | 🎁 |
-| Superpower | Q / R | Y | ⚡ |
-| Pause | Esc / P | Start | ❚❚ |
+| Gas / Brake | ↑ ↓ / W S | RT / LT (A / B) | Auto / ▼ |
+| Drift | Space | RB | DRIFT |
+| Nitro | Shift | LB | N2O |
+| Power-up | E | X | 🎁 |
+| Ultimate | Q | Y | ⚡ |
+| Pause / Back | Esc | Start / B | ❚❚ |
 
-Menus are fully navigable with a gamepad (D-pad + A/B).
+Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
 
-## Adding content
+## Game systems (per the design document)
 
-Everything is data-driven:
-
-- **Racers** — `src/content.ts` → `DRIVERS` (colors, stats, power)
-- **Superpowers / items** — `src/content.ts` → `POWERS`, `ITEMS`; behavior in `src/race.ts` (`usePower`, `useItem`)
-- **Maps** — `src/tracks.ts` → `TRACKS`: a loop of `[x, z]` control points, a palette, boost pads and item rows.
-  Corners too tight for the barriers are smoothed automatically (`src/path.ts`).
-
-## Deploy (free)
-
-`.github/workflows/deploy.yml` publishes to GitHub Pages on every push to `main`.
-Enable it once in the repo: **Settings → Pages → Source: GitHub Actions**.
+- **Race formats:** Standard (8 drivers, 2 laps), Elimination (last place out every 15 s),
+  Chronometer (solo lap, checkpoint gates add time), Boss 1v1, tournament heats.
+- **Power-Up Pods (25):** `src/data/powerups.ts`, behaviour in `src/game/pods.ts`.
+- **Signature Ultimates (22):** 5 s, once per lap, re-arm on the line — `src/game/ultimates.ts`.
+- **Harmony:** signature car or home track (Lv1), both (Lv2: halo + golden rims).
+- **Samy:** Time Stop decision tree (missile intercept, apex freeze, final-lap clutch), 0.5 s
+  ticking/cyan-headlight warning — a shield raised in that window blocks the freeze.
+  Unlock early from Section 16 or in Section 20 with a fully upgraded 1000 HP car (1200 HP).
+- **Campaign:** 20 sections, 4 power classes, 313 races — `src/data/campaign.ts`.
+- **Tournaments:** continental cups (incl. Africa's 5-car wildcard heat), Intercontinental Cup of
+  Champions, 16-player World Cup, Apex HP Leagues (4/6/8/10 tracks, 10-8-6-5-4-3-2-1).
+- **Economy:** classes 250/500/750/1000 HP, 4 upgrades × 5 levels, shop, cosmetics, Chrono Glow.
+- **Trophy Archive:** 3D hall with badges, cups, crowns, league cups and career stats.
 
 ## Code map
 
-| File | Role |
+| Path | Role |
 |---|---|
-| `src/main.ts` | Game flow, menus, main loop |
-| `src/race.ts` | Race rules: items, powers, collisions, standings |
-| `src/kart.ts` | Kart model + arcade physics (grip, drift mini-turbo, boosts) |
-| `src/ai.ts` | AI drivers |
-| `src/track.ts` | Track mesh, scenery, position queries |
-| `src/input.ts` | Keyboard, gamepad, touch |
-| `src/scene.ts` | Renderer, sky, lights, chase camera |
-| `src/hud.ts` | HUD and minimap |
-| `src/audio.ts` | Synthesized engine, effects and music |
+| `src/data/` | Roster, tracks, pods, economy, campaign (all data-driven) |
+| `src/core/` | Profile/save, unlocks, harmony, tournament engine (pure logic) |
+| `src/game/` | Track geometry, kart physics, race controller, pods, ultimates, AI |
+| `src/gfx/` | Renderer, track/terrain/landmarks, karts, effects, menu showrooms |
+| `src/ui/` | HUD, menus, focus navigation |
+| `tools/blender/` | Headless Blender script to normalise/optimise custom GLB models |
+| `tests/` | Logic, every pod/ultimate, every track and mode simulated |
+
+## Assets & licences
+
+- 3D models: Kenney (CC0) — `public/models/LICENSES.txt` (placeholders until custom art).
+- Textures & HDRI skies: Poly Haven (CC0) — `public/env/LICENSE.txt`.
+
+## Deploy (free)
+
+`.github/workflows/deploy.yml` publishes to GitHub Pages on pushes to `main`
+(Settings → Pages → Source: GitHub Actions).

@@ -1,7 +1,7 @@
 // All menu screens: main menu, campaign, quick race, cups, leagues, garage, shop, archive, settings.
 import { DRIVERS, CARS, CONTINENTS, driverById, carById, type Continent } from '../data/roster';
 import { TRACKS, trackById } from '../data/tracks';
-import { SECTIONS, sectionRaces, SAMY_EARLY_SECTION } from '../data/campaign';
+import { SECTIONS, sectionRaces, SAMY_EARLY_SECTION, SAMY_FINALE_HP } from '../data/campaign';
 import { PODS } from '../data/powerups';
 import { CLASSES, STATS, UPGRADE_LEVELS, upgradeCost, CLASS_SWAP_COST, COSMETICS, type PowerClass, type CosmeticSlot } from '../data/economy';
 import {
@@ -78,7 +78,7 @@ export class Menus {
   nav(a: NavAction): void {
     if (!this.visible) return;
     if (a === 'confirm') { const el = this.focus.el; if (el) this.act(el); return; }
-    if (a === 'back') { this.back(); return; }
+    if (a === 'back' || a === 'pause') { this.back(); return; }
     if (a === 'tabL' || a === 'tabR') { this.cycleTab(a === 'tabR' ? 1 : -1); return; }
     if (a === 'up' || a === 'down' || a === 'left' || a === 'right') { if (this.focus.move(a)) this.api.sfx('nav'); }
   }
@@ -232,8 +232,10 @@ export class Menus {
     return `<h2>SECTION ${s.index}: ${s.name.toUpperCase()}</h2>
       <p class="sub">${s.cls} HP class · Boss: ${boss.name} ${boss.flag} · Reward: ${s.reward}</p>
       ${hasClass ? '' : `<div class="banner danger">Your ${carById(p.selected.car).name} needs the ${s.cls} HP engine — ${this.btn('OPEN GARAGE', 'go', 'garage', 'small')}</div>`}
+      ${s.index === 20 && carHP(car) < SAMY_FINALE_HP ? `<div class="banner danger">The Algiers Finale boss race needs a fully upgraded 1000 HP car (${SAMY_FINALE_HP} HP). Yours: ${carHP(car)} HP — ${this.btn('UPGRADE', 'go', 'garage', 'small')}</div>` : ''}
       <div class="races">${races.map((r) => {
-        const locked = r.index > cleared + 1 || !hasClass;
+        const finaleLock = s.index === 20 && r.format === 'boss' && (car.cls !== 1000 || carHP(car) < SAMY_FINALE_HP);
+        const locked = r.index > cleared + 1 || !hasClass || finaleLock;
         const done = r.index <= cleared;
         const t = trackById(r.track);
         return `<button class="race ${locked ? 'locked' : ''} ${done ? 'done' : ''} ${r.format}" data-nav data-act="${locked ? '' : 'race'}" data-v="${r.index}" data-key="race:${r.index}">

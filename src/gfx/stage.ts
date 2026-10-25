@@ -175,7 +175,8 @@ export class Stage {
   /** Real HDRI sky: lights and reflects the scene; optionally also the visible background. */
   async setSky(key: SkyKey, asBackground: boolean, night = false): Promise<void> {
     const token = ++this.skyToken;
-    const hdr = await loadSky(key);
+    let hdr: THREE.DataTexture;
+    try { hdr = await loadSky(key); } catch { return; } // keep the procedural sky
     if (token !== this.skyToken) return;
     this.envRT?.dispose();
     this.envRT = this.pmrem.fromEquirectangular(hdr);

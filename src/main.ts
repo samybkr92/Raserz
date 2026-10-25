@@ -13,10 +13,10 @@ import { Hud, fmtTime } from './ui/hud';
 import { Menus, type GameApi } from './ui/menus';
 import { driverById } from './data/roster';
 import { trackById, TRACKS, skyFor } from './data/tracks';
-import { SECTIONS, sectionRaces } from './data/campaign';
+import { SECTIONS, sectionRaces, SAMY_FINALE_HP } from './data/campaign';
 import { raceCoins, raceGold, type PowerClass } from './data/economy';
 import {
-  loadProfile, saveProfile, newProfile, clearCampaignRace, beatSamy, award, unlockedSection, sectionCleared, ownedClasses, type Profile,
+  loadProfile, saveProfile, newProfile, clearCampaignRace, beatSamy, award, unlockedSection, sectionCleared, ownedClasses, carHP, type Profile,
 } from './core/profile';
 import {
   continentalCup, intercontinentalCup, simulatedChampions, worldCup, hpLeague, playerRace, submitResult, isFinished, type Tournament,
@@ -65,7 +65,11 @@ class Game implements GameApi {
 
   private async boot(): Promise<void> {
     const bar = document.querySelector<HTMLElement>('#loading i');
-    await preloadCore((f) => { if (bar) bar.style.width = `${Math.round(f * 100)}%`; });
+    try {
+      await preloadCore((f) => { if (bar) bar.style.width = `${Math.round(f * 100)}%`; });
+    } catch {
+      // Models load lazily per race too; don't block the menu on a failed preload.
+    }
     document.getElementById('loading')!.classList.add('hidden');
     this.mode = 'menu';
     this.menus.open('title', false);
@@ -123,6 +127,7 @@ class Game implements GameApi {
     const p = this.profile;
     const s = SECTIONS[section - 1];
     const r = sectionRaces(s)[index - 1];
+    if (section === 20 && r.format === 'boss' && carHP(p.cars[p.selected.car]) < SAMY_FINALE_HP) return;
     const track = trackById(r.track);
     const me = playerSetup(p, r.track, s.cls);
     let entrants = [me];
@@ -198,7 +203,15 @@ class Game implements GameApi {
     this.view?.dispose();
     const race = new Race(cfg);
     const view = new RaceView(race);
-    await view.build(this.stage.density);
+    try {
+      await view.build(this.stage.density);
+    } catch (err) {
+      console.error('race build failed', err);
+      loading.classList.add('hidden');
+      this.mode = 'menu';
+      this.menus.open('main', false);
+      return;
+    }
     this.race = race;
     this.view = view;
     this.stage.setEnvironment(cfg.track.palette);
@@ -338,7 +351,7 @@ class Game implements GameApi {
       ${msgs.map((m) => `<div class="unlock">${m}</div>`).join('')}
       <div class="col row">
         ${canNext ? '<button class="mbtn primary" data-nav data-ov="next">NEXT RACE</button>' : ''}
-        <button class="mbtn ${canNext ? '' : 'primary'}" data-nav data-ov="restart">RETRY</button>
+        ${ctx.kind === 'tournament' ? '' : `<button class="mbtn ${canNext ? '' : 'primary'}" data-nav data-ov="restart">RETRY</button>`}
         <button class="mbtn" data-nav data-ov="menu">CONTINUE</button></div>`, (a) => this.overlayAction(a));
   }
 
