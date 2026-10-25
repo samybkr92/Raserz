@@ -7,12 +7,15 @@ export type InputMode = 'keyboard' | 'gamepad' | 'touch';
 export class Input {
   mode: InputMode = 'keyboard';
   private keys = new Set<string>();
+  /** Keys pressed since the last poll — a tap shorter than one frame still counts. */
+  private tapped = new Set<string>();
   private prev = { item: false, ult: false, nitro: false };
   private prevPad: boolean[] = [];
   private repeat = 0;
   private prevDir: NavAction | null = null;
   private listeners: ((a: NavAction) => void)[] = [];
   private touch = { steer: 0, drift: false, item: false, ult: false, nitro: false, brake: false, active: false };
+  private touchTap = { item: false, ult: false, nitro: false };
   private steerId: number | null = null;
   private steerOrigin = 0;
 
@@ -21,6 +24,7 @@ export class Input {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(e.key)) e.preventDefault();
       if (!e.repeat) { const n = keyNav(e.key); if (n) this.emit(n); }
       this.keys.add(e.key.toLowerCase());
+      this.tapped.add(e.key.toLowerCase());
       this.setMode('keyboard');
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
@@ -58,7 +62,7 @@ export class Input {
     zone.addEventListener('touchcancel', end);
     const hold = (sel: string, key: 'drift' | 'item' | 'ult' | 'nitro' | 'brake') => {
       const el = this.touchRoot.querySelector<HTMLElement>(sel)!;
-      el.addEventListener('touchstart', (e) => { e.preventDefault(); this.touch[key] = true; el.classList.add('down'); this.touch.active = true; }, { passive: false });
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); this.touch[key] = true; if (key in this.touchTap) this.touchTap[key as 'item'] = true; el.classList.add('down'); this.touch.active = true; }, { passive: false });
       const up = (e: TouchEvent) => { e.preventDefault(); this.touch[key] = false; el.classList.remove('down'); };
       el.addEventListener('touchend', up, { passive: false });
       el.addEventListener('touchcancel', up, { passive: false });
@@ -74,15 +78,19 @@ export class Input {
 
   poll(dt: number): Controls {
     const k = this.keys;
+    const tap = (key: string) => k.has(key) || this.tapped.has(key);
     let steer = 0, throttle = 0, drift = false, item = false, ult = false, nitro = false;
     if (k.has('arrowleft') || k.has('a')) steer -= 1;
     if (k.has('arrowright') || k.has('d')) steer += 1;
     if (k.has('arrowup') || k.has('w')) throttle += 1;
     if (k.has('arrowdown') || k.has('s')) throttle -= 1;
     if (k.has(' ')) drift = true;
-    if (k.has('shift') || k.has('n')) nitro = true;
-    if (k.has('e') || k.has('f')) item = true;
-    if (k.has('q') || k.has('r')) ult = true;
+    if (tap('shift') || tap('n')) nitro = true;
+    if (tap('e') || tap('f')) item = true;
+    if (tap('q') || tap('r')) ult = true;
+    // A press that started and ended between frames: count it once as a fresh edge.
+    const quick = { nitro: (this.tapped.has('shift') || this.tapped.has('n')) && !(k.has('shift') || k.has('n')), item: (this.tapped.has('e') || this.tapped.has('f')) && !(k.has('e') || k.has('f')), ult: (this.tapped.has('q') || this.tapped.has('r')) && !(k.has('q') || k.has('r')) };
+    this.tapped.clear();
 
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const pad of pads) {
@@ -103,13 +111,17 @@ export class Input {
     if (this.touch.active) {
       steer += this.touch.steer;
       throttle += this.touch.brake ? -1 : 1;
-      drift ||= this.touch.drift; item ||= this.touch.item; ult ||= this.touch.ult; nitro ||= this.touch.nitro;
+      drift ||= this.touch.drift; item ||= this.touch.item || this.touchTap.item; ult ||= this.touch.ult || this.touchTap.ult; nitro ||= this.touch.nitro || this.touchTap.nitro;
     }
+    const tQuick = { ...this.touchTap };
+    this.touchTap = { item: false, ult: false, nitro: false };
+    const fresh = (now: boolean, before: boolean, q: boolean) => now && (!before || q);
     const out: Controls = {
       steer: Math.max(-1, Math.min(1, steer)), throttle: Math.max(-1, Math.min(1, throttle)), drift,
-      item: item && !this.prev.item, ult: ult && !this.prev.ult, nitro: nitro && !this.prev.nitro,
+      item: fresh(item, this.prev.item, quick.item || tQuick.item), ult: fresh(ult, this.prev.ult, quick.ult || tQuick.ult), nitro: fresh(nitro, this.prev.nitro, quick.nitro || tQuick.nitro),
     };
-    this.prev = { item, ult, nitro };
+    // A tap that already ended must not count as "still held" next frame.
+    this.prev = { item: item && !(quick.item || tQuick.item), ult: ult && !(quick.ult || tQuick.ult), nitro: nitro && !(quick.nitro || tQuick.nitro) };
     return out;
   }
 

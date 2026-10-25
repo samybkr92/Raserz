@@ -75,3 +75,27 @@ describe('harmony', () => {
     expect(harmony('samy', 'atom-runner', 'tokyo').level).toBe(0);
   });
 });
+
+describe('full campaign progression', () => {
+  it('clearing all 313 races in order unlocks every section, class, shop driver and Samy', () => {
+    const p = newProfile();
+    p.coins = 1e9;
+    for (const s of SECTIONS) {
+      expect(unlockedSection(p)).toBe(s.index);
+      const races = sectionRaces(s);
+      for (const r of races) clearCampaignRace(p, s.index, r.index, r.format === 'boss');
+      expect(p.campaign.bosses).toContain(s.index);
+      expect(p.trophies.badges).toContain(s.index);
+    }
+    expect(p.campaign.samyBeaten).toBe(true);
+    expect(p.drivers).toContain('samy');
+    expect(p.trophies.chronoRelic).toBe(true);
+    // Every shop driver is now purchasable and buyable.
+    for (const d of ['puck', 'gena', 'ox', 'amine', 'dread', 'vera', 'ramzi', 'echo', 'kayo', 'cruz', 'taro', 'skye', 'vali', 'zane', 'blitz', 'luna', 'nyx', 'sol']) {
+      expect(buyDriver(p, d, 'coins'), d).toBe(true);
+    }
+    expect(p.drivers).toHaveLength(22);
+    // All engine classes can be fitted.
+    for (const c of [500, 750, 1000] as const) expect(swapClass(p, p.selected.car, c)).toBe(true);
+  });
+});

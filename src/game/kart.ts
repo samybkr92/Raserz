@@ -27,6 +27,10 @@ export interface KartSetup {
   harmony: Harmony;
   /** AI skill 0.85..1.1 (ignored for the player). */
   skill: number;
+  /** Driven by another human over the network (online races). */
+  remote?: boolean;
+  /** Display name for online players. */
+  tag?: string;
 }
 
 /** Named status effects with remaining time and a strength value. */

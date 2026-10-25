@@ -6,6 +6,7 @@ import { Showroom } from './gfx/showroom';
 import { RaceView } from './gfx/raceView';
 import { Race, type Format, type RaceConfig, type RaceResult } from './game/race';
 import { noControls } from './game/kart';
+import { AIDriver } from './game/ai';
 import { playerSetup, aiSetup, rivals } from './game/setup';
 import { Input, type NavAction } from './input';
 import { Audio } from './audio';
@@ -447,6 +448,8 @@ function overlayNav(a: NavAction): void {
 }
 
 (window as unknown as { __wbr: Game }).__wbr = new Game();
+// Test hook: autopilot for automated play-throughs.
+(window as unknown as { __AI: typeof AIDriver }).__AI = AIDriver;
 
 if ('serviceWorker' in navigator && import.meta.env.PROD && location.protocol === 'https:') {
   import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch(() => {});

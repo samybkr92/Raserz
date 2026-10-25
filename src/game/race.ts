@@ -20,6 +20,8 @@ export interface RaceConfig {
   eliminationEvery?: number;
   /** 0..1 extra AI difficulty (campaign ramp). */
   difficulty?: number;
+  /** Online: keep the entrant order as the grid and end when every human has finished. */
+  online?: boolean;
 }
 
 export type EntityKind =
@@ -88,7 +90,7 @@ export class Race {
     const n = cfg.entrants.length;
     // Grid: player starts mid-pack in big fields, alongside in 1v1s.
     const order = [...cfg.entrants];
-    if (n > 2) {
+    if (n > 2 && !cfg.online) {
       const pi = order.findIndex((e) => e.isPlayer);
       const [p] = order.splice(pi, 1);
       order.splice(Math.min(n - 1, Math.floor(n * 0.6)), 0, p);
@@ -98,7 +100,7 @@ export class Race {
       const row = Math.floor(i / 2), col = i % 2;
       k.placeAt(this.track, -10 - row * 8 - col * 3, col ? 4 : -4);
       this.karts.push(k);
-      if (!setup.isPlayer) this.ais.push(new AIDriver(k, this, i));
+      if (!setup.isPlayer && !setup.remote) this.ais.push(new AIDriver(k, this, i));
     });
     this.player = this.karts.find((k) => k.isPlayer)!;
     if (cfg.format === 'chrono') this.chronoLeft = this.chronoStart();
@@ -216,6 +218,20 @@ export class Race {
 
   // ---------- loop ----------
 
+  /** Latest controls of network-driven karts (online host). */
+  readonly remote = new Map<number, Controls>();
+
+  /** A remote human left: an AI takes over their kart. */
+  dropRemote(id: number): void {
+    const k = this.karts[id];
+    if (!k || !k.setup.remote) return;
+    k.setup.remote = false;
+    this.remote.delete(id);
+    this.ais.push(new AIDriver(k, this, id));
+  }
+
+  get humans(): Kart[] { return this.karts.filter((k) => k.isPlayer || k.setup.remote); }
+
   update(dt: number, input: Controls): void {
     this.events = this.events.length > 400 ? [] : this.events;
     if (this.phase === 'countdown') {
@@ -246,6 +262,14 @@ export class Race {
     controls.set(this.player, this.player.finished && this.autopilot ? this.autopilot.think(dt) : input);
     if (this.player.finished && !this.autopilot) this.autopilot = new AIDriver(this.player, this, 99);
     for (const ai of this.ais) controls.set(ai.kart, ai.think(dt));
+    for (const [id, c] of this.remote) {
+      const k = this.karts[id];
+      if (!k?.setup.remote) continue;
+      if (k.finished) { this.remotePilots.set(id, this.remotePilots.get(id) ?? new AIDriver(k, this, 50 + id)); controls.set(k, this.remotePilots.get(id)!.think(dt)); }
+      else controls.set(k, c);
+      // One-shot buttons are consumed once.
+      this.remote.set(id, { ...c, item: false, ult: false, nitro: false });
+    }
 
     for (const k of this.karts) {
       if (k.eliminated) continue;
@@ -279,6 +303,7 @@ export class Race {
   }
 
   private autopilot: AIDriver | null = null;
+  private remotePilots = new Map<number, AIDriver>();
 
   private tryUltimate(k: Kart): void {
     const lap = Math.max(1, k.lapOf(this.track.length));
@@ -461,7 +486,7 @@ export class Race {
         this.emit({ type: 'msg', text: last.isPlayer ? 'ELIMINATED!' : `${last.driver.name.toUpperCase()} ELIMINATED`, color: '#ff5f5f' });
         this.updateStandings();
       }
-      if (this.player.eliminated || this.active.length === 1) this.finish();
+      if ((this.cfg.online ? this.humans.every((k) => k.eliminated) : this.player.eliminated) || this.active.length === 1) this.finish();
       return;
     }
     if (f === 'chrono') {
@@ -470,11 +495,19 @@ export class Race {
       if (this.player.finished) this.finish(true);
       return;
     }
+    if (this.cfg.online) {
+      const humans = this.humans.filter((k) => !k.eliminated);
+      if (humans.some((k) => k.finished)) this.doneTimer += dt;
+      if ((humans.every((k) => k.finished) && this.doneTimer > 2.5) || this.doneTimer > 30) this.finish();
+      return;
+    }
     if (this.player.finished) {
       this.doneTimer += dt;
       if (this.doneTimer > 2.5) this.finish();
     }
   }
+
+  setEliminationIn(v: number): void { this.elimTimer = (this.cfg.eliminationEvery ?? 15) - v; }
 
   get eliminationIn(): number {
     return Math.max(0, (this.cfg.eliminationEvery ?? 15) - this.elimTimer);
@@ -498,6 +531,9 @@ export class Race {
     const best = this.player.lapTimes.length ? Math.min(...this.player.lapTimes) : undefined;
     this.result = { entries, playerPlace, success, chronoLeft: this.cfg.format === 'chrono' ? this.chronoLeft : undefined, bestLap: best };
   }
+
+  /** Online client: adopt the host's final result. */
+  setOutcome(r: RaceResult): void { this.result = r; this.phase = 'done'; }
 
   get done(): boolean { return this.phase === 'done'; }
   get outcome(): RaceResult | null { return this.result; }
