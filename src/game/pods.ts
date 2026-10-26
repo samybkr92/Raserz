@@ -34,7 +34,7 @@ export function usePod(race: Race, k: Kart, pod: PodId): void {
       race.spawn('mine', behind(k, 3.5), k.forward, { owner: k, life: 45, radius: 1.8, arm: 0.6 });
       break;
     case 'kinetic-wave':
-      race.emit({ type: 'ring', pos: k.pos.clone(), color: 0x9fdcff, size: 12 });
+      race.emit({ type: 'ring', pos: k.pos.clone(), color: 0xffd23f, size: 12 });
       for (const o of race.near(k, 12)) {
         if (o.protectedNow) continue;
         const n = o.pos.clone().sub(k.pos).setY(0).normalize();
@@ -49,7 +49,7 @@ export function usePod(race: Race, k: Kart, pod: PodId): void {
       break;
     case 'mag-tether': {
       const t = race.ahead(k, 70);
-      if (t) { k.addFx('tether', 2.5, 22, t); race.emit({ type: 'beam', from: k.pos.clone(), to: t.pos.clone(), color: 0xff5fa2 }); }
+      if (t) { k.addFx('tether', 2.5, 22, t); race.emit({ type: 'beam', from: k.pos.clone(), to: t.pos.clone(), color: 0x3ff2ff }); }
       else k.boost(1);
       break;
     }
@@ -59,6 +59,7 @@ export function usePod(race: Race, k: Kart, pod: PodId): void {
         if (o.protectedNow) continue;
         o.addFx('itemlock', 4);
         race.emit({ type: 'beam', from: o.pos.clone().setY(o.pos.y + 30), to: o.pos.clone(), color: 0x7af0ff });
+        race.emit({ type: 'burst', pos: o.pos.clone().setY(o.pos.y + 1), color: 0xbff8ff, n: 18 });
         if (o.isPlayer) race.emit({ type: 'msg', text: 'EMP! POWER-UPS LOCKED', color: '#7af0ff' });
       }
       sfx('zap');
@@ -118,7 +119,8 @@ export function usePod(race: Race, k: Kart, pod: PodId): void {
         const amount = t.ult * 0.25;
         t.ult -= amount;
         k.ult = Math.min(1, k.ult + Math.max(amount, 0.1));
-        race.emit({ type: 'beam', from: t.pos.clone(), to: k.pos.clone(), color: 0x7dff6a });
+        race.emit({ type: 'beam', from: t.pos.clone(), to: k.pos.clone(), color: 0xb05cff });
+        race.emit({ type: 'burst', pos: k.pos.clone().setY(k.pos.y + 1), color: 0xc88cff, n: 12 });
       }
       break;
     }
@@ -137,14 +139,16 @@ export function usePod(race: Race, k: Kart, pod: PodId): void {
       race.spawn('web', ahead(k, 2.5).setY(k.pos.y + 1.2), k.forward, { owner: k, target: race.ahead(k, 70) ?? undefined, life: 3.5, radius: 1, arm: 0.1 });
       break;
     case 'phase-shift':
+      // Spec: ghost form (4 s) through cars, traps and walls (barriers no longer scrub speed).
       k.addFx('ghost', 4);
+      k.addFx('wallghost', 4);
       sfx('phase');
       break;
     case 'tick-tock-bomb': {
       let target = race.leader(k);
       if (target === k || !target) target = race.active.find((o) => o.place === 2 && o !== k) ?? null;
       if (target) {
-        race.spawn('mine', target.pos.clone(), k.forward, { owner: k, target, life: 8, radius: 1, data: { bomb: 1 } });
+        race.spawn('mine', target.pos.clone(), k.forward, { owner: k, target, life: 5, radius: 1, data: { bomb: 1 } });
         race.emit({ type: 'msg', text: target.isPlayer ? 'TICK-TOCK! BUMP SOMEONE!' : 'TICK-TOCK BOMB ON THE LEADER', color: '#ffb01f' });
       }
       break;

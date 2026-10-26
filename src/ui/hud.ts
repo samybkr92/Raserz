@@ -9,6 +9,7 @@ const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
 export class Hud {
   private root = document.getElementById('hud')!;
+  private lastCap = 1;
   private overlay = document.getElementById('fx-overlay')!;
   private els: Record<string, HTMLElement> = {};
   private map!: HTMLCanvasElement;
@@ -99,6 +100,9 @@ export class Hud {
     const keys = { keyboard: ['E', 'Q', 'SHIFT'], gamepad: ['Ⓧ', 'Ⓨ', 'LB'], touch: ['', '', ''] }[mode];
     const slotEls = this.els.slots.querySelectorAll<HTMLElement>('.slot');
     slotEls[1].classList.toggle('off', p.capacity < 2);
+    // Double Pod: the HUD splits into two slots with a golden frame burst.
+    if (p.capacity === 2 && this.lastCap < 2) { this.els.slots.classList.remove('burst'); void this.els.slots.offsetWidth; this.els.slots.classList.add('burst'); }
+    this.lastCap = p.capacity;
     for (let i = 0; i < 2; i++) {
       const pod = p.slots[i];
       const icon = pod ? podById(pod).icon : '';
@@ -134,7 +138,8 @@ export class Hud {
     const warn = samy && samy.ultWindup > 0 ? '⏱ TIME STOP — RAISE A SHIELD!' : p.slots.length && race.entities.some((e) => !e.dead && e.target === p && ['seeker', 'hackdrone'].includes(e.kind)) ? '⚠ MISSILE LOCK' : '';
     this.set('warn', this.els.warn, warn);
     const blind = p.has('blind') ? p.fxv('blind') : -1;
-    const fx = race.timeStop && race.timeStop.by !== p ? 'timestop' : blind === 3 ? 'flare' : blind === 1 ? 'mud' : blind === 2 ? 'smoke' : blind === 4 ? 'dust' : p.has('zerog') ? 'zerog' : p.busted ? 'busted' : '';
+    const frozen = p.has('wobble') && p.fxv('grip', 1) < 0.2;
+    const fx = race.timeStop && race.timeStop.by !== p ? 'timestop' : blind === 3 ? 'flare' : blind === 1 ? 'mud' : blind === 2 ? 'smoke' : blind === 4 ? 'dust' : frozen ? 'frost' : p.has('zerog') ? 'zerog' : p.busted ? 'busted' : '';
     if (this.overlay.className !== fx) this.overlay.className = fx;
 
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.els.msg.classList.remove('show'); }

@@ -54,7 +54,7 @@ export class Menus {
   readonly focus = new Focus(this.root);
   private screen: ScreenId = 'title';
   private stack: ScreenId[] = [];
-  private state: Record<string, string | number> = { section: 1, garageTab: 'tune', shopTab: 'drivers', quickTrack: 'algiers', quickFormat: 'standard', quickReverse: 0, quickClass: 250, leagueClass: 250, leagueLen: 4, cupContinent: 'africa' };
+  private state: Record<string, string | number> = { section: 1, garageTab: 'tune', shopTab: 'drivers', quickTrack: 'algiers', quickFormat: 'standard', quickReverse: 0, quickClass: 250, leagueClass: 250, leagueLen: 4, cupContinent: 'africa', hubMode: 'campaign' };
 
   constructor(private api: GameApi) {
     this.root.addEventListener('click', (e) => {
@@ -115,6 +115,11 @@ export class Menus {
     const buy = (done: boolean) => { this.api.sfx(done ? 'buy' : 'deny'); if (done) this.api.save(); this.render(true); };
     switch (a) {
       case 'go': ok(); this.open(v as ScreenId); break;
+      case 'hub-mode':
+        if (this.state.hubMode === v) { this.play(); break; }
+        this.state.hubMode = v; this.api.sfx('nav'); this.render(true); break;
+      case 'play': ok(); this.play(); break;
+      case 'qg': ok(); this.state.garageTab = v === 'drivers' ? 'drivers' : 'style'; this.state.styleSlot = v === 'drivers' ? '' : v; this.open('garage'); break;
       case 'back': this.back(); break;
       case 'start': ok(); this.open('main'); break;
       case 'section': ok(); this.state.section = Number(v); this.open('section'); break;
@@ -174,11 +179,13 @@ export class Menus {
     const focusKey = keepFocus ? this.focus.el?.dataset.key : undefined;
     const p = this.api.profile;
     const body = this.screenHtml();
-    const bar = this.screen === 'title' ? '' : `<header class="topbar">
+    const bar = this.screen === 'title' || this.screen === 'main' ? '' : `<header class="topbar">
         ${this.stack.length ? '<button class="back" data-nav data-act="back">◀ BACK</button>' : '<span></span>'}
         <div class="wallet"><span class="coin">🪙 ${money(p.coins)}</span><span class="gold">💎 ${money(p.gold)}</span></div></header>`;
     this.root.innerHTML = `<section class="screen s-${this.screen}">${bar}${body}</section>`;
-    const want = focusKey ? this.root.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`) : null;
+    const slot = this.screen === 'garage' && this.state.styleSlot ? this.root.querySelector<HTMLElement>(`.cos[data-slot="${this.state.styleSlot}"] [data-nav]`) : null;
+    this.state.styleSlot = '';
+    const want = slot ?? (focusKey ? this.root.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`) : null);
     if (want) this.focus.set(want); else this.focus.reset();
     const mode = this.screen === 'garage' ? 'garage' : this.screen === 'archive' ? 'archive' : this.screen === 'quick' ? 'track' : 'title';
     if (!keepFocus) this.api.showroom(mode, mode === 'track' ? String(this.state.quickTrack) : undefined);
@@ -215,25 +222,81 @@ export class Menus {
       <p class="hint">Keyboard · Gamepad · Touch</p>`;
   }
 
+  /** Landing hub (Master Spec §1): top bar, mode carousel, quick garage bar, PLAY. */
   private main(): string {
     const p = this.api.profile;
     const d = driverById(p.selected.driver);
+    const car = p.cars[p.selected.car];
     const t = p.tournament as Tournament | null;
-    const tiles: [string, string, string, string][] = [
-      ['🗺️', 'CAMPAIGN', `Section ${unlockedSection(p)} of 20`, 'campaign'],
-      ['🏁', 'QUICK RACE', 'Any track, any mode', 'quick'],
-      ['🏆', 'CUPS', 'Continental · Intercontinental · World Cup', 'cups'],
-      ['📊', 'HP LEAGUES', '250 · 500 · 750 · 1000 HP', 'leagues'],
-      ['🔧', 'GARAGE', `${d.name} · ${carById(p.selected.car).name}`, 'garage'],
-      ['🛒', 'SHOP', 'Drivers & cosmetics', 'shop'],
-      ['🌐', 'ONLINE', `Free rooms · up to ${MAX_PLAYERS} players`, 'online'],
-      ['🏛️', 'TROPHY ARCHIVE', `${this.trophyCount()} trophies`, 'archive'],
-      ['⚙️', 'SETTINGS', 'Graphics · sound · controls', 'settings'],
+    const live = t && !isFinished(t) ? t : null;
+    const sec = unlockedSection(p);
+    const s = SECTIONS[sec - 1];
+    const next = Math.min(sectionCleared(p, sec) + 1, s.races);
+    const cont = CONTINENTS[d.continent];
+    const modes: [string, string, string, string][] = [
+      ['campaign', '🗺️', 'CLASSIC CAMPAIGN', `Section ${sec}: ${s.name} · race ${next}/${s.races}`],
+      ['continental', '🏆', 'CONTINENTAL CUPS', live?.kind === 'continental' ? `▶ Continue: ${live.title}` : `${cont.icon} ${cont.name} Cup with ${d.name}`],
+      ['intercontinental', '🌐', 'INTERCONTINENTAL CUP', live?.kind === 'intercontinental' ? `▶ Continue: ${live.title}` : p.trophies.cups.length ? 'Cup of Champions' : '🔒 Win a continental cup first'],
+      ['worldcup', '🌍', 'WORLD CUP', live?.kind === 'worldcup' ? `▶ Continue: ${live.title}` : '16 drivers · knockout to the final'],
+      ['leagues', '📊', 'APEX HP LEAGUES', live?.kind === 'league' ? `▶ Continue: ${live.title}` : '250 · 500 · 750 · 1000 HP'],
+      ['quick', '🏁', 'QUICK RACE', 'Any track · any mode'],
+      ['online', '📡', 'ONLINE', `Free rooms · up to ${MAX_PLAYERS} players`],
     ];
-    return `<h1 class="title">WORLD BUGGY RACING</h1>
-      ${t && !isFinished(t) ? `<div class="banner">${this.btn(`▶ CONTINUE: ${t.title}`, 'go', 'tournament', 'primary')}</div>` : ''}
-      <div class="tiles">${tiles.map(([i, n, s, go]) => `<button class="tile" data-nav data-act="go" data-v="${go}" data-key="tile:${go}"><span class="ti">${i}</span><b>${n}</b><small>${s}</small></button>`).join('')}</div>
-      <p class="hint">${this.btn('HOW TO PLAY', 'go', 'howto', 'small')}</p>`;
+    const sel = String(this.state.hubMode);
+    const cur = modes.find((m) => m[0] === sel) ?? modes[0];
+    const quick: [string, string, string][] = [['finish', '🎨', 'PAINT'], ['rims', '🛞', 'RIMS'], ['livery', '🏁', 'LIVERY'], ['underglow', '💡', 'UNDERGLOW'], ['drivers', '👥', 'DRIVERS']];
+    return `<div class="lightleak"></div>
+      <header class="hub-top">
+        <button class="pilot" data-nav data-act="qg" data-v="drivers" data-key="hub:pilot"><span class="avatar" style="--c:${hex(d.colors.paint)}">${d.flag}</span>
+          <span class="tag"><b>${esc(p.settings.name || d.name)}</b><small>${d.name} · ${carById(p.selected.car).name} · ${carHP(car)} HP</small></span></button>
+        <div class="hub-right">
+          <span class="coin">🪙 ${money(p.coins)}</span><span class="gold">💎 ${money(p.gold)}</span>
+          <button class="iconbtn" data-nav data-act="go" data-v="archive" data-key="hub:archive" title="Trophy Archive">🏆<i>${this.trophyCount()}</i></button>
+          <button class="iconbtn" data-nav data-act="go" data-v="shop" data-key="hub:shop" title="Shop">🛒</button>
+          <button class="iconbtn" data-nav data-act="go" data-v="howto" data-key="hub:howto" title="How to play">❔</button>
+          <button class="iconbtn" data-nav data-act="go" data-v="settings" data-key="hub:settings" title="Settings">⚙️</button>
+        </div>
+      </header>
+      <nav class="modes">${modes.map(([id, icon, name, sub]) => `<button class="mode ${id === sel ? 'on' : ''}" data-nav data-act="hub-mode" data-v="${id}" data-key="mode:${id}">
+        <span class="mi">${icon}</span><b>${name}</b><small>${sub}</small></button>`).join('')}</nav>
+      <div class="quickbar">${quick.map(([id, icon, name]) => `<button class="qg" data-nav data-act="qg" data-v="${id}" data-key="qg:${id}"><span>${icon}</span><small>${name}</small></button>`).join('')}</div>
+      <button class="play primary" data-nav data-act="play" data-key="hub:play">PLAY<small>${cur[1]} ${cur[2]}</small></button>`;
+  }
+
+  /** PLAY: jump straight into the selected mode (or the screen that needs a choice first). */
+  private play(): void {
+    const p = this.api.profile;
+    const t = p.tournament as Tournament | null;
+    const live = t && !isFinished(t) ? t : null;
+    const mode = String(this.state.hubMode);
+    const kind: Record<string, Tournament['kind']> = { continental: 'continental', intercontinental: 'intercontinental', worldcup: 'worldcup', leagues: 'league' };
+    // A tournament in progress is continued (or abandoned) from its own screen.
+    if (kind[mode] && live) { this.open('tournament'); return; }
+    switch (mode) {
+      case 'campaign': {
+        const sec = unlockedSection(p);
+        const s = SECTIONS[sec - 1];
+        const next = Math.min(sectionCleared(p, sec) + 1, s.races);
+        const car = p.cars[p.selected.car];
+        const finaleLock = sec === 20 && next === s.races && (car.cls !== 1000 || carHP(car) < SAMY_FINALE_HP);
+        this.state.section = sec;
+        if (!car.levels[s.cls] || finaleLock) { this.open('section'); return; }
+        this.api.campaignRace(sec, next);
+        return;
+      }
+      case 'continental': {
+        const d = driverById(p.selected.driver);
+        this.api.newTournament('continental', { continent: d.continent });
+        return;
+      }
+      case 'intercontinental':
+        if (p.trophies.cups.length) this.api.newTournament('intercontinental', {}); else this.open('cups');
+        return;
+      case 'worldcup': this.api.newTournament('worldcup', {}); return;
+      case 'leagues': this.open('leagues'); return;
+      case 'quick': this.open('quick'); return;
+      case 'online': this.open('online'); return;
+    }
   }
 
   private trophyCount(): number {
@@ -397,7 +460,7 @@ export class Menus {
         <p class="sub">Drive ${d.name}'s signature car for Harmony Lv1; add the home track (${trackById(d.homeTrack).name}) for Lv2.</p>`;
     } else {
       const slots: CosmeticSlot[] = ['finish', 'livery', 'rims', 'underglow', 'exhaust'];
-      content = slots.map((slot) => `<div class="cos"><h4>${slot.toUpperCase()}</h4><div class="row">${COSMETICS.filter((c) => c.slot === slot && (!c.exclusive || p.cosmetics.includes(c.id))).map((c) => {
+      content = slots.map((slot) => `<div class="cos" data-slot="${slot}"><h4>${slot.toUpperCase()}</h4><div class="row">${COSMETICS.filter((c) => c.slot === slot && (!c.exclusive || p.cosmetics.includes(c.id))).map((c) => {
         const own = p.cosmetics.includes(c.id);
         const eq = st.cosmetics[slot] === c.id;
         const price = c.gold ? `💎${c.gold}` : c.coins ? `🪙${money(c.coins)}` : 'Free';

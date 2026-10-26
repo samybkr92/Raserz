@@ -139,7 +139,7 @@ class Game implements GameApi {
     };
     if (mode === 'archive') void this.showroomView.archive(p).then(done);
     else if (mode === 'track' && arg && this.stage.quality !== 'low') void this.showroomView.track(arg).then(done);
-    else void this.showroomView.garage(playerSetup(p, driverById(p.selected.driver).homeTrack)).then(done);
+    else void this.showroomView.garage(playerSetup(p, driverById(p.selected.driver).homeTrack), this.stage.quality !== 'low').then(done);
   }
 
   quickRace(o: { track: string; format: Format; reverse: boolean; cls: PowerClass }): void {
@@ -397,7 +397,7 @@ class Game implements GameApi {
     this.input.setTouchDriving(true);
     this.audio.music(true);
     const p = race.player;
-    this.stage.follow(0, p.pos, p.heading, 0, false, 1, true);
+    this.stage.follow(0, p.pos, p.heading, 0, 0, 1, true);
     this.mode = 'race';
     this.raceShownAt = performance.now();
   }
@@ -578,7 +578,7 @@ class Game implements GameApi {
       const intro = race.phase === 'countdown' ? THREE.MathUtils.smoothstep(race.countdown - 0.6, 0, 3) : 0;
       if (p.busted && p.bustTime > p.bustTotal - 0.05) this.stage.shake(0.5);
       if (p.wallHit > 0.24) this.stage.shake(0.3);
-      this.stage.follow(dt, p.pos, p.heading, p.speed, p.boostTime > 0, intro);
+      this.stage.follow(dt, p.pos, p.heading, p.speed, p.boostTime > 0 ? (p.boostMul >= 1.1 ? 1 : 0.6) : 0, intro);
       this.hud.update(dt, race, this.input.mode);
       this.audio.engine(THREE.MathUtils.clamp(p.speed / 46, 0, 1), p.boostTime > 0, p.drifting, this.mode === 'race' && !race.timeStop);
       const frozen = !!race.timeStop && race.timeStop.by !== p;
@@ -591,6 +591,7 @@ class Game implements GameApi {
       const f = this.showroomView.focus;
       if (this.showroomView.mode === 'track') this.stage.orbit(this.time * 0.4, f, 90, 45);
       else if (this.showroomView.mode === 'archive') this.stage.orbit(this.time * 0.5, f, 13, 4);
+      else if (this.menus.current === 'main' || this.menus.current === 'title') this.stage.sweep(this.time, f, this.menus.current === 'main');
       else this.stage.orbit(this.time * 0.25, f, 8.5, 2.2);
     }
     this.stage.render();

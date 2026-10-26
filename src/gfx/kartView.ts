@@ -46,6 +46,7 @@ export class KartView {
   private trail: { mesh: THREE.Mesh; pts: THREE.Vector3[]; tail: THREE.Vector3 } | null = null;
   private readonly extras: Record<string, THREE.Object3D> = {};
   private flame!: THREE.Mesh;
+  private flameColor = 0xffa630;
   private glow: THREE.Mesh | null = null;
   private glowMode = 'none';
   private glowColor = new THREE.Color();
@@ -191,6 +192,7 @@ export class KartView {
     // Exhaust / boost flame.
     const ex = cosmetics.exhaust ? cosmeticById(cosmetics.exhaust) : null;
     const flameColor = Number(ex?.look.color ?? 0xffa630);
+    this.flameColor = flameColor;
     this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.8, 10), new THREE.MeshBasicMaterial({ color: flameColor, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.flame.rotation.x = -Math.PI / 2;
     this.flame.position.set(0, 0.7, -length / 2 - 0.8);
@@ -208,7 +210,12 @@ export class KartView {
 
   private buildStatusVisuals(): void {
     const add = (name: string, o: THREE.Object3D, parent: THREE.Object3D = this.root) => { o.visible = false; parent.add(o); this.extras[name] = o; };
-    add('shield', new THREE.Mesh(new THREE.SphereGeometry(2.6, 28, 18), new THREE.MeshStandardMaterial({ color: 0x7fe9ff, transparent: true, opacity: 0.22, emissive: 0x3fb6ff, emissiveIntensity: 0.6, roughness: 0.1, depthWrite: false })));
+    // Reflect Aegis: translucent gold geodesic dome with glowing struts.
+    const dome = new THREE.Group();
+    const geo = new THREE.IcosahedronGeometry(2.6, 1);
+    dome.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xffd36a, transparent: true, opacity: 0.18, emissive: 0xffb020, emissiveIntensity: 0.35, roughness: 0.15, metalness: 0.6, depthWrite: false, flatShading: true })));
+    dome.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: new THREE.Color(0xffe08a).multiplyScalar(1.4), transparent: true, opacity: 0.8, toneMapped: false })));
+    add('shield', dome);
     this.extras.shield.position.y = 1.1;
     add('zerog', new THREE.Mesh(new THREE.SphereGeometry(2.8, 24, 16), new THREE.MeshStandardMaterial({ color: 0xc8b4ff, transparent: true, opacity: 0.18, emissive: 0x9b5cff, emissiveIntensity: 0.8, depthWrite: false })));
     this.extras.zerog.position.y = 1.1;
@@ -296,6 +303,7 @@ export class KartView {
 
     const boosting = k.boostTime > 0;
     this.flame.visible = boosting;
+    (this.flame.material as THREE.MeshBasicMaterial).color.setHex(k.boostMul >= 1.1 ? 0x3fb6ff : this.flameColor);
     if (boosting) { const s = 0.8 + Math.random() * 0.5; this.flame.scale.set(s, s * (k.boostMul > 1.2 ? 1.6 : 1.1), s); }
 
     // Status visuals.

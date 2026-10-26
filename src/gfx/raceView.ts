@@ -20,6 +20,8 @@ export class RaceView {
   private time = 0;
 
   private readonly wet: number;
+  private reticles: THREE.Sprite[] = [];
+  private reticleMat: THREE.SpriteMaterial | null = null;
 
   constructor(readonly race: Race) {
     this.wet = atmosphereFor(race.track.def.id).wet;
@@ -98,7 +100,38 @@ export class RaceView {
       const m = this.entityMeshes.get(e.id);
       if (m) updateEntityMesh(m, e, race.track, this.time);
     }
+    this.updateLocks();
     this.effects.update(dt);
+  }
+
+  /** Plasma Seeker: a red locking crosshair over every kart a missile is homing on. */
+  private updateLocks(): void {
+    const locks = this.race.entities.filter((e) => !e.dead && e.kind === 'seeker' && e.target && !e.target.eliminated);
+    if (locks.length && !this.reticleMat) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d')!;
+      g.strokeStyle = '#ff2a3a'; g.lineWidth = 7; g.shadowColor = '#ff2a3a'; g.shadowBlur = 10;
+      g.beginPath(); g.arc(64, 64, 42, 0, Math.PI * 2); g.stroke();
+      for (const [x1, y1, x2, y2] of [[64, 4, 64, 34], [64, 94, 64, 124], [4, 64, 34, 64], [94, 64, 124, 64]]) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      this.reticleMat = new THREE.SpriteMaterial({ map: t, depthTest: false, toneMapped: false, transparent: true });
+    }
+    while (this.reticles.length < locks.length) {
+      const sp = new THREE.Sprite(this.reticleMat!);
+      sp.renderOrder = 20;
+      this.reticles.push(sp);
+      this.group.add(sp);
+    }
+    this.reticles.forEach((sp, i) => {
+      const e = locks[i];
+      sp.visible = !!e;
+      if (!e) return;
+      sp.position.copy(e.target!.pos).add(new THREE.Vector3(0, 2.6, 0));
+      sp.scale.setScalar(2.4 + Math.sin(this.time * 12) * 0.25);
+      sp.material.rotation = this.time * 2.5;
+    });
   }
 
   /** Free GPU memory for the whole race scene (shared model data simply re-uploads if used again). */

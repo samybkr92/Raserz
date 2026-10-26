@@ -207,7 +207,7 @@ export class Stage {
     this.hemi.groundColor.setHex(p.night ? 0x4a3a8a : p.ground);
     this.hemi.intensity = p.hemi ?? (p.night ? 2.6 : 1.1);
     this.renderer.toneMappingExposure = p.exposure ?? (p.night ? 1.45 : 1.0);
-    this.clouds.visible = !p.night;
+    this.clouds.visible = !p.night && !!a; // studio scenes (no atmosphere) are indoors
     const g = a?.grade;
     Object.assign(this.gradeU, g ? { sat: g.sat, contrast: g.contrast, warmth: g.warmth, vignette: g.vignette, bloom: g.bloom } : { sat: 1.12, contrast: 1.04, warmth: 0, vignette: 0.22, bloom: 0.32 });
     this.gradeU.haze = a?.heatHaze ? 1 : 0;
@@ -282,13 +282,14 @@ export class Stage {
   shake(a: number): void { this.shakeAmt = Math.max(this.shakeAmt, a); }
 
   /** Chase camera; intro 1→0 sweeps from a front view to behind during the countdown. */
-  follow(dt: number, pos: THREE.Vector3, heading: number, speed: number, boosting: boolean, intro = 0, snap = false): void {
+  /** `boost`: 0 none, ~0.6 ordinary boost, 1 Plasma Nitro (FOV 60° → 75°). */
+  follow(dt: number, pos: THREE.Vector3, heading: number, speed: number, boost: number, intro = 0, snap = false): void {
     let dy = heading - this.camYaw;
     while (dy > Math.PI) dy -= Math.PI * 2;
     while (dy < -Math.PI) dy += Math.PI * 2;
     this.camYaw += dy * (snap ? 1 : 1 - Math.exp(-4.5 * dt));
     const yaw = this.camYaw + intro * Math.PI * 0.85;
-    const dist = 7.6 + Math.min(Math.max(speed, 0), 46) * 0.04 + intro * 3;
+    const dist = 8.2 + Math.min(Math.max(speed, 0), 46) * 0.04 + intro * 3;
     const target = new THREE.Vector3(pos.x - Math.sin(yaw) * dist, pos.y + 3.1 + intro, pos.z - Math.cos(yaw) * dist);
     const look = new THREE.Vector3(pos.x + Math.sin(this.camYaw) * 5, pos.y + 1.3, pos.z + Math.cos(this.camYaw) * 5);
     if (snap) { this.camPos.copy(target); this.camLook.copy(look); }
@@ -302,9 +303,9 @@ export class Stage {
       this.shakeAmt = Math.max(0, this.shakeAmt - dt * 2);
     }
     this.camera.lookAt(this.camLook);
-    this.fovKick += ((boosting ? 1 : 0) - this.fovKick) * (1 - Math.exp(-4 * dt));
-    const base = this.camera.aspect < 1.3 ? 80 : 68;
-    this.camera.fov = base + this.fovKick * 11;
+    this.fovKick += (boost - this.fovKick) * (1 - Math.exp(-4 * dt));
+    const base = this.camera.aspect < 1.3 ? 76 : 60;
+    this.camera.fov = base + this.fovKick * 15;
     this.camera.updateProjectionMatrix();
     this.place(pos, dt);
   }
@@ -316,6 +317,23 @@ export class Stage {
     this.camera.fov = 50;
     this.camera.updateProjectionMatrix();
     this.place(center, 0.016);
+  }
+
+  /** Landing-page camera: slow cinematic arcs around the car; `shift` keeps the car right of centre. */
+  sweep(time: number, c: THREE.Vector3, shift: boolean): void {
+    const a = time * 0.16 + Math.sin(time * 0.07) * 0.9;
+    const r = 7.4 + Math.sin(time * 0.21) * 1.4;
+    const h = 0.8 + (0.5 + 0.5 * Math.sin(time * 0.13 + 1)) * 2.0;
+    this.camera.position.set(c.x + Math.sin(a) * r, c.y + h, c.z + Math.cos(a) * r);
+    const look = new THREE.Vector3(c.x, c.y + 0.9, c.z);
+    if (shift && this.camera.aspect > 1.2) {
+      const right = new THREE.Vector3().subVectors(look, this.camera.position).cross(new THREE.Vector3(0, 1, 0)).normalize();
+      look.addScaledVector(right, -r * 0.26);
+    }
+    this.camera.lookAt(look);
+    this.camera.fov = 44 + Math.sin(time * 0.17) * 4;
+    this.camera.updateProjectionMatrix();
+    this.place(c, 0.016);
   }
 
   lookFrom(eye: THREE.Vector3, at: THREE.Vector3, fov = 55): void {

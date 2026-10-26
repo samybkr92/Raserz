@@ -738,6 +738,8 @@ function hitBy(race: Race, e: Entity, k: Kart): void {
       if (!k.protectedNow) { k.addFx('nonitro', 5); k.addFx('nodrift', 5); k.addFx('speedcap', 5, 0.85); k.cancelDrift(); race.emit({ type: 'burst', pos: k.pos.clone(), color: 0xffffff, n: 14 }); }
       break;
     case 'hackdrone':
+      // Red laser from the drone erases the stored power-ups.
+      race.emit({ type: 'beam', from: e.pos.clone(), to: k.pos.clone().setY(k.pos.y + 1), color: 0xff2a3a });
       if (!k.protectedNow) { k.slots = []; k.capacity = 1; race.emit({ type: 'msg', text: k.isPlayer ? 'POWER-UPS HACKED!' : `${k.driver.name.toUpperCase()} HACKED`, color: '#3ff2ff' }); }
       break;
   }
