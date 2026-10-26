@@ -37,7 +37,7 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
 - **Power-Up Pods (25):** `src/data/powerups.ts`, behaviour in `src/game/pods.ts`.
 - **Signature Ultimates (22):** 5 s, once per lap, re-arm on the line — `src/game/ultimates.ts`.
 - **Harmony:** signature car or home track (Lv1), both (Lv2: halo + golden rims).
-- **Samy:** Time Stop (rivals frozen 2 s) on a decision tree (missile intercept, apex freeze, final-lap clutch), 0.5 s
+- **Samy:** Time Stop (rivals, traps and missiles frozen 5 s; monochrome-cyan screen with a ticking clock) on a decision tree (missile intercept, apex freeze, final-lap clutch), 0.5 s
   ticking/cyan-headlight warning — a shield raised in that window blocks the freeze.
   Unlock early from Section 16 or in Section 20 with a fully upgraded 1000 HP car (1200 HP).
 - **Campaign:** 20 sections, 4 power classes, 313 races — `src/data/campaign.ts`.
@@ -45,6 +45,13 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
   Champions, 16-player World Cup, Apex HP Leagues (4/6/8/10 tracks, 10-8-6-5-4-3-2-1).
 - **Economy:** classes 250/500/750/1000 HP, 4 upgrades × 5 levels, shop, cosmetics, Chrono Glow.
 - **Trophy Archive:** 3D hall with badges, cups, crowns, league cups and career stats.
+- **Atmospheres (Master Spec §4):** every track has its own time of day (night, sunset, golden hour,
+  sunrise, midday, afternoon, dusk, morning, snow day), sky, fog depth, colour grade and weather (rain,
+  snow, sand, dust, confetti, cherry/marigold petals, mist, sea spray). Night/dusk tracks get street
+  lamps, lantern strings, neon billboards, diner signs, tunnel gantries, torches or papel-picado garlands,
+  with glow pools and wet-road light streaks; high-gloss clear-coat car paint, head/tail lights and
+  tail-light streaks; lens flare, heat haze and god rays where the spec calls for them —
+  `src/data/atmosphere.ts`, `src/gfx/trackLights.ts`, `src/gfx/weather.ts`.
 - **Online (free):** host a room, friends join with a 5-digit code (keypad works on gamepad and
   touch). Up to 8 humans plus AI fill, Standard or Elimination, any track and HP class. Peer-to-peer
   WebRTC via the free public PeerJS signalling server — no game server, no accounts, no cost. The host

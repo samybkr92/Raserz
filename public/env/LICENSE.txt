@@ -13,3 +13,6 @@ snowfield: snow_field_aerial
 canyon: cracked_red_ground
 gravel: gravel
 rock: aerial_rocks_02
+HDRI skies (hdri/): clear, cloudy, overcast, night, sunset = Poly Haven originals;
+fire = belfast_sunset_puresky, golden = kloppenheim_06_puresky, sunrise = citrus_orchard_road_puresky,
+dusk = evening_road_01_puresky, citynight = shanghai_bund, streetnight = cobblestone_street_night.

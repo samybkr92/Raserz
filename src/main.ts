@@ -19,6 +19,7 @@ import {
   type WireConfig, type WireEvent, type WireSetup, type Snapshot,
 } from './net/sync';
 import { trackById, TRACKS, skyFor } from './data/tracks';
+import { atmosphereFor } from './data/atmosphere';
 import { SECTIONS, sectionRaces, bossRamp, SAMY_FINALE_HP } from './data/campaign';
 import { raceCoins, raceGold, type PowerClass } from './data/economy';
 import {
@@ -69,6 +70,7 @@ class Game implements GameApi {
   private netKart = new Map<string, number>();
   private netWaiting = new Set<string>();
   private raceShownAt = 0;
+  private clockT = 0;
   private ctlBuf = new ControlBuffer();
 
   constructor() {
@@ -126,10 +128,13 @@ class Game implements GameApi {
     if (this.mode !== 'menu') return;
     const p = this.profile;
     const done = () => {
-      this.stage.setEnvironment(this.showroomView.palette);
       const sm = this.showroomView;
+      const trackId = sm.mode === 'track' ? sm.trackId : undefined;
+      this.stage.setEnvironment(sm.palette, trackId ? atmosphereFor(trackId) : undefined);
       // Studio scenes keep their backdrop but use a real sky for reflections.
-      void this.stage.setSky(sm.mode === 'track' && sm.trackId ? skyFor(sm.trackId) : 'cloudy', sm.mode === 'track');
+      const night = !!trackId && !!sm.palette.night;
+      const atmo = trackId ? atmosphereFor(trackId) : undefined;
+      void this.stage.setSky(trackId ? skyFor(trackId) : 'cloudy', !!trackId && !night && !atmo?.procSky, night, !!atmo && ['sunset', 'golden', 'sunrise'].includes(atmo.time));
       this.stage.setContent(sm.group);
     };
     if (mode === 'archive') void this.showroomView.archive(p).then(done);
@@ -368,7 +373,7 @@ class Game implements GameApi {
     const race = new Race(cfg);
     const view = new RaceView(race);
     try {
-      await view.build(this.stage.density);
+      await view.build(this.stage.density, this.stage.quality);
     } catch (err) {
       console.error('race build failed', err);
       loading.classList.add('hidden');
@@ -378,8 +383,11 @@ class Game implements GameApi {
     }
     this.race = race;
     this.view = view;
-    this.stage.setEnvironment(cfg.track.palette);
-    await this.stage.setSky(skyFor(cfg.track.id), !cfg.track.palette.night, !!cfg.track.palette.night);
+    this.stage.setEnvironment(cfg.track.palette, atmosphereFor(cfg.track.id));
+    this.stage.setHaze(true);
+    const atmo = atmosphereFor(cfg.track.id);
+    const warm = ['sunset', 'golden', 'sunrise'].includes(atmo.time);
+    await this.stage.setSky(skyFor(cfg.track.id), !cfg.track.palette.night && !atmo.procSky, !!cfg.track.palette.night, warm, atmo.procSky ? 0.55 : 1);
     this.stage.setContent(view.group);
     this.hud.bind(race);
     this.hud.show(true);
@@ -573,7 +581,10 @@ class Game implements GameApi {
       this.stage.follow(dt, p.pos, p.heading, p.speed, p.boostTime > 0, intro);
       this.hud.update(dt, race, this.input.mode);
       this.audio.engine(THREE.MathUtils.clamp(p.speed / 46, 0, 1), p.boostTime > 0, p.drifting, this.mode === 'race' && !race.timeStop);
-      document.body.classList.toggle('timestop', !!race.timeStop && race.timeStop.by !== p);
+      const frozen = !!race.timeStop && race.timeStop.by !== p;
+      document.body.classList.toggle('timestop', frozen);
+      // Clock ticks while the world is frozen.
+      if (frozen && this.mode === 'race') { if ((this.clockT -= dt) <= 0) { this.audio.sfx('clock'); this.clockT = 0.5; } } else this.clockT = 0;
       if ((this.mode === 'race' || (online && this.mode === 'paused')) && race.done && race.outcome) { hideOverlay(); this.finish(race.outcome); }
     } else if (this.mode === 'menu' || this.mode === 'loading') {
       this.showroomView.update(dt);

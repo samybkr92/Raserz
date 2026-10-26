@@ -542,7 +542,8 @@ export class Race {
 /** Per-kind entity behaviour (projectiles home, hazards trigger on contact). */
 function stepEntity(race: Race, e: Entity, dt: number): void {
   const t = race.track;
-  const touching = (k: Kart, r = e.radius) => !k.eliminated && !k.has('ghost') && !k.has('glide') &&
+  // Karts frozen by Time Stop are outside time: nothing (not even Samy's own traps) acts on them.
+  const touching = (k: Kart, r = e.radius) => !k.eliminated && !k.has('ghost') && !k.has('glide') && !k.has('timestop') &&
     (k.pos.x - e.pos.x) ** 2 + (k.pos.z - e.pos.z) ** 2 < (r + 1) ** 2 && Math.abs(k.pos.y - e.pos.y) < 3;
 
   switch (e.kind) {
@@ -661,7 +662,7 @@ function stepEntity(race: Race, e: Entity, dt: number): void {
       return;
     case 'well':
       for (const k of race.active) {
-        if (k === e.owner || k.has('ghost')) continue;
+        if (k === e.owner || k.has('ghost') || k.has('timestop')) continue;
         const d = k.pos.distanceTo(e.pos);
         if (d < e.radius) {
           const pull = k.pos.clone().sub(e.pos).setY(0).normalize().multiplyScalar(-18 * dt * (1 - d / e.radius));

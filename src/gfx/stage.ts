@@ -4,8 +4,37 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import type { Palette, SkyKey } from '../data/tracks';
+import { TIME, type Atmosphere } from '../data/atmosphere';
 import { loadSky, sunDirection, horizonColor } from './pbr';
+import { WeatherFx } from './weather';
+
+/** Final colour grade: saturation, contrast, warm/cool balance, vignette and heat shimmer. */
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null }, sat: { value: 1 }, contrast: { value: 1 }, warmth: { value: 0 }, vignette: { value: 0 }, haze: { value: 0 }, time: { value: 0 },
+  },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float sat, contrast, warmth, vignette, haze, time; varying vec2 vUv;
+    void main(){
+      vec2 uv = vUv;
+      if (haze > 0.0) {
+        float m = smoothstep(0.5, 0.1, uv.y) * haze;
+        uv.x += sin(uv.y * 90.0 + time * 7.0) * 0.0018 * m;
+        uv.y += cos(uv.x * 70.0 + time * 5.0) * 0.0012 * m;
+      }
+      vec4 c = texture2D(tDiffuse, uv);
+      float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+      c.rgb = mix(vec3(l), c.rgb, sat);
+      c.rgb = (c.rgb - 0.5) * contrast + 0.5;
+      c.rgb += vec3(warmth, warmth * 0.35, -warmth) * 0.22;
+      float d = distance(vUv, vec2(0.5));
+      c.rgb *= 1.0 - vignette * smoothstep(0.32, 0.88, d);
+      gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), c.a);
+    }`,
+};
 
 export type Quality = 'low' | 'medium' | 'high';
 export const isTouchDevice = (): boolean => matchMedia('(pointer: coarse)').matches;
@@ -35,8 +64,11 @@ export class Stage {
   private readonly sunDir = new THREE.Vector3(0.5, 0.75, 0.3).normalize();
   private pmrem: THREE.PMREMGenerator;
   private envRT: THREE.WebGLRenderTarget | null = null;
-  private weather: THREE.Points | null = null;
-  private weatherKind: 'rain' | 'snow' | null = null;
+  readonly weather = new WeatherFx();
+  private grade: ShaderPass | null = null;
+  private readonly gradeU = { sat: 1, contrast: 1, warmth: 0, vignette: 0, haze: 0, bloom: 0.32 };
+  private flareEl: HTMLDivElement;
+  private flareOn = false;
   private content: THREE.Object3D | null = null;
   // Chase camera state.
   private camPos = new THREE.Vector3();
@@ -79,6 +111,9 @@ export class Stage {
           c = mix(c, horizon * 0.8, smoothstep(0.0, -0.2, h));
           float s = max(dot(d, sunDir), 0.0);
           c += sunColor * (smoothstep(0.9985, 0.9995, s) * 2.0 + pow(s, 32.0) * 0.4 + pow(s, 4.0) * 0.08);
+          // Low sun: a wide warm glow hugging the horizon (sunsets, golden hour, dusk).
+          float low = 1.0 - smoothstep(0.05, 0.35, sunDir.y);
+          c += sunColor * low * pow(s, 6.0) * 0.55 * (1.0 - smoothstep(0.0, 0.45, max(d.y, 0.0)));
           if (night > 0.5) {
             vec3 cell = floor(d * 220.0);
             float star = step(0.9975, hash(cell)) * smoothstep(0.05, 0.3, d.y);
@@ -88,7 +123,8 @@ export class Stage {
         }`,
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 16), this.skyMat);
-    this.scene.add(this.sky, this.clouds);
+    this.scene.add(this.sky, this.clouds, this.weather.group);
+    this.flareEl = buildFlare();
     this.buildClouds();
     this.applyQuality();
     window.addEventListener('resize', () => this.resize());
@@ -116,10 +152,14 @@ export class Stage {
       const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.quality === 'high' ? 4 : 0 });
       this.composer = new EffectComposer(this.renderer, rt);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.32, 0.45, 0.88);
+      // Threshold above 1 (linear HDR): only real highlights — lamps, neon, glints — bloom.
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), this.bloomStrength(), 0.4, 1.05);
       this.composer.addPass(this.bloom);
       this.composer.addPass(new OutputPass());
-    }
+      this.grade = new ShaderPass(GradeShader);
+      this.composer.addPass(this.grade);
+      this.applyGrade();
+    } else this.grade = null;
     this.resize();
   }
 
@@ -142,22 +182,43 @@ export class Stage {
     }
   }
 
-  /** Track lighting: sky colours, fog, sun, image-based environment, weather. */
-  setEnvironment(p: Palette): void {
+  private applyGrade(): void {
+    const g = this.grade?.uniforms;
+    if (g) for (const k of ['sat', 'contrast', 'warmth', 'vignette'] as const) g[k].value = this.gradeU[k];
+    if (this.bloom) this.bloom.strength = this.bloomStrength();
+  }
+
+  /** Atmosphere bloom (0..1) mapped to a safe pass strength. */
+  private bloomStrength(): number { return 0.18 + this.gradeU.bloom * 0.32; }
+
+  /** Track lighting: sky colours, fog, sun, image-based environment, weather, grade (atmosphere = race track). */
+  setEnvironment(p: Palette, a?: Atmosphere): void {
     this.skyToken++;
     this.skyMat.uniforms.top.value.setHex(p.skyTop);
     this.skyMat.uniforms.horizon.value.setHex(p.skyHorizon);
     this.skyMat.uniforms.sunColor.value.setHex(p.sun);
     this.skyMat.uniforms.night.value = p.night ? 1 : 0;
-    this.scene.fog = new THREE.Fog(p.fog, p.rain ? 120 : 220, p.rain ? 700 : 1300);
+    const far = a?.fogFar ?? (p.rain ? 700 : 1300);
+    this.scene.fog = new THREE.Fog(p.fog, far * 0.16, far);
     this.scene.background = new THREE.Color(p.skyHorizon);
     this.sun.color.setHex(p.sun);
-    this.sun.intensity = p.night ? 2.2 : p.sunIntensity;
+    this.sun.intensity = p.sunIntensity;
     this.hemi.color.setHex(p.ambient);
     this.hemi.groundColor.setHex(p.night ? 0x4a3a8a : p.ground);
-    this.hemi.intensity = p.night ? 2.6 : 1.1;
-    this.renderer.toneMappingExposure = p.night ? 1.45 : 1.0;
+    this.hemi.intensity = p.hemi ?? (p.night ? 2.6 : 1.1);
+    this.renderer.toneMappingExposure = p.exposure ?? (p.night ? 1.45 : 1.0);
     this.clouds.visible = !p.night;
+    const g = a?.grade;
+    Object.assign(this.gradeU, g ? { sat: g.sat, contrast: g.contrast, warmth: g.warmth, vignette: g.vignette, bloom: g.bloom } : { sat: 1.12, contrast: 1.04, warmth: 0, vignette: 0.22, bloom: 0.32 });
+    this.gradeU.haze = a?.heatHaze ? 1 : 0;
+    this.applyGrade();
+    this.setHaze(false);
+    this.flareOn = !!a?.flare && !p.night;
+    // Painted skies place the sun by time of day (HDRI skies take it from the image in setSky).
+    if (a) {
+      const el = THREE.MathUtils.degToRad(TIME[a.time].sunElev), az = a.sunAz ?? 0.9;
+      this.sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize();
+    }
     // Environment map from the sky so paint and chrome reflect the right colours.
     const envScene = new THREE.Scene();
     envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), this.skyMat));
@@ -168,12 +229,15 @@ export class Stage {
     this.envRT?.dispose();
     this.envRT = this.pmrem.fromScene(envScene, 0.02);
     this.scene.environment = this.envRT.texture;
-    this.setWeather(p.rain ? 'rain' : p.snow ? 'snow' : null);
+    // The capture scene is throwaway (the sky material is shared and stays).
+    for (const o of envScene.children) { const m = o as THREE.Mesh; m.geometry.dispose(); if (m.material !== this.skyMat) (m.material as THREE.Material).dispose(); }
+    const scale = this.quality === 'low' ? 0.35 : this.quality === 'medium' ? 0.7 : 1;
+    this.weather.set(a ? a.weather : p.rain ? ['rain'] : p.snow ? ['snow'] : [], scale, a?.neon, !!p.night || a?.time === 'dusk');
     this.sky.visible = true;
   }
 
   /** Real HDRI sky: lights and reflects the scene; optionally also the visible background. */
-  async setSky(key: SkyKey, asBackground: boolean, night = false): Promise<void> {
+  async setSky(key: SkyKey, asBackground: boolean, night = false, warm = false, envScale = 1): Promise<void> {
     const token = ++this.skyToken;
     let hdr: THREE.DataTexture;
     try { hdr = await loadSky(key); } catch { return; } // keep the procedural sky
@@ -181,10 +245,12 @@ export class Stage {
     this.envRT?.dispose();
     this.envRT = this.pmrem.fromEquirectangular(hdr);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = night ? 1.6 : 1.0;
+    // City-night skies are bright HDRs (street lights): use them for reflections, not fill light.
+    this.scene.environmentIntensity = (night ? (key === 'citynight' || key === 'streetnight' ? 0.7 : 1.6) : 1.0) * envScale;
     if (asBackground) {
       this.scene.background = hdr;
-      this.scene.backgroundIntensity = night ? 1.6 : 1.0;
+      // Low-sun skies are bright around the sun: dim them a touch so the sky keeps its colour.
+      this.scene.backgroundIntensity = night ? 1.6 : warm ? 0.8 : 1.0;
       this.sky.visible = false;
       this.clouds.visible = false;
       this.sunDir.copy(sunDirection(hdr));
@@ -192,33 +258,11 @@ export class Stage {
       // Tone-map-ish compression so fog matches the displayed horizon.
       fog.r = fog.r / (1 + fog.r); fog.g = fog.g / (1 + fog.g); fog.b = fog.b / (1 + fog.b);
       fog.multiplyScalar(1.6);
-      if (this.scene.fog) (this.scene.fog as THREE.Fog).color.copy(fog);
+      // Warm skies: lean the fog towards the palette's sunset tint instead of the pale horizon.
+      if (this.scene.fog) (this.scene.fog as THREE.Fog).color.lerp(fog, warm ? 0.45 : 1);
     }
   }
   private skyToken = 0;
-
-  private setWeather(kind: 'rain' | 'snow' | null): void {
-    if (this.weather) { this.scene.remove(this.weather); this.weather.geometry.dispose(); this.weather = null; }
-    this.weatherKind = kind;
-    if (!kind) return;
-    const n = this.quality === 'low' ? 800 : 2400;
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 120; pos[i * 3 + 1] = Math.random() * 60; pos[i * 3 + 2] = (Math.random() - 0.5) * 120; }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    // Soft round sprite (rain streak / snowflake) instead of square points.
-    const c = document.createElement('canvas');
-    c.width = c.height = 32;
-    const g2 = c.getContext('2d')!;
-    if (kind === 'rain') { const gr = g2.createLinearGradient(16, 0, 16, 32); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(220,235,255,0.9)'); g2.fillStyle = gr; g2.fillRect(14, 0, 3, 32); }
-    else { const gr = g2.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 32, 32); }
-    const m = new THREE.PointsMaterial({
-      map: new THREE.CanvasTexture(c), size: kind === 'rain' ? 0.5 : 0.22, transparent: true, opacity: kind === 'rain' ? 0.55 : 0.85, depthWrite: false, sizeAttenuation: true,
-    });
-    this.weather = new THREE.Points(g, m);
-    this.weather.frustumCulled = false;
-    this.scene.add(this.weather);
-  }
 
   setContent(obj: THREE.Object3D | null): void {
     if (this.content) this.scene.remove(this.content);
@@ -287,22 +331,58 @@ export class Stage {
     this.sun.target.position.copy(at);
     this.sky.position.copy(this.camera.position);
     this.clouds.position.set(this.camera.position.x * 0.92, 0, this.camera.position.z * 0.92);
-    if (this.weather) {
-      this.weather.position.set(this.camera.position.x, this.camera.position.y - 20, this.camera.position.z);
-      const p = this.weather.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const fall = (this.weatherKind === 'rain' ? 38 : 4) * dt;
-      for (let i = 0; i < p.count; i++) {
-        let y = p.getY(i) - fall;
-        if (y < 0) y += 60;
-        p.setY(i, y);
-        if (this.weatherKind === 'snow') p.setX(i, p.getX(i) + Math.sin(y * 0.3 + i) * 0.02);
-      }
-      p.needsUpdate = true;
+    this.weather.update(dt, this.camera.position);
+    if (this.grade) this.grade.uniforms.time.value += dt;
+  }
+
+  /** Screen-space sun flare: ghosts along the line from the sun through the screen centre. */
+  private updateFlare(): void {
+    const el = this.flareEl;
+    if (!this.flareOn || !this.sky.parent) { el.style.opacity = '0'; return; }
+    const p = this.camera.position.clone().addScaledVector(this.sunDir, 1000).project(this.camera);
+    const front = this.camera.getWorldDirection(new THREE.Vector3()).dot(this.sunDir) > 0;
+    const edge = Math.max(Math.abs(p.x), Math.abs(p.y));
+    const vis = front && edge < 1.25 ? THREE.MathUtils.clamp((1.25 - edge) / 0.5, 0, 1) : 0;
+    el.style.opacity = vis.toFixed(2);
+    if (!vis) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    const kids = el.children as HTMLCollectionOf<HTMLElement>;
+    for (let i = 0; i < kids.length; i++) {
+      const t = Number(kids[i].dataset.t);
+      // t = 0 at the sun, 1 at the centre, >1 mirrored past it.
+      const x = (p.x * (1 - t) * 0.5 + 0.5) * w, y = (-p.y * (1 - t) * 0.5 + 0.5) * h;
+      kids[i].style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
     }
   }
 
+  /** Heat haze only while racing (not in menus). */
+  setHaze(on: boolean): void {
+    if (this.grade) this.grade.uniforms.haze.value = on ? this.gradeU.haze : 0;
+  }
+
   render(): void {
+    this.updateFlare();
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
   }
+}
+
+function buildFlare(): HTMLDivElement {
+  const el = document.createElement('div');
+  el.id = 'lensflare';
+  // [position along sun→centre axis, size px, colour, kind]
+  const parts: [number, number, string, string][] = [
+    [0, 280, 'rgba(255,240,210,0.4)', 'glow'], [0, 60, 'rgba(255,255,245,0.85)', 'core'], [0.45, 40, 'rgba(255,190,120,0.14)', 'disc'],
+    [0.75, 18, 'rgba(160,220,255,0.18)', 'disc'], [1.25, 80, 'rgba(255,170,90,0.1)', 'ring'], [1.6, 28, 'rgba(140,255,200,0.12)', 'disc'], [2.0, 120, 'rgba(120,160,255,0.07)', 'ring'],
+  ];
+  for (const [t, size, color, kind] of parts) {
+    const d = document.createElement('i');
+    d.dataset.t = String(t);
+    d.className = kind;
+    d.style.width = d.style.height = size + 'px';
+    d.style.setProperty('--c', color);
+    el.appendChild(d);
+  }
+  document.body.appendChild(el);
+  return el;
 }

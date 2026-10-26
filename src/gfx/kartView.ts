@@ -16,6 +16,22 @@ const shadowTex = (() => {
   return new THREE.CanvasTexture(c);
 })();
 
+/** Soft toon rim light in the driver's accent colour — makes the gloss paint pop against any sky. */
+function addRim(mat: THREE.MeshPhysicalMaterial, color: THREE.Color, strength: number): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.rimColor = { value: color };
+    shader.uniforms.rimStrength = { value: strength };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 rimColor; uniform float rimStrength;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        totalEmissiveRadiance += rimColor * rimF * rimStrength;`);
+  };
+  mat.customProgramCacheKey = () => 'toon-rim';
+}
+
+const TRAIL = 22;
+
 export class KartView {
   readonly kart: Kart;
   readonly root = new THREE.Group();
@@ -26,7 +42,8 @@ export class KartView {
   private flyer: THREE.Object3D | null = null;
   private mixers: THREE.AnimationMixer[] = [];
   private flyerActions: { drive?: THREE.AnimationAction; fall?: THREE.AnimationAction } = {};
-  private bodyMats: THREE.MeshStandardMaterial[] = [];
+  private bodyMats: THREE.MeshPhysicalMaterial[] = [];
+  private trail: { mesh: THREE.Mesh; pts: THREE.Vector3[]; tail: THREE.Vector3 } | null = null;
   private readonly extras: Record<string, THREE.Object3D> = {};
   private flame!: THREE.Mesh;
   private glow: THREE.Mesh | null = null;
@@ -35,7 +52,7 @@ export class KartView {
   private loaded = false;
   private time = 0;
 
-  constructor(kart: Kart, private readonly world: THREE.Group) {
+  constructor(kart: Kart, private readonly world: THREE.Group, private readonly night = false) {
     this.kart = kart;
     this.root.add(this.tilt);
     this.tilt.add(this.body);
@@ -69,16 +86,19 @@ export class KartView {
       if (o.name === 'character') { this.driverSeat = o; o.visible = false; }
       const m = o as THREE.Mesh;
       if (m.isMesh && !/wheel/.test(m.name + m.parent?.name)) {
-        const mat = (m.material as THREE.MeshStandardMaterial).clone();
-        // Glossy car paint by default: picks up sky reflections.
-        mat.roughness = 0.32;
-        mat.metalness = 0.12;
-        mat.envMapIntensity = 1.2;
+        const src = m.material as THREE.MeshStandardMaterial;
+        // High-gloss premium paint: candy base under a mirror clear-coat that catches sky and neon.
+        const mat = new THREE.MeshPhysicalMaterial({
+          map: src.map, color: src.color.clone(), vertexColors: src.vertexColors, normalMap: src.normalMap,
+          roughness: 0.3, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.35,
+        });
         if (finish) {
           mat.roughness = Number(finish.look.roughness ?? mat.roughness);
           mat.metalness = Number(finish.look.metalness ?? mat.metalness);
-          if (finish.look.emissive) { mat.emissive = new THREE.Color(driver.colors.glow); mat.emissiveIntensity = Number(finish.look.emissive) * 0.5; }
+          if (mat.roughness > 0.6) { mat.clearcoat = 0.15; mat.clearcoatRoughness = 0.5; } // matte finishes stay matte
+          if (finish.look.emissive) { mat.emissive = new THREE.Color(driver.colors.glow); mat.emissiveIntensity = Number(finish.look.emissive) * 0.5; mat.userData.keepEmissive = true; }
         }
+        addRim(mat, new THREE.Color(driver.colors.accent).lerp(new THREE.Color(0xffffff), 0.5), 0.35);
         m.material = mat;
         this.bodyMats.push(mat);
       }
@@ -109,6 +129,7 @@ export class KartView {
 
     this.buildCosmetics(scale, isKart);
     this.buildStatusVisuals();
+    if (this.night) this.buildNightLights();
     this.loaded = true;
   }
 
@@ -301,10 +322,11 @@ export class KartView {
       m.transparent = op < 1;
       m.opacity = op;
       m.depthWrite = op > 0.6;
-      if (frozen) { m.emissive.setHex(k.has('timestop') ? 0x4a3a8a : 0x5fc8ff); m.emissiveIntensity = 0.6; }
+      if (frozen) { m.emissive.setHex(k.has('timestop') ? 0x2a7a8a : 0x5fc8ff); m.emissiveIntensity = 0.6; }
       else if (k.ultTime > 0 && k.driver.ultimate !== 'time-stop') { m.emissive.setHex(k.driver.colors.glow); m.emissiveIntensity = 0.35 + Math.sin(this.time * 10) * 0.15; }
       else if (!m.userData.keepEmissive) { m.emissive.setHex(0x000000); }
     }
+    this.updateTrail();
     if (this.glow) {
       const mat = this.glow.material as THREE.MeshBasicMaterial;
       if (this.glowMode === 'pulse') mat.opacity = 0.5 + Math.sin(this.time * 4) * 0.35;
@@ -312,7 +334,67 @@ export class KartView {
     }
   }
 
+  /** Night races: glowing head/tail lights, a headlight beam and red tail-light streaks. */
+  private buildNightLights(): void {
+    const box = new THREE.Box3().setFromObject(this.body);
+    const front = box.max.z - 0.05, rear = box.min.z + 0.05, y = box.min.y + (box.max.y - box.min.y) * 0.38;
+    const halfW = (box.max.x - box.min.x) * 0.32;
+    // Flat lenses facing out of the car, so a pack seen from behind shows tail lights, not headlights.
+    const lamp = (color: number, z: number, scale: number, facing: number) => {
+      for (const x of [-halfW, halfW]) {
+        const m = new THREE.Mesh(new THREE.CircleGeometry(0.17 * scale, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2), toneMapped: false }));
+        m.position.set(x, y, z);
+        m.rotation.y = facing;
+        this.body.add(m);
+      }
+    };
+    lamp(0xfff4dc, front + 0.02, 1.2, 0);
+    lamp(0xff2030, rear - 0.02, 1, Math.PI);
+    // The player's headlights light the road ahead.
+    if (this.kart.isPlayer) {
+      const spot = new THREE.SpotLight(0xfff0d8, 30, 45, 0.5, 0.7, 2);
+      spot.position.set(0, y + 0.4, front);
+      spot.target.position.set(0, -2, front + 25);
+      this.body.add(spot, spot.target);
+    }
+    // Tail-light streak ribbon (world space).
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 2 * 3), 3));
+    const col = new Float32Array(TRAIL * 2 * 3);
+    for (let i = 0; i < TRAIL; i++) { const f = Math.pow(1 - i / TRAIL, 1.5) * 0.55; col.set([f, f * 0.08, f * 0.12, f, f * 0.08, f * 0.12], i * 6); }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const idx: number[] = [];
+    for (let i = 0; i < TRAIL - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    mesh.frustumCulled = false;
+    this.world.add(mesh);
+    this.trail = { mesh, pts: [], tail: new THREE.Vector3(0, y, rear) };
+  }
+
+  private updateTrail(): void {
+    const tr = this.trail;
+    if (!tr) return;
+    const k = this.kart;
+    const p = this.body.localToWorld(tr.tail.clone());
+    if (k.eliminated || Math.abs(k.speed) < 4) tr.pts.length = Math.max(0, tr.pts.length - 2);
+    else { tr.pts.unshift(p); if (tr.pts.length > TRAIL) tr.pts.length = TRAIL; }
+    const pos = tr.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const side = new THREE.Vector3();
+    for (let i = 0; i < TRAIL; i++) {
+      const a = tr.pts[Math.min(i, tr.pts.length - 1)] ?? p;
+      const b = tr.pts[Math.min(i + 1, tr.pts.length - 1)] ?? a;
+      side.subVectors(a, b).cross(new THREE.Vector3(0, 1, 0));
+      if (side.lengthSq() < 1e-6) side.set(Math.cos(k.heading), 0, -Math.sin(k.heading));
+      side.normalize().multiplyScalar(0.3 * (1 - i / TRAIL));
+      pos.setXYZ(i * 2, a.x + side.x, a.y, a.z + side.z);
+      pos.setXYZ(i * 2 + 1, a.x - side.x, a.y, a.z - side.z);
+    }
+    pos.needsUpdate = true;
+  }
+
   dispose(): void {
     if (this.flyer) this.world.remove(this.flyer);
+    if (this.trail) this.world.remove(this.trail.mesh);
   }
 }

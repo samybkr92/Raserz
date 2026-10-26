@@ -19,6 +19,8 @@ export interface Palette {
   ground: number; ground2: number; shoulder: number; road: number; line: number;
   curbA: number; curbB: number; wall: number; water: number; ambient: number;
   night?: boolean; rain?: boolean; snow?: boolean;
+  /** Ambient (hemisphere) strength and tone-mapping exposure for the time of day. */
+  hemi?: number; exposure?: number;
 }
 
 export interface TrackDef {
@@ -43,6 +45,8 @@ export interface TrackDef {
   water: boolean;
   palette: Palette;
 }
+
+import { applyAtmosphere } from './atmosphere';
 
 const P = (p: Palette) => p;
 
@@ -232,11 +236,6 @@ export const TRACKS: TrackDef[] = [
 
 export const trackById = (id: string): TrackDef => TRACKS.find((t) => t.id === id)!;
 
-export type SkyKey = 'clear' | 'cloudy' | 'sunset' | 'overcast' | 'night';
-const SKY: Record<string, SkyKey> = {
-  algiers: 'clear', tokyo: 'night', rocky: 'cloudy', london: 'overcast', marrakech: 'clear', autobahn: 'cloudy', jungle: 'cloudy',
-  outback: 'clear', cape: 'cloudy', steppe: 'clear', riyadh: 'clear', simien: 'cloudy', fiesta: 'sunset', rio: 'clear',
-  'great-wall': 'cloudy', riviera: 'sunset', dubai: 'clear', 'grand-canyon': 'sunset', colosseum: 'clear', santorini: 'clear',
-  'costa-brava': 'clear', pharaohs: 'clear',
-};
-export const skyFor = (id: string): SkyKey => SKY[id] ?? 'clear';
+// Time of day, sky and weather come from the atmosphere matrix (Master Spec §4).
+for (const t of TRACKS) applyAtmosphere(t.id, t.palette);
+export { skyFor, type SkyKey } from './atmosphere';

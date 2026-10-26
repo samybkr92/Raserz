@@ -1,0 +1,196 @@
+// Per-track atmosphere (Master Spec §4): time of day, sky, fog, light colour, wet roads, weather
+// and night lighting. Look: "High-Gloss Premium Toon" — dramatic, glossy, cinematic lighting on
+// bright cartoon worlds.
+import type { Palette } from './tracks';
+
+export type TimeOfDay = 'night' | 'sunset' | 'golden' | 'sunrise' | 'midday' | 'afternoon' | 'dusk' | 'morning' | 'snowday';
+export type SkyKey = 'clear' | 'cloudy' | 'sunset' | 'overcast' | 'night' | 'fire' | 'golden' | 'sunrise' | 'dusk' | 'citynight' | 'streetnight';
+export type Weather = 'rain' | 'snow' | 'sand' | 'dust' | 'confetti' | 'petals' | 'marigold' | 'mist' | 'spray';
+/** Light sources dressed along the circuit (night/dusk/sunset tracks). */
+export type LightStyle = 'lamps' | 'lanterns' | 'neon' | 'tunnel' | 'torches' | 'garlands' | 'diner' | 'searchlight';
+
+export interface Grade { sat: number; contrast: number; warmth: number; vignette: number; bloom: number }
+
+export interface Atmosphere {
+  time: TimeOfDay;
+  /** Spec text, shown in menus. */
+  vibe: string;
+  road: string;
+  /** HDRI for reflections — and the visible sky, except at night (procedural starry sky). */
+  sky: SkyKey;
+  /** 0 dry … 1 soaked: road gloss/clearcoat and light-streak reflections. */
+  wet: number;
+  weather: Weather[];
+  lights: LightStyle[];
+  /** Accent colours for lamps, lanterns and neon. */
+  neon: number[];
+  /** Fog end distance (m) — lower is moodier. */
+  fogFar: number;
+  heatHaze?: boolean;
+  flare?: boolean;
+  godRays?: boolean;
+  grade: Grade;
+  /** Keep the painted gradient sky as the backdrop (night/dusk drama); the HDRI only lights and reflects. */
+  procSky?: boolean;
+  /** Sun azimuth (radians) for painted skies. */
+  sunAz?: number;
+  /** Optional sky tint overrides for the procedural sky (night horizon glow etc.). */
+  skyTop?: number;
+  skyHorizon?: number;
+}
+
+interface TimeLight {
+  label: string;
+  skyTop: number; skyHorizon: number; fog: number; sun: number; sunIntensity: number; ambient: number;
+  hemi: number; exposure: number; night?: boolean;
+  /** Sun (or moon) elevation in degrees, for painted skies. */
+  sunElev: number;
+}
+
+export const TIME: Record<TimeOfDay, TimeLight> = {
+  night: { label: 'Night', skyTop: 0x070b26, skyHorizon: 0x2a1f5e, fog: 0x1c1744, sun: 0x9fb4ff, sunIntensity: 1.6, ambient: 0x7a74e0, hemi: 2.3, exposure: 1.4, night: true, sunElev: 38 },
+  sunset: { label: 'Sunset', skyTop: 0x34307e, skyHorizon: 0xff9a52, fog: 0xf2a070, sun: 0xffa458, sunIntensity: 2.8, ambient: 0xffc4a8, hemi: 0.9, exposure: 0.92, sunElev: 6 },
+  golden: { label: 'Golden Hour', skyTop: 0x4a7ad0, skyHorizon: 0xffd29a, fog: 0xf6d6aa, sun: 0xffc274, sunIntensity: 3.1, ambient: 0xffe2c4, hemi: 1.0, exposure: 1.0, sunElev: 14 },
+  sunrise: { label: 'Sunrise', skyTop: 0x6688d6, skyHorizon: 0xffcab2, fog: 0xe9ded8, sun: 0xffd2a4, sunIntensity: 2.5, ambient: 0xdce2ff, hemi: 1.15, exposure: 1.05, sunElev: 9 },
+  midday: { label: 'Midday', skyTop: 0x2878f2, skyHorizon: 0xc8e8ff, fog: 0xdaedff, sun: 0xfff4e2, sunIntensity: 3.8, ambient: 0xe2f0ff, hemi: 1.1, exposure: 1.0, sunElev: 70 },
+  afternoon: { label: 'Afternoon', skyTop: 0x2a6ae0, skyHorizon: 0xd2e6ff, fog: 0xdde9f5, sun: 0xfff0d2, sunIntensity: 3.4, ambient: 0xe8f0ff, hemi: 1.1, exposure: 1.0, sunElev: 40 },
+  dusk: { label: 'Dusk', skyTop: 0x161c4c, skyHorizon: 0x8a6aa2, fog: 0x3e4262, sun: 0xffb284, sunIntensity: 1.2, ambient: 0x9ca2d4, hemi: 1.5, exposure: 1.1, sunElev: 2 },
+  morning: { label: 'Morning', skyTop: 0x4a90e0, skyHorizon: 0xe2f2ea, fog: 0xd6e8de, sun: 0xfff0c8, sunIntensity: 2.7, ambient: 0xe0f2e2, hemi: 1.2, exposure: 1.05, sunElev: 25 },
+  snowday: { label: 'Day (Snow)', skyTop: 0x3a80ea, skyHorizon: 0xe2f0ff, fog: 0xeaf3ff, sun: 0xfff8f0, sunIntensity: 3.3, ambient: 0xe8f0ff, hemi: 1.2, exposure: 0.95, sunElev: 30 },
+};
+
+const G = (sat: number, contrast: number, warmth: number, vignette: number, bloom: number): Grade => ({ sat, contrast, warmth, vignette, bloom });
+
+export const ATMOS: Record<string, Atmosphere> = {
+  algiers: {
+    time: 'night', sky: 'streetnight', wet: 0.85, weather: ['rain'], lights: ['lanterns', 'lamps'], neon: [0xffb347, 0x3ff2ff, 0x5fe08a], fogFar: 900,
+    vibe: 'Port lanterns, illuminated Kasbah alleys, glowing Maqam Echahid monument lights.',
+    road: 'Rain-slicked cobblestones & wet asphalt with intense neon reflections.', grade: G(1.25, 1.12, 0.05, 0.38, 0.5), skyHorizon: 0x2b2a6a,
+  },
+  marrakech: {
+    time: 'sunset', sky: 'fire', wet: 0, weather: ['dust'], lights: ['lanterns'], neon: [0xffa040, 0xff6a3a], fogFar: 1300, flare: true,
+    vibe: 'Deep amber & pink sky, warm desert lanterns, shadows across clay ramparts.', procSky: true, skyTop: 0x4a3486, skyHorizon: 0xff8a72,
+    road: 'Dust-dusted asphalt with warm golden sun glares.', grade: G(1.3, 1.12, 0.06, 0.34, 0.45),
+  },
+  riyadh: {
+    time: 'night', sky: 'citynight', wet: 0.6, weather: [], lights: ['neon', 'lamps'], neon: [0x3ff2ff, 0x9b5cff, 0x4f8bff], fogFar: 1300,
+    vibe: 'High-tech cyan & purple skyscraper LEDs, highway overhead lighting, holographic ads.',
+    road: 'High-gloss polished tarmac reflecting neon architecture.', grade: G(1.3, 1.12, -0.06, 0.34, 0.55), skyHorizon: 0x3a1f6e,
+  },
+  dubai: {
+    time: 'midday', sky: 'clear', wet: 0.25, weather: [], lights: [], neon: [0xffffff], fogFar: 1700, heatHaze: true, flare: true,
+    vibe: 'Blinding bright sun, crystal clear blue sky, glints off glass skyscrapers and marina waters.',
+    road: 'Heat-haze tarmac with mirror-like glass building reflections.', grade: G(1.2, 1.08, 0.03, 0.22, 0.5),
+  },
+  pharaohs: {
+    time: 'sunset', sky: 'fire', wet: 0, weather: ['sand'], lights: ['torches'], neon: [0xff8a2a], fogFar: 1200, flare: true,
+    vibe: 'Fiery orange sun setting behind Pyramids, long sand dune shadows, torchlit temple paths.', procSky: true, skyTop: 0x3a2a6a, skyHorizon: 0xff7a2a,
+    road: 'Fine sand drifts over worn stone roads with warm specular highlights.', grade: G(1.3, 1.12, 0.08, 0.34, 0.5),
+  },
+  cape: {
+    time: 'golden', sky: 'golden', wet: 0.4, weather: ['mist', 'spray'], lights: [], neon: [0xffd090], fogFar: 900, flare: true,
+    vibe: 'Crisp ocean air, golden sunlight hitting cliffside waves, sea mist fog.',
+    road: 'Coastal highway asphalt with salt spray wetness.', grade: G(1.2, 1.06, 0.1, 0.28, 0.45),
+  },
+  simien: {
+    time: 'sunrise', sky: 'sunrise', wet: 0.5, weather: ['mist'], lights: [], neon: [0xffd2a4], fogFar: 800, flare: true, godRays: true,
+    vibe: 'Soft morning mist over mountain peaks, sun breaking through clouds, lush green hues.',
+    road: 'Damp mountain pass asphalt with puddle reflections.', grade: G(1.22, 1.04, 0.06, 0.26, 0.45),
+  },
+  tokyo: {
+    time: 'night', sky: 'citynight', wet: 1, weather: ['rain', 'petals'], lights: ['neon', 'lamps'], neon: [0xff4fd8, 0x3ff2ff, 0xff8ac8], fogFar: 850,
+    vibe: 'Heavy pink and cyan neon billboards, rainy atmosphere, lit cherry blossom trees.',
+    road: 'Soak-wet asphalt with full neon reflections.', grade: G(1.3, 1.14, -0.04, 0.38, 0.6), skyHorizon: 0x4a1f5e,
+  },
+  'great-wall': {
+    time: 'sunset', sky: 'fire', wet: 0, weather: ['mist'], lights: ['lanterns'], neon: [0xff3a2a, 0xffb020], fogFar: 950, flare: true,
+    vibe: 'Crimson sky, glowing red lanterns along stone wall parapets, mist over mountains.',
+    road: 'Worn ancient stone pavers with golden sunset glares.', grade: G(1.25, 1.1, 0.08, 0.32, 0.55), procSky: true, skyTop: 0x3a1e4e, skyHorizon: 0xff4a3a,
+  },
+  steppe: {
+    time: 'afternoon', sky: 'clear', wet: 0, weather: ['dust'], lights: [], neon: [0xffffff], fogFar: 1800, flare: true,
+    vibe: 'Vistas under a deep blue sky, dramatic cloud formations, wind-blown grass.',
+    road: 'Dry dirt & gravel roads with rolling dust particle FX.', grade: G(1.22, 1.08, 0.02, 0.24, 0.4),
+  },
+  outback: {
+    time: 'midday', sky: 'clear', wet: 0, weather: ['dust'], lights: [], neon: [0xffffff], fogFar: 1600, heatHaze: true, flare: true,
+    vibe: 'Intense desert sun, vibrant red soil, ocean turquoise contrast along coastline.',
+    road: 'Dusty asphalt with heat ripple camera post-processing.', grade: G(1.28, 1.1, 0.08, 0.24, 0.45),
+  },
+  autobahn: {
+    time: 'dusk', sky: 'dusk', wet: 0.8, weather: ['rain', 'spray'], lights: ['tunnel', 'lamps'], neon: [0xdde8ff, 0xffc070], fogFar: 900, procSky: true,
+    vibe: 'Moody dark clouds, high-speed overhead tunnel lighting, wet forest backdrop.',
+    road: 'High-speed highway tarmac with wet water spray behind tires.', grade: G(1.15, 1.18, -0.06, 0.4, 0.5), skyTop: 0x0e1430, skyHorizon: 0x5a4a78,
+  },
+  london: {
+    time: 'night', sky: 'streetnight', wet: 1, weather: ['rain', 'mist'], lights: ['lamps'], neon: [0xffc070, 0xfff0c0], fogFar: 620,
+    vibe: 'Foggy streetlights, glowing Big Ben clockface, rainy castle cobblestones.',
+    road: 'Fully saturated wet pavement with lamp reflections.', grade: G(1.12, 1.1, 0.02, 0.4, 0.45), skyHorizon: 0x2c2a48,
+  },
+  riviera: {
+    time: 'sunset', sky: 'sunset', wet: 0.25, weather: [], lights: ['lamps', 'searchlight'], neon: [0xffd0a0, 0xfff2c0], fogFar: 1300, flare: true,
+    vibe: 'Purple & peach horizon, Eiffel Tower spotlight beam, warm coastal promenade.',
+    road: 'Smooth coastal asphalt with warm horizon reflections.', grade: G(1.22, 1.08, 0.06, 0.3, 0.55), procSky: true, skyTop: 0x4a3a8e, skyHorizon: 0xffb48a,
+  },
+  colosseum: {
+    time: 'midday', sky: 'clear', wet: 0, weather: [], lights: [], neon: [0xffffff], fogFar: 1700, flare: true,
+    vibe: 'Vibrant Mediterranean sun, deep blue ocean, bright terracotta rooftops.',
+    road: 'Cliffside coastal road with bright sunlight glares.', grade: G(1.25, 1.08, 0.05, 0.22, 0.45),
+  },
+  santorini: {
+    time: 'golden', sky: 'golden', wet: 0.1, weather: [], lights: [], neon: [0xffd090], fogFar: 1500, flare: true,
+    vibe: 'Warm sun wash over white-and-blue dome architecture, ocean vistas.',
+    road: 'Smooth white stone & asphalt paths with high-contrast shadows.', grade: G(1.2, 1.12, 0.08, 0.26, 0.45),
+  },
+  'costa-brava': {
+    time: 'sunset', sky: 'fire', wet: 0, weather: [], lights: ['lamps'], neon: [0xffb060], fogFar: 1200, flare: true,
+    vibe: 'Deep orange dusk sky, rustic canyon warmth, warm village streetlights.',
+    road: 'Winding mountain asphalt with deep orange horizon bloom.', grade: G(1.28, 1.12, 0.08, 0.34, 0.6), procSky: true, skyTop: 0x2e2458, skyHorizon: 0xff6a1f,
+  },
+  rocky: {
+    time: 'snowday', sky: 'clear', wet: 0.3, weather: ['snow'], lights: [], neon: [0xffffff], fogFar: 1100, flare: true,
+    vibe: 'Bright winter sun reflecting off snow peaks, pine forest backdrop, icy fog.',
+    road: 'Glacial blue ice patches & snow-covered asphalt with lens flares.', grade: G(1.15, 1.08, -0.06, 0.24, 0.55),
+  },
+  'grand-canyon': {
+    time: 'night', sky: 'citynight', wet: 0.3, weather: [], lights: ['diner', 'lamps'], neon: [0xff3a5a, 0x3ff2ff, 0xffd23f], fogFar: 1500,
+    vibe: 'Desert highway illuminated by roadside diner neon signs, bright starry sky.',
+    road: 'Dark desert highway tarmac with red tail-light streaks.', grade: G(1.25, 1.12, 0.04, 0.36, 0.5), skyHorizon: 0x2a1e4a,
+  },
+  fiesta: {
+    time: 'night', sky: 'streetnight', wet: 0.3, weather: ['marigold'], lights: ['garlands', 'lanterns'], neon: [0xff8a1f, 0xff3ad8, 0xffd23f, 0x3ff2ff], fogFar: 1000,
+    vibe: 'Glowing marigold garlands, colorful Papel Picado, candlelit street altars.',
+    road: 'Cobblestone plaza with bright magenta and orange light bounces.', grade: G(1.35, 1.1, 0.08, 0.34, 0.55), skyHorizon: 0x3e1e5a,
+  },
+  rio: {
+    time: 'midday', sky: 'clear', wet: 0, weather: ['confetti'], lights: [], neon: [0xffffff], fogFar: 1600, flare: true,
+    vibe: 'Saturated sunshine, colorful hillside houses, vibrant carnival confetti FX.',
+    road: 'Sun-baked asphalt roads with bright ambient bounce lighting.', grade: G(1.35, 1.08, 0.05, 0.2, 0.45),
+  },
+  jungle: {
+    time: 'morning', sky: 'sunrise', wet: 0.6, weather: ['mist'], lights: [], neon: [0xfff0c8], fogFar: 700, godRays: true,
+    vibe: 'Sunbeams filtering through dense jungle canopy, misty waterfalls, tropical flora.',
+    road: 'Muddy jungle tracks with wet foliage and water puddle reflections.', grade: G(1.28, 1.06, 0.04, 0.32, 0.5),
+  },
+};
+
+export const atmosphereFor = (id: string): Atmosphere => ATMOS[id] ?? ATMOS.dubai;
+export const skyFor = (id: string): SkyKey => atmosphereFor(id).sky;
+export const timeLabel = (id: string): string => TIME[atmosphereFor(id).time].label;
+
+/** Fold the time-of-day lighting into a track palette (sky, fog, sun, ambient, flags). */
+export function applyAtmosphere(id: string, p: Palette): void {
+  const a = atmosphereFor(id);
+  const t = TIME[a.time];
+  p.skyTop = a.skyTop ?? t.skyTop;
+  p.skyHorizon = a.skyHorizon ?? t.skyHorizon;
+  p.fog = t.fog;
+  p.sun = t.sun;
+  p.sunIntensity = t.sunIntensity;
+  p.ambient = t.ambient;
+  p.hemi = t.hemi;
+  p.exposure = t.exposure;
+  p.night = !!t.night;
+  p.rain = a.weather.includes('rain');
+  p.snow = a.weather.includes('snow');
+}

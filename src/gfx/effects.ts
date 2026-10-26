@@ -58,7 +58,13 @@ export class Effects {
   private tmp = new THREE.Vector3();
 
   constructor() {
-    this.smoke = new Pool(new THREE.IcosahedronGeometry(0.5, 1), new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, opacity: 0.45, depthWrite: false }), 500);
+    // Cartoon puffs with soft, fading rims (not solid balls).
+    const smokeMat = new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, opacity: 0.55, depthWrite: false });
+    smokeMat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>',
+        '#include <normal_fragment_maps>\n  diffuseColor.a *= smoothstep(0.08, 0.9, abs(dot(normal, normalize(vViewPosition))));');
+    };
+    this.smoke = new Pool(new THREE.IcosahedronGeometry(0.5, 2), smokeMat, 500);
     this.sparks = new Pool(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ toneMapped: false }), 500);
     // Skid marks: a pool of quads written into one buffer.
     this.skidPos = new Float32Array(this.SKIDS * 4 * 3);

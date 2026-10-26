@@ -20,8 +20,9 @@ export function aiSetup(driverId: string, cls: PowerClass, trackId: string, ramp
   // Bosses run 1..4 upgrade levels across a class group (Samy is maxed below).
   const lvl = boss ? Math.round(1 + ramp * 3) : Math.round(ramp * 3);
   const levels: Record<StatKey, number> = { speed: lvl, accel: lvl, handling: lvl, armor: Math.max(0, lvl - 1) };
-  // Samy runs 1160 HP: a fully upgraded 1200 HP car (the finale's entry requirement) has the edge on raw pace.
-  if (driverId === 'samy') { levels.speed = levels.accel = levels.handling = levels.armor = 4; }
+  // Samy runs 1120 HP: his 5 s Time Stop is the threat, so a fully upgraded 1200 HP car (the finale's
+  // entry requirement) needs that raw-pace edge — or a shield raised on his warning — to beat him.
+  if (driverId === 'samy') { levels.speed = levels.accel = levels.handling = levels.armor = 3; }
   // Bosses beat you on upgrades and racecraft, not a hidden speed bonus (Samy gets a hair extra).
   const skill = boss ? (driverId === 'samy' ? 1.01 : 1.0) : 0.93 + ramp * 0.04;
   return {

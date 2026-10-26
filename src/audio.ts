@@ -84,6 +84,7 @@ export class Audio {
       case 'spring': this.blip(200, 0.3, 'triangle', 0.25, 600); break;
       case 'well': this.blip(150, 0.6, 'sine', 0.25, -100); break;
       case 'tick': for (let i = 0; i < 4; i++) this.blip(1400, 0.04, 'square', 0.1 + i * 0.06, 0, i * 0.12); break;
+      case 'clock': this.blip(2100, 0.025, 'square', 0.12); this.blip(1050, 0.04, 'triangle', 0.1, 0, 0.02); break;
       case 'timestop': this.blip(800, 0.9, 'sawtooth', 0.25, -760); break;
       case 'flare': this.blip(1500, 0.5, 'sine', 0.2, -1200); break;
       case 'gate': this.blip(1047, 0.1, 'triangle', 0.25); this.blip(1319, 0.15, 'triangle', 0.25, 0, 0.08); break;

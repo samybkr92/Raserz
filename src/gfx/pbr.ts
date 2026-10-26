@@ -4,7 +4,8 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 
 export type SetKey =
   | 'asphalt' | 'wet' | 'cobble' | 'dirt' | 'trail' | 'sand' | 'snow' | 'grass' | 'grassland' | 'desert' | 'snowfield' | 'canyon' | 'gravel' | 'rock';
-export type SkyKey = 'clear' | 'cloudy' | 'sunset' | 'overcast' | 'night';
+import type { SkyKey } from '../data/atmosphere';
+export type { SkyKey };
 
 export interface PbrSet { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture }
 

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Race, RaceEvent, Entity } from '../game/race';
 import { DRIFT_COLORS } from '../game/kart';
+import { atmosphereFor } from '../data/atmosphere';
 import { buildTrackView, type TrackView } from './trackView';
 import { KartView } from './kartView';
 import { Effects } from './effects';
@@ -18,13 +19,17 @@ export class RaceView {
   private lastWheel = new Map<number, THREE.Vector3[]>();
   private time = 0;
 
-  constructor(readonly race: Race) {}
+  private readonly wet: number;
 
-  async build(density: number): Promise<void> {
-    this.trackView = await buildTrackView(this.race.track, density);
+  constructor(readonly race: Race) {
+    this.wet = atmosphereFor(race.track.def.id).wet;
+  }
+
+  async build(density: number, quality: 'low' | 'medium' | 'high' = 'medium'): Promise<void> {
+    this.trackView = await buildTrackView(this.race.track, density, quality);
     this.group.add(this.trackView.group, this.effects.group);
     for (const k of this.race.karts) {
-      const v = new KartView(k, this.group);
+      const v = new KartView(k, this.group, !!this.race.track.def.palette.night);
       this.karts.push(v);
       this.group.add(v.root);
     }
@@ -64,7 +69,7 @@ export class RaceView {
   update(dt: number): void {
     this.time += dt;
     const race = this.race;
-    this.trackView?.update(dt, this.time);
+    this.trackView?.update(dt, this.time, this.camera);
     for (const v of this.karts) {
       const k = v.kart;
       const ground = race.track.heightAt(k.hit.s);
@@ -83,7 +88,10 @@ export class RaceView {
       const dustC = k.onRoad ? SURFACE_DUST[k.surface] : SURFACE_DUST.dirt;
       if ((k.drifting || !k.onRoad || k.surface === 'dirt' || k.surface === 'sand' || k.surface === 'snow') && Math.abs(k.speed) > 8 && Math.random() < (k.surface === 'snow' ? (k.drifting ? 0.08 : 0.02) : k.drifting ? 0.3 : 0.12)) this.effects.dust(wheels[Math.random() < 0.5 ? 0 : 1].clone().setY(ground), dustC, 1, 0.45);
       if (k.wallHit > 0.2) this.effects.spark(k.pos.clone().setY(k.pos.y + 0.8), 0xffe14d, 6, 3);
-      if (k.boostTime > 0 && Math.random() < 0.5) this.effects.dust(back.clone().setY(k.pos.y + 0.6), 0x9fdcff, 1, 0.5);
+      // Wet tracks: water spray off the rear tyres.
+      // (Not for the player's own kart: the camera sits right in that spray.)
+      if (this.wet >= 0.5 && !k.isPlayer && k.onRoad && Math.abs(k.speed) > 12 && Math.random() < 0.25) this.effects.dust(wheels[Math.random() < 0.5 ? 0 : 1].clone().setY(ground + 0.1), 0xdfe8ff, 1, 0.16);
+      if (k.boostTime > 0 && Math.random() < (k.isPlayer ? 0.12 : 0.3)) this.effects.dust(back.clone().setY(k.pos.y + 0.6), 0x9fdcff, 1, k.isPlayer ? 0.22 : 0.35);
       if (k.landImpact > 0.5) this.effects.dust(k.pos.clone().setY(ground), dustC, 4, 1.1);
     }
     for (const e of race.entities) {
@@ -93,7 +101,20 @@ export class RaceView {
     this.effects.update(dt);
   }
 
+  /** Free GPU memory for the whole race scene (shared model data simply re-uploads if used again). */
   dispose(): void {
     for (const v of this.karts) v.dispose();
+    const seen = new Set<object>();
+    this.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry && !seen.has(m.geometry)) { seen.add(m.geometry); m.geometry.dispose(); }
+      const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
+      for (const mat of mats) {
+        if (seen.has(mat)) continue;
+        seen.add(mat);
+        for (const v of Object.values(mat)) if (v instanceof THREE.Texture && !seen.has(v)) { seen.add(v); v.dispose(); }
+        mat.dispose();
+      }
+    });
   }
 }

@@ -8,17 +8,20 @@ import { pbrSet, SURFACE_SET, type SetKey } from './pbr';
 import { instanceProp } from './assets';
 import { buildLandmarks } from './landmarks';
 import { buildGrass } from './grass';
+import { buildTrackLights } from './trackLights';
+import { atmosphereFor } from '../data/atmosphere';
 
 const CURB = 1.3;
 
 export interface TrackView {
   group: THREE.Group;
-  update(dt: number, time: number): void;
+  update(dt: number, time: number, cam: THREE.Vector3): void;
 }
 
-export async function buildTrackView(track: Track, density: number): Promise<TrackView> {
+export async function buildTrackView(track: Track, density: number, quality: 'low' | 'medium' | 'high' = 'medium'): Promise<TrackView> {
   const group = new THREE.Group();
   const pal = track.def.palette;
+  const atmo = atmosphereFor(track.def.id);
   const water: THREE.Mesh[] = [];
 
   // ---------- road (one mesh per surface run) ----------
@@ -38,11 +41,15 @@ export async function buildTrackView(track: Track, density: number): Promise<Tra
     const key: SetKey = run.surface === 'dirt' && redDirt ? 'dirt' : SURFACE_SET[run.surface];
     const tex = await pbrSet(key, run.surface === 'cobble' ? 4 : 3, run.surface === 'cobble' ? 4 : 2.6);
     const geo = ribbon(track, run.from, run.to + 1, (i) => -track.width[i], (i) => track.width[i], 0.03, 16);
-    const mat = new THREE.MeshStandardMaterial({
-      ...tex, color: tint(pal.road, pal.night ? 0.55 : 0.18), normalScale: new THREE.Vector2(1.2, 1.2),
-      roughness: run.surface === 'wet' ? 0.35 : 1, metalness: 0,
+    // High-gloss wet look: darker, smoother base with a clear-coat that mirrors the sky and neon.
+    const wet = Math.max(atmo.wet, run.surface === 'wet' ? 0.7 : 0) * (['dirt', 'sand', 'snow'].includes(run.surface) ? 0.4 : 1);
+    const mat = new THREE.MeshPhysicalMaterial({
+      ...tex, color: tint(pal.road, pal.night ? 0.55 : 0.18).multiplyScalar(1 - wet * 0.32), normalScale: new THREE.Vector2(1.2, 1.2),
+      // At night the reflections come from the lamp/neon streak decals; the city HDRI would wash the road white.
+      // A soft clear-coat: wide gentle glints, not a blinding sun/lamp hotspot near the camera.
+      roughness: 1 - wet * 0.45, metalness: 0, clearcoat: wet * (pal.night ? 0.45 : 0.75), clearcoatRoughness: 0.28 + (1 - wet) * 0.15,
+      envMapIntensity: pal.night ? 0.25 : 1 + wet * 0.8,
     });
-    if (run.surface === 'wet') mat.roughnessMap = null;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     group.add(mesh);
@@ -155,16 +162,20 @@ export async function buildTrackView(track: Track, density: number): Promise<Tra
   // ---------- landmarks ----------
   group.add(buildLandmarks(track, terrain.heightAt, rand));
 
+  // ---------- atmosphere: lamps, neon, lanterns, glow pools, wet streaks, god rays ----------
+  const lights = buildTrackLights(track, atmo, quality);
+  group.add(lights.group);
+
   return {
     group,
-    update(dt, time) {
+    update(dt, time, cam) {
+      lights.update(dt, time, cam);
       for (const w of water) {
         const n = (w.material as THREE.MeshStandardMaterial).normalMap!;
         n.offset.x = time * 0.004;
         n.offset.y = time * 0.006;
       }
       grassTick?.(time);
-      void dt;
     },
   };
 }

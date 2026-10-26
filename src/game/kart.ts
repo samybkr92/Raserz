@@ -318,6 +318,9 @@ export class Kart {
     if (!this.onRoad) grip *= 0.8;
     if (traction) lateral *= Math.exp(-grip * dt);
 
+    // Safety net: no impulse stack-up may fling a kart faster than any real knockback.
+    lateral = THREE.MathUtils.clamp(lateral, -40, 40);
+    this.speed = THREE.MathUtils.clamp(this.speed, -40, 120);
     const nf = this.forward;
     const nr = new THREE.Vector3(-nf.z, 0, nf.x);
     this.vel.x = nf.x * this.speed + nr.x * lateral;
