@@ -249,6 +249,18 @@ export class KartView {
       lights.add(l);
     }
     add('headlights', lights, this.tilt);
+    // Vali — Hyper-Draft Tunnel: blue warp rings rushing past ahead of the car.
+    const tunnel = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.08, 6, 36), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x4f8bff).multiplyScalar(1.6), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      r.position.set(0, 1.2, 4 + i * 3);
+      tunnel.add(r);
+    }
+    add('tunnel', tunnel, this.tilt);
+    // Amine — Sandstorm Shield: a swirling golden dust vortex.
+    const vortex = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.2, 3.2, 24, 4, true), new THREE.MeshBasicMaterial({ color: 0xe8c070, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, wireframe: true }));
+    vortex.position.y = 1.4;
+    add('vortex', vortex);
     add('aura', new THREE.Mesh(new THREE.RingGeometry(3, 25, 48), new THREE.MeshBasicMaterial({ color: 0x8a1f1f, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false })));
     this.extras.aura.rotation.x = -Math.PI / 2;
     this.extras.aura.position.y = 0.2;
@@ -316,6 +328,10 @@ export class KartView {
     vis('aura', k.has('aura'));
     vis('burn', k.has('burn'));
     vis('ram', k.has('ram'));
+    vis('tunnel', k.driver.ultimate === 'hyper-draft' && k.ultTime > 0);
+    vis('vortex', k.driver.ultimate === 'sandstorm-shield' && k.ultTime > 0);
+    if (this.extras.tunnel.visible) this.extras.tunnel.children.forEach((r, i) => { r.position.z = 4 + ((i * 3 - this.time * 30) % 18 + 18) % 18; });
+    if (this.extras.vortex.visible) this.extras.vortex.rotation.y += dt * 9;
     vis('windup', k.ultWindup > 0 || (k.driver.ultimate === 'time-stop' && k.ultTime > 0));
     vis('headlights', k.ultWindup > 0 ? Math.sin(this.time * 40) > 0 : k.driver.ultimate === 'time-stop' && k.ultTime > 0);
     if (this.extras.drones.visible) this.extras.drones.rotation.y += dt * 3;

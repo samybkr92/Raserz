@@ -45,6 +45,10 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
   Champions, 16-player World Cup, Apex HP Leagues (4/6/8/10 tracks, 10-8-6-5-4-3-2-1).
 - **Economy:** classes 250/500/750/1000 HP, 4 upgrades × 5 levels, shop, cosmetics, Chrono Glow.
 - **Trophy Archive:** 3D hall with badges, cups, crowns, league cups and career stats.
+- **Landing hub (Master Spec §1):** high-gloss garage (mirror floor, chrome turntable, neon
+  underglow, idle exhaust, cinematic camera sweeps), top bar (avatar/tag, coins, gold, trophy
+  archive, shop, settings), vertical mode carousel, quick garage bar and a pulsing PLAY button that
+  launches the selected mode. Settings include touch steering: drag or tilt (motion sensors).
 - **Atmospheres (Master Spec §4):** every track has its own time of day (night, sunset, golden hour,
   sunrise, midday, afternoon, dusk, morning, snow day), sky, fog depth, colour grade and weather (rain,
   snow, sand, dust, confetti, cherry/marigold petals, mist, sea spray). Night/dusk tracks get street

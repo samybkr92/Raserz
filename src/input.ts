@@ -17,6 +17,11 @@ export class Input {
   private touch = { steer: 0, drift: false, item: false, ult: false, nitro: false, brake: false, active: false };
   private touchTap = { item: false, ult: false, nitro: false };
   private steerId: number | null = null;
+  /** Touch steering: drag the left side, or tilt the device (Master Spec §1 settings). */
+  steerMode: 'drag' | 'tilt' = 'drag';
+  private tiltRaw = 0;
+  private tiltZero = 0;
+  private tiltBound = false;
   private steerOrigin = 0;
 
   constructor(private readonly touchRoot: HTMLElement) {
@@ -84,6 +89,39 @@ export class Input {
   setTouchDriving(on: boolean): void {
     if (!on) this.touch = { steer: 0, drift: false, item: false, ult: false, nitro: false, brake: false, active: false };
     else if (this.mode === 'touch') this.touch.active = true;
+    // Whatever angle the device is held at when a race starts counts as straight ahead.
+    if (on) this.tiltZero = this.tiltRaw;
+    document.body.dataset.steer = this.steerMode;
+  }
+
+  /** Switch touch steering; tilt asks for motion permission where the browser requires it (iOS). */
+  async setSteerMode(m: 'drag' | 'tilt'): Promise<boolean> {
+    if (m === 'tilt') {
+      const D = (window as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
+      if (!D) return false;
+      if (D.requestPermission) {
+        try { if (await D.requestPermission() !== 'granted') return false; } catch { return false; }
+      }
+      if (!this.tiltBound) {
+        this.tiltBound = true;
+        window.addEventListener('deviceorientation', (e) => {
+          const angle = (screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0) as number;
+          const beta = e.beta ?? 0, gamma = e.gamma ?? 0;
+          // Landscape uses the long axis (beta); portrait uses gamma.
+          this.tiltRaw = angle === 90 ? beta : angle === 270 || angle === -90 ? -beta : gamma;
+        });
+      }
+    }
+    this.steerMode = m;
+    this.tiltZero = this.tiltRaw;
+    document.body.dataset.steer = m;
+    return true;
+  }
+
+  private tiltSteer(): number {
+    const d = this.tiltRaw - this.tiltZero;
+    const dead = 2.5;
+    return Math.abs(d) < dead ? 0 : Math.max(-1, Math.min(1, (d - Math.sign(d) * dead) / 22));
   }
 
   poll(dt: number): Controls {
@@ -119,7 +157,7 @@ export class Input {
       this.padNav(pad, dt);
     }
     if (this.touch.active) {
-      steer += this.touch.steer;
+      steer += this.steerMode === 'tilt' ? this.tiltSteer() : this.touch.steer;
       throttle += this.touch.brake ? -1 : 1;
       drift ||= this.touch.drift; item ||= this.touch.item || this.touchTap.item; ult ||= this.touch.ult || this.touchTap.ult; nitro ||= this.touch.nitro || this.touchTap.nitro;
     }

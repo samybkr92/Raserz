@@ -40,6 +40,7 @@ export interface GameApi {
   onlineSettings(s: Partial<RoomSettings>): void;
   startOnline(): void;
   setOnlineName(name: string): void;
+  setSteer(mode: 'drag' | 'tilt'): Promise<boolean>;
 }
 
 type ScreenId = 'title' | 'main' | 'campaign' | 'section' | 'quick' | 'cups' | 'tournament' | 'leagues' | 'garage' | 'shop' | 'archive' | 'settings' | 'howto' | 'online';
@@ -148,6 +149,7 @@ export class Menus {
       case 'buy-driver': { const [id, cur] = v.split(':'); buy(buyDriver(p, id, cur as 'coins' | 'gold')); break; }
       case 'quality': this.api.setQuality(v as Profile['settings']['quality']); ok(); this.render(true); break;
       case 'mute': this.api.setMuted(!p.settings.muted); ok(); this.render(true); break;
+      case 'steer': void this.api.setSteer(v as 'drag' | 'tilt').then((done) => { this.api.sfx(done ? 'select' : 'deny'); this.state.steerNote = done ? '' : 'Tilt steering needs motion sensors (allow motion access)'; this.render(true); }); break;
       case 'install': this.api.install(); break;
       case 'on-host': ok(); this.api.hostOnline(); break;
       case 'on-key': {
@@ -515,6 +517,8 @@ export class Menus {
     return `<h2>SETTINGS</h2>
       <h4>Graphics</h4><div class="row">${(['auto', 'low', 'medium', 'high'] as const).map((q) => this.btn(q.toUpperCase(), 'quality', q, p.settings.quality === q ? 'on' : '')).join('')}</div>
       <h4>Sound</h4><div class="row">${this.btn(p.settings.muted ? 'SOUND: OFF' : 'SOUND: ON', 'mute')}</div>
+      <h4>Touch steering</h4><div class="row">${this.btn('👆 DRAG', 'steer', 'drag', (p.settings.steer ?? 'drag') === 'drag' ? 'on' : '')}${this.btn('📱 TILT', 'steer', 'tilt', p.settings.steer === 'tilt' ? 'on' : '')}</div>
+      ${this.state.steerNote ? `<p class="sub">${this.state.steerNote}</p>` : '<p class="sub">Tilt: hold the device the way you like at the start line — that angle is straight ahead.</p>'}
       ${this.api.canInstall() ? `<h4>App</h4><div class="row">${this.btn('INSTALL APP', 'install')}</div>` : ''}
       <h4>Progress</h4><div class="row">${this.btn('RESET ALL PROGRESS', 'reset', '', 'danger')}</div>
       <p class="sub">Install from Chrome (⋮ → Install app) or Safari (Share → Add to Home Screen). Saves are stored on this device.</p>`;

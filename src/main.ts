@@ -77,6 +77,12 @@ class Game implements GameApi {
     const q = this.profile.settings.quality;
     this.stage = new Stage(document.getElementById('game') as HTMLCanvasElement, q === 'auto' ? autoQuality() : q);
     this.audio.setMuted(this.profile.settings.muted);
+    if (this.profile.settings.steer === 'tilt') {
+      // iOS grants motion access only from a tap, so retry on the first touch.
+      const go = () => void this.input.setSteerMode('tilt');
+      window.addEventListener('pointerdown', go, { once: true });
+      go();
+    }
     this.menus = new Menus(this);
     this.input.onNav((a) => this.onNav(a));
     window.addEventListener('pointerdown', () => this.audio.unlock());
@@ -111,6 +117,12 @@ class Game implements GameApi {
     this.profile.settings.quality = q;
     this.stage.setQuality(q === 'auto' ? autoQuality() : (q as Quality));
     this.save();
+  }
+
+  async setSteer(mode: 'drag' | 'tilt'): Promise<boolean> {
+    const done = await this.input.setSteerMode(mode);
+    if (done) { this.profile.settings.steer = mode; this.save(); }
+    return done;
   }
 
   setMuted(m: boolean): void {

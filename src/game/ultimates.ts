@@ -25,11 +25,12 @@ export function activateUltimate(race: Race, k: Kart): void {
       break;
     }
     case 'quantum-shrink':
-      ring(0xff7ac8, 30);
+      ring(0x3ff2ff, 30); // holographic grid pulse
       affect(30, (o) => o.addFx('shrink', T));
       break;
     case 'tectonic-slam':
       ring(0xffb347, 60);
+      race.emit({ type: 'burst', pos: k.pos.clone(), color: 0x8a6a4a, n: 36 }); // flying rock
       affect(80, (o) => o.addFx('wobble', T, 0.75));
       race.emit({ type: 'sfx', name: 'quake' });
       break;
@@ -132,7 +133,7 @@ export function updateUltimate(race: Race, k: Kart, dt: number): void {
       k.data.pulse = (Number(k.data.pulse) || 0) - dt;
       if (Number(k.data.pulse) <= 0) {
         k.data.pulse = 1;
-        race.emit({ type: 'ring', pos: k.pos.clone(), color: 0x7fd8ff, size: 14 });
+        race.emit({ type: 'ring', pos: k.pos.clone(), color: 0xb05cff, size: 14 }); // purple sound rings
         for (const o of race.near(k, 15)) {
           if (o.protectedNow) continue;
           o.addFx('itemlock', T);
