@@ -45,6 +45,12 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
   Champions, 16-player World Cup, Apex HP Leagues (4/6/8/10 tracks, 10-8-6-5-4-3-2-1).
 - **Economy:** classes 250/500/750/1000 HP, 4 upgrades × 5 levels, shop, cosmetics, Chrono Glow.
 - **Trophy Archive:** 3D hall with badges, cups, crowns, league cups and career stats.
+- **Online (free):** host a room, friends join with a 5-digit code (keypad works on gamepad and
+  touch). Up to 8 humans plus AI fill, Standard or Elimination, any track and HP class. Peer-to-peer
+  WebRTC via the free public PeerJS signalling server — no game server, no accounts, no cost. The host
+  runs the race; guests send controls and receive 20 Hz snapshots. A guest who drops is taken over by
+  the AI; if the host leaves, the room closes. Some strict corporate/mobile networks block direct
+  WebRTC connections (there is no paid relay server).
 
 ## Code map
 
@@ -55,6 +61,7 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
 | `src/game/` | Track geometry, kart physics, race controller, pods, ultimates, AI |
 | `src/gfx/` | Renderer, track/terrain/landmarks, karts, effects, menu showrooms |
 | `src/ui/` | HUD, menus, focus navigation |
+| `src/net/` | Online rooms (PeerJS) and the race snapshot/control wire format |
 | `tools/blender/` | Headless Blender script to normalise/optimise custom GLB models |
 | `tests/` | Logic, every pod/ultimate, every track and mode simulated |
 

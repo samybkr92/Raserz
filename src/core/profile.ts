@@ -48,7 +48,7 @@ export interface Profile {
   campaign: { cleared: Record<number, number>; bosses: number[]; samyBeaten: boolean };
   trophies: Trophies;
   stats: Stats;
-  settings: { quality: 'auto' | 'low' | 'medium' | 'high'; muted: boolean };
+  settings: { quality: 'auto' | 'low' | 'medium' | 'high'; muted: boolean; name?: string };
   /** Active tournament snapshot (resumable). */
   tournament: unknown | null;
 }

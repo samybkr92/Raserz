@@ -17,6 +17,9 @@ export class Focus {
     this.current?.classList.remove('focused');
     this.current = el;
     if (el) { el.classList.add('focused'); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    // Text fields take keyboard focus when navigated to; anything else releases it.
+    if (el instanceof HTMLInputElement) el.focus({ preventScroll: true });
+    else if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
   }
 
   get el(): HTMLElement | null {

@@ -161,6 +161,6 @@ export function layTrail(race: Race, k: Kart, flavour: string, seconds: number):
   void race;
 }
 
-function podLabel(pod: PodId): string {
+export function podLabel(pod: PodId): string {
   return pod.replace(/-/g, ' ').toUpperCase();
 }

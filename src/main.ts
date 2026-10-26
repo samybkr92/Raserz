@@ -13,11 +13,16 @@ import { Audio } from './audio';
 import { Hud, fmtTime } from './ui/hud';
 import { Menus, type GameApi } from './ui/menus';
 import { driverById } from './data/roster';
+import { OnlineSession, type Hello, type RoomSettings, type LobbyPlayer } from './net/online';
+import {
+  setupToWire, wireToConfig, encodeEvents, encodeSnapshot, applySnapshot, extrapolate, encodeResult, decodeResult, mergeRemote, ControlBuffer,
+  type WireConfig, type WireEvent, type WireSetup, type Snapshot,
+} from './net/sync';
 import { trackById, TRACKS, skyFor } from './data/tracks';
 import { SECTIONS, sectionRaces, SAMY_FINALE_HP } from './data/campaign';
 import { raceCoins, raceGold, type PowerClass } from './data/economy';
 import {
-  loadProfile, saveProfile, newProfile, clearCampaignRace, beatSamy, award, unlockedSection, sectionCleared, ownedClasses, carHP, type Profile,
+  loadProfile, saveProfile, newProfile, clearCampaignRace, beatSamy, award, unlockedSection, sectionCleared, ownedClasses, carHP, harmony, type Profile,
 } from './core/profile';
 import {
   continentalCup, intercontinentalCup, simulatedChampions, worldCup, hpLeague, playerRace, submitResult, isFinished, type Tournament,
@@ -27,9 +32,14 @@ type Ctx =
   | { kind: 'quick' }
   | { kind: 'campaign'; section: number; index: number }
   | { kind: 'samy' }
-  | { kind: 'tournament'; raceId: string };
+  | { kind: 'tournament'; raceId: string }
+  | { kind: 'online' };
 
 const STEP = 1 / 120;
+const SNAP_EVERY = 1 / 20;
+const CTL_EVERY = 1 / 30;
+/** Host waits this long for slow devices to load before starting the countdown anyway. */
+const READY_TIMEOUT = 20;
 
 class Game implements GameApi {
   profile: Profile = loadProfile();
@@ -48,6 +58,18 @@ class Game implements GameApi {
   private time = 0;
   private last = performance.now();
   private installEvt: (Event & { prompt: () => Promise<void> }) | null = null;
+  // Online state.
+  private net: OnlineSession | null = null;
+  onlineStatus = '';
+  private netBusy = false;
+  private netPending: WireEvent[] = [];
+  private netSnaps: Snapshot[] = [];
+  private netClock = 0;
+  private netEndSent = false;
+  private netKart = new Map<string, number>();
+  private netWaiting = new Set<string>();
+  private raceShownAt = 0;
+  private ctlBuf = new ControlBuffer();
 
   constructor() {
     const q = this.profile.settings.quality;
@@ -187,6 +209,146 @@ class Game implements GameApi {
     this.save();
   }
 
+  // ---------- online ----------
+
+  get online(): { role: 'host' | 'guest'; code: string; me: string; players: LobbyPlayer[]; settings: RoomSettings; busy: boolean } | null {
+    const n = this.net;
+    return n ? { role: n.role, code: n.code, me: n.me, players: n.players, settings: n.settings, busy: this.netBusy } : null;
+  }
+
+  get onlineBusy(): boolean { return this.netBusy; }
+
+  private hello(): Hello {
+    const p = this.profile;
+    const car = p.cars[p.selected.car];
+    return { name: p.settings.name || driverById(p.selected.driver).name, driverId: p.selected.driver, carId: p.selected.car, levels: { ...car.levels }, cosmetics: { ...car.cosmetics } };
+  }
+
+  setOnlineName(name: string): void {
+    this.profile.settings.name = name.replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 14);
+    this.save();
+  }
+
+  private netEvents() {
+    return {
+      lobby: () => this.refreshOnline(),
+      start: (cfg: WireConfig) => this.netStart(cfg),
+      snap: (snap: Snapshot) => { this.netSnaps.push(snap); if (this.netSnaps.length > 40) this.netSnaps.shift(); },
+      end: (r: Parameters<typeof decodeResult>[1]) => {
+        const race = this.race;
+        if (!race || this.ctx.kind !== 'online') return;
+        try { for (const snap of this.netSnaps.splice(0)) applySnapshot(race, snap); race.setOutcome(decodeResult(race, r)); } catch (err) { console.error('bad result', err); this.netDisconnected('Race data from the host was invalid'); return; }
+        if (this.mode === 'paused') { hideOverlay(); this.mode = 'race'; }
+      },
+      control: (peer: string, c: Parameters<typeof mergeRemote>[2]) => {
+        const id = this.netKart.get(peer);
+        if (this.race && id !== undefined && this.ctx.kind === 'online') mergeRemote(this.race, id, c);
+      },
+      ready: (peer: string) => { this.netWaiting.delete(peer); },
+      left: (peer: string) => {
+        this.netWaiting.delete(peer);
+        const id = this.netKart.get(peer);
+        if (this.race && id !== undefined && this.ctx.kind === 'online') {
+          const k = this.race.karts[id];
+          this.race.dropRemote(id);
+          this.race.emit({ type: 'msg', text: `${(k.setup.tag ?? k.driver.name).toUpperCase()} LEFT — AI TAKES OVER`, color: '#ffb01f' });
+        }
+      },
+      closed: (reason: string) => this.netDisconnected(reason),
+    };
+  }
+
+  private refreshOnline(): void {
+    if (this.mode === 'menu' && this.menus.current === 'online') this.menus.render(true);
+  }
+
+  private netDisconnected(reason: string): void {
+    this.net?.close();
+    this.net = null;
+    this.onlineStatus = reason;
+    if (this.ctx.kind === 'online' && (this.mode === 'race' || this.mode === 'paused' || this.mode === 'loading')) {
+      this.mode = 'results';
+      showOverlay(`<h2 class="lose">DISCONNECTED</h2><p class="sub">${escapeHtml(reason)}</p>
+        <div class="col"><button class="mbtn primary" data-nav data-ov="menu">CONTINUE</button></div>`, (a) => this.overlayAction(a));
+    } else this.refreshOnline();
+  }
+
+  async hostOnline(): Promise<void> {
+    if (this.net || this.netBusy) return;
+    this.netBusy = true; this.onlineStatus = 'Opening room…'; this.refreshOnline();
+    const p = this.profile;
+    const cls = p.cars[p.selected.car].cls;
+    try {
+      this.net = await OnlineSession.host(this.hello(), { trackId: driverById(p.selected.driver).homeTrack, format: 'standard', reverse: false, cls }, this.netEvents());
+      this.onlineStatus = '';
+    } catch (err) {
+      this.onlineStatus = `Could not open a room: ${(err as Error).message ?? err}`;
+    }
+    this.netBusy = false;
+    this.refreshOnline();
+  }
+
+  async joinOnline(code: string): Promise<void> {
+    if (this.net || this.netBusy) return;
+    if (!/^\d{5}$/.test(code)) { this.onlineStatus = 'Room codes have 5 digits'; this.refreshOnline(); return; }
+    this.netBusy = true; this.onlineStatus = `Joining room ${code}…`; this.refreshOnline();
+    try {
+      this.net = await OnlineSession.join(code, this.hello(), this.netEvents());
+      this.onlineStatus = '';
+    } catch (err) {
+      this.onlineStatus = (err as Error).message ?? String(err);
+    }
+    this.netBusy = false;
+    this.refreshOnline();
+  }
+
+  leaveOnline(): void {
+    this.net?.close();
+    this.net = null;
+    this.onlineStatus = '';
+  }
+
+  onlineSettings(s: Partial<RoomSettings>): void {
+    if (!this.net?.isHost) return;
+    this.net.setSettings({ ...this.net.settings, ...s });
+    this.refreshOnline();
+  }
+
+  /** Host: build the shared race (humans + AI fill) and send it to every guest. */
+  startOnline(): void {
+    const n = this.net;
+    if (!n?.isHost || n.inRace) return;
+    const { trackId, format, reverse, cls } = n.settings;
+    const human = (pl: LobbyPlayer): WireSetup => ({
+      driverId: pl.driverId, carId: pl.carId, cls, levels: pl.levels[cls] ?? { speed: 0, accel: 0, handling: 0, armor: 0 },
+      cosmetics: pl.cosmetics, harmony: harmony(pl.driverId, pl.carId, trackId), skill: 1, tag: pl.name, peer: pl.id,
+    });
+    const me = { ...this.hello(), id: 'host' };
+    const players = [me, ...n.players.filter((pl) => pl.id !== 'host')];
+    const used = players.map((pl) => pl.driverId);
+    const fill = rivals('', 21).filter((id) => !used.includes(id)).slice(0, Math.max(0, 8 - players.length));
+    const cfg: WireConfig = {
+      trackId, reverse, laps: 2, format,
+      entrants: [...players.map(human), ...fill.map((id) => setupToWire(aiSetup(id, cls, trackId, 0.5), ''))],
+    };
+    this.netKart = new Map(cfg.entrants.map((e, i) => [e.peer, i] as [string, number]).filter(([peer]) => peer && peer !== 'host'));
+    this.netWaiting = new Set(n.guests);
+    n.inRace = true;
+    n.broadcast({ t: 'start', cfg });
+    this.netStart(cfg);
+  }
+
+  private netStart(cfg: WireConfig): void {
+    const n = this.net;
+    if (!n) return;
+    this.netSnaps = []; this.netPending = []; this.netClock = 0; this.netEndSent = false;
+    this.ctlBuf.take();
+    let rc: RaceConfig;
+    try { rc = wireToConfig(cfg, n.me); } catch (err) { console.error('bad race config', err); this.netDisconnected('Race setup from the host was invalid'); return; }
+    if (!rc.entrants.some((e) => e.isPlayer)) { this.netDisconnected('You are not in this race'); return; }
+    void this.start(rc, { kind: 'online' }).then(() => { if (this.net && !this.net.isHost && this.race) this.net.sendReady(); });
+  }
+
   // ---------- race lifecycle ----------
 
   private async start(cfg: RaceConfig, ctx: Ctx): Promise<void> {
@@ -228,6 +390,7 @@ class Game implements GameApi {
     const p = race.player;
     this.stage.follow(0, p.pos, p.heading, 0, false, 1, true);
     this.mode = 'race';
+    this.raceShownAt = performance.now();
   }
 
   private pause(): void {
@@ -235,6 +398,13 @@ class Game implements GameApi {
     this.mode = 'paused';
     this.audio.engine(0, false, false, false);
     this.audio.music(false);
+    if (this.ctx.kind === 'online') {
+      // The race keeps running for everyone else; your kart coasts.
+      showOverlay(`<h2>ONLINE RACE</h2><p class="sub">The race continues while this menu is open.</p><div class="col">
+        <button class="mbtn primary" data-nav data-ov="resume">RESUME</button>
+        <button class="mbtn" data-nav data-ov="leave">${this.net?.isHost ? 'CLOSE ROOM' : 'LEAVE RACE'}</button></div>`, (a) => this.overlayAction(a));
+      return;
+    }
     showOverlay(`<h2>PAUSED</h2><div class="col">
       <button class="mbtn primary" data-nav data-ov="resume">RESUME</button>
       <button class="mbtn" data-nav data-ov="restart">RESTART</button>
@@ -244,7 +414,8 @@ class Game implements GameApi {
   private overlayAction(a: string): void {
     this.audio.sfx('select');
     if (a === 'resume') { hideOverlay(); this.mode = 'race'; this.audio.music(true); this.last = performance.now(); }
-    else if (a === 'restart' && this.lastCfg) { hideOverlay(); void this.start(this.lastCfg, this.lastCtx); }
+    else if (a === 'restart' && this.lastCfg && this.lastCtx.kind !== 'online') { hideOverlay(); void this.start(this.lastCfg, this.lastCtx); }
+    else if (a === 'leave') { hideOverlay(); this.leaveOnline(); this.toMenu('online'); }
     else if (a === 'next') { hideOverlay(); this.afterResults(true); }
     else if (a === 'quit' || a === 'menu') { hideOverlay(); this.afterResults(false); }
   }
@@ -272,6 +443,7 @@ class Game implements GameApi {
       if (next && nextIndex <= s.races) this.campaignRace(ctx.section, nextIndex);
       return;
     }
+    if (ctx.kind === 'online') { this.toMenu('online'); return; }
     this.toMenu(ctx.kind === 'samy' ? 'campaign' : 'quick');
   }
 
@@ -345,14 +517,14 @@ class Game implements GameApi {
     const title = format === 'chrono' ? (res.success ? `BEAT THE CLOCK! +${res.chronoLeft!.toFixed(1)}s` : 'OUT OF TIME') :
       format === 'elimination' && race.player.eliminated ? `ELIMINATED — ${place}${['th', 'st', 'nd', 'rd'][place] ?? 'th'}` :
       place === 1 ? 'YOU WIN!' : `${place}${['th', 'st', 'nd', 'rd'][place] ?? 'th'} PLACE`;
-    const rows = res.entries.map((e, i) => `<li class="${e.isPlayer ? 'me' : ''}"><span>${i + 1}</span><i style="background:#${e.kart.driver.colors.paint.toString(16).padStart(6, '0')}"></i><b>${e.kart.driver.flag} ${e.name}</b><em>${e.eliminated ? 'OUT ' + fmtTime(e.time) : (e.estimated ? '~' : '') + fmtTime(e.time)}</em></li>`).join('');
+    const rows = res.entries.map((e, i) => `<li class="${e.isPlayer ? 'me' : ''}"><span>${i + 1}</span><i style="background:#${e.kart.driver.colors.paint.toString(16).padStart(6, '0')}"></i><b>${e.kart.driver.flag} ${escapeHtml(e.kart.setup.tag ?? e.name)}${e.kart.setup.tag ? ' 🌐' : ''}</b><em>${e.eliminated ? 'OUT ' + fmtTime(e.time) : (e.estimated ? '~' : '') + fmtTime(e.time)}</em></li>`).join('');
     showOverlay(`<h2 class="${success ? 'win' : 'lose'}">${title}</h2>
       ${format === 'chrono' ? '' : `<ol class="results">${rows}</ol>`}
       <div class="rewards">🪙 +${coins.toLocaleString()} ${gold ? `· 💎 +${gold}` : ''}${res.bestLap ? ` · Best lap ${fmtTime(res.bestLap)}` : ''}</div>
       ${msgs.map((m) => `<div class="unlock">${m}</div>`).join('')}
       <div class="col row">
         ${canNext ? '<button class="mbtn primary" data-nav data-ov="next">NEXT RACE</button>' : ''}
-        ${ctx.kind === 'tournament' ? '' : `<button class="mbtn ${canNext ? '' : 'primary'}" data-nav data-ov="restart">RETRY</button>`}
+        ${ctx.kind === 'tournament' || ctx.kind === 'online' ? '' : `<button class="mbtn ${canNext ? '' : 'primary'}" data-nav data-ov="restart">RETRY</button>`}
         <button class="mbtn" data-nav data-ov="menu">CONTINUE</button></div>`, (a) => this.overlayAction(a));
   }
 
@@ -375,11 +547,18 @@ class Game implements GameApi {
     const controls = this.input.poll(dt);
     this.audio.tick(dt);
     const race = this.race, view = this.view;
-    if ((this.mode === 'race' || this.mode === 'results') && race && view) {
-      const steps = Math.max(1, Math.round(dt / STEP));
-      const sub = dt / steps;
+    const online = this.ctx.kind === 'online' && !!this.net;
+    if ((this.mode === 'race' || this.mode === 'results' || (online && this.mode === 'paused')) && race && view) {
       const c = this.mode === 'race' ? controls : noControls();
-      for (let i = 0; i < steps; i++) race.update(sub, i === 0 ? c : { ...c, item: false, ult: false, nitro: false });
+      if (online && !this.net!.isHost) this.guestStep(race, dt, c);
+      else {
+        // Online host holds the countdown until every guest has loaded the track.
+        const hold = online && race.phase === 'countdown' && this.netWaiting.size > 0 && now - this.raceShownAt < READY_TIMEOUT * 1000;
+        const steps = Math.max(1, Math.round(dt / STEP));
+        const sub = dt / steps;
+        if (!hold) for (let i = 0; i < steps; i++) race.update(sub, i === 0 ? c : { ...c, item: false, ult: false, nitro: false });
+        if (online) this.hostStep(race, dt);
+      }
       this.handleEvents(race);
       view.camera.copy(this.stage.camera.position);
       view.update(dt);
@@ -391,7 +570,7 @@ class Game implements GameApi {
       this.hud.update(dt, race, this.input.mode);
       this.audio.engine(THREE.MathUtils.clamp(p.speed / 46, 0, 1), p.boostTime > 0, p.drifting, this.mode === 'race' && !race.timeStop);
       document.body.classList.toggle('timestop', !!race.timeStop && race.timeStop.by !== p);
-      if (this.mode === 'race' && race.done && race.outcome) this.finish(race.outcome);
+      if ((this.mode === 'race' || (online && this.mode === 'paused')) && race.done && race.outcome) { hideOverlay(); this.finish(race.outcome); }
     } else if (this.mode === 'menu' || this.mode === 'loading') {
       this.showroomView.update(dt);
       const f = this.showroomView.focus;
@@ -400,6 +579,43 @@ class Game implements GameApi {
       else this.stage.orbit(this.time * 0.25, f, 8.5, 2.2);
     }
     this.stage.render();
+  }
+
+  /** Online guest: stream controls to the host and show its snapshots (extrapolated in between). */
+  private guestStep(race: Race, dt: number, c: ReturnType<typeof noControls>): void {
+    const n = this.net!;
+    if (!race.done) this.ctlBuf.push(c);
+    if ((this.netClock += dt) >= CTL_EVERY) {
+      this.netClock = 0;
+      const out = this.ctlBuf.take();
+      if (out) n.sendControls(out);
+    }
+    const snaps = this.netSnaps.splice(0);
+    if (race.done) return;
+    try {
+      if (snaps.length) for (const snap of snaps) applySnapshot(race, snap);
+      else extrapolate(race, dt);
+    } catch (err) {
+      console.error('bad snapshot', err);
+      this.netDisconnected('Race data from the host was invalid');
+    }
+  }
+
+  /** Online host: broadcast the race state and, once over, the result. */
+  private hostStep(race: Race, dt: number): void {
+    const n = this.net!;
+    if (this.netEndSent) return;
+    this.netPending.push(...encodeEvents(race.events));
+    if ((this.netClock += dt) >= SNAP_EVERY || race.done) {
+      this.netClock = 0;
+      n.broadcast({ t: 'snap', s: encodeSnapshot(race, this.netPending) });
+      this.netPending = [];
+    }
+    if (race.done && race.outcome && !this.netEndSent) {
+      this.netEndSent = true;
+      n.broadcast({ t: 'end', r: encodeResult(race, race.outcome) });
+      n.inRace = false;
+    }
   }
 
   private handleEvents(race: Race): void {
@@ -418,6 +634,10 @@ class Game implements GameApi {
     this.view!.consume(race.events);
     race.events = [];
   }
+}
+
+function escapeHtml(t: string): string {
+  return t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
 // ---------- overlay (pause / results) ----------

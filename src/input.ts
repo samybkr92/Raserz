@@ -21,6 +21,16 @@ export class Input {
 
   constructor(private readonly touchRoot: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      // Typing in a text field (online name): only Enter/Escape/Up/Down leave it.
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) {
+        if (['Enter', 'Escape', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+          (t as HTMLInputElement).blur();
+          e.preventDefault();
+          if (e.key.startsWith('Arrow')) this.emit(keyNav(e.key)!);
+        }
+        return;
+      }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(e.key)) e.preventDefault();
       if (!e.repeat) { const n = keyNav(e.key); if (n) this.emit(n); }
       this.keys.add(e.key.toLowerCase());

@@ -10,6 +10,7 @@ import {
 } from '../core/profile';
 import { type Tournament, playerRace, standings, isFinished } from '../core/tournament';
 import type { Format } from '../game/race';
+import { MAX_PLAYERS, type LobbyPlayer, type RoomSettings } from '../net/online';
 import type { NavAction } from '../input';
 import { Focus } from './focus';
 import { fmtTime } from './hud';
@@ -30,12 +31,22 @@ export interface GameApi {
   install(): void;
   canInstall(): boolean;
   resetProgress(): void;
+  readonly online: { role: 'host' | 'guest'; code: string; me: string; players: LobbyPlayer[]; settings: RoomSettings; busy: boolean } | null;
+  readonly onlineBusy: boolean;
+  onlineStatus: string;
+  hostOnline(): void;
+  joinOnline(code: string): void;
+  leaveOnline(): void;
+  onlineSettings(s: Partial<RoomSettings>): void;
+  startOnline(): void;
+  setOnlineName(name: string): void;
 }
 
-type ScreenId = 'title' | 'main' | 'campaign' | 'section' | 'quick' | 'cups' | 'tournament' | 'leagues' | 'garage' | 'shop' | 'archive' | 'settings' | 'howto';
+type ScreenId = 'title' | 'main' | 'campaign' | 'section' | 'quick' | 'cups' | 'tournament' | 'leagues' | 'garage' | 'shop' | 'archive' | 'settings' | 'howto' | 'online';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const money = (n: number) => n.toLocaleString('en-US');
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const FORMAT_LABEL: Record<string, string> = { standard: '🏁 Standard', elimination: '💀 Elimination', chrono: '⏱ Chronometer', boss: '👑 Boss 1v1' };
 
 export class Menus {
@@ -52,6 +63,10 @@ export class Menus {
       this.focus.set(el);
       this.act(el);
     });
+    this.root.addEventListener('change', (e) => {
+      const el = e.target as HTMLInputElement;
+      if (el.id === 'net-name') this.api.setOnlineName(el.value);
+    });
     this.root.addEventListener('pointerover', (e) => {
       if ((e as PointerEvent).pointerType !== 'mouse') return;
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-nav]');
@@ -60,6 +75,7 @@ export class Menus {
   }
 
   get visible(): boolean { return !this.root.classList.contains('hidden'); }
+  get current(): ScreenId { return this.screen; }
 
   hide(): void { this.root.classList.add('hidden'); }
 
@@ -71,6 +87,7 @@ export class Menus {
   }
 
   back(): void {
+    if (this.screen === 'online' && this.api.online) { this.api.leaveOnline(); this.state.joinCode = ''; }
     const prev = this.stack.pop();
     if (prev) { this.screen = prev; this.render(); this.api.sfx('nav'); }
   }
@@ -127,6 +144,28 @@ export class Menus {
       case 'quality': this.api.setQuality(v as Profile['settings']['quality']); ok(); this.render(true); break;
       case 'mute': this.api.setMuted(!p.settings.muted); ok(); this.render(true); break;
       case 'install': this.api.install(); break;
+      case 'on-host': ok(); this.api.hostOnline(); break;
+      case 'on-key': {
+        const code = String(this.state.joinCode ?? '');
+        this.state.joinCode = v === 'del' ? code.slice(0, -1) : (code + v).slice(0, 5);
+        this.api.sfx('nav'); this.render(true);
+        if (String(this.state.joinCode).length === 5 && v !== 'del') this.focus.set(this.root.querySelector<HTMLElement>('[data-key="on-join:"]'));
+        break;
+      }
+      case 'on-join': ok(); this.api.joinOnline(String(this.state.joinCode ?? '')); break;
+      case 'on-leave': ok(); this.api.leaveOnline(); this.state.joinCode = ''; this.render(); break;
+      case 'on-start': ok(); this.api.startOnline(); break;
+      case 'on-track': {
+        const o = this.api.online;
+        if (!o) break;
+        const i = TRACKS.findIndex((t) => t.id === o.settings.trackId);
+        const next = TRACKS[(i + (v === 'prev' ? -1 : 1) + TRACKS.length) % TRACKS.length];
+        ok(); this.api.onlineSettings({ trackId: next.id }); break;
+      }
+      case 'on-set': {
+        const [k, val] = v.split('=');
+        ok(); this.api.onlineSettings(k === 'cls' ? { cls: Number(val) as PowerClass } : k === 'reverse' ? { reverse: val === '1' } : { format: val as RoomSettings['format'] }); break;
+      }
       case 'reset': if (el.dataset.confirm) { this.api.resetProgress(); this.open('title', false); this.stack = []; } else { el.dataset.confirm = '1'; el.textContent = 'TAP AGAIN TO ERASE ALL PROGRESS'; this.api.sfx('deny'); } break;
     }
   }
@@ -160,6 +199,7 @@ export class Menus {
       case 'archive': return this.archive();
       case 'settings': return this.settings();
       case 'howto': return this.howto();
+      case 'online': return this.onlineScreen();
     }
   }
 
@@ -186,6 +226,7 @@ export class Menus {
       ['📊', 'HP LEAGUES', '250 · 500 · 750 · 1000 HP', 'leagues'],
       ['🔧', 'GARAGE', `${d.name} · ${carById(p.selected.car).name}`, 'garage'],
       ['🛒', 'SHOP', 'Drivers & cosmetics', 'shop'],
+      ['🌐', 'ONLINE', `Free rooms · up to ${MAX_PLAYERS} players`, 'online'],
       ['🏛️', 'TROPHY ARCHIVE', `${this.trophyCount()} trophies`, 'archive'],
       ['⚙️', 'SETTINGS', 'Graphics · sound · controls', 'settings'],
     ];
@@ -414,6 +455,47 @@ export class Menus {
       ${this.api.canInstall() ? `<h4>App</h4><div class="row">${this.btn('INSTALL APP', 'install')}</div>` : ''}
       <h4>Progress</h4><div class="row">${this.btn('RESET ALL PROGRESS', 'reset', '', 'danger')}</div>
       <p class="sub">Install from Chrome (⋮ → Install app) or Safari (Share → Add to Home Screen). Saves are stored on this device.</p>`;
+  }
+
+  private onlineScreen(): string {
+    const p = this.api.profile;
+    const o = this.api.online;
+    const status = this.api.onlineStatus ? `<div class="banner ${/…$/.test(this.api.onlineStatus) ? '' : 'danger'}">${esc(this.api.onlineStatus)}</div>` : '';
+    const me = `${driverById(p.selected.driver).flag} ${driverById(p.selected.driver).name} · ${carById(p.selected.car).name}`;
+    if (!o) {
+      const code = String(this.state.joinCode ?? '');
+      const pad = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0'].map((k) => this.btn(k === 'del' ? '⌫' : k, 'on-key', k, 'key', `key:${k}`)).join('');
+      const busy = this.api.onlineBusy;
+      return `<h2>ONLINE RACING</h2>${status}
+        <p class="sub">Free peer-to-peer rooms — no account, no server fees. One player hosts, friends join with the 5-digit code.</p>
+        <div class="online">
+          <div class="panel"><h3>Your racer</h3>
+            <label class="namebox">Name <input id="net-name" maxlength="14" value="${esc(p.settings.name || driverById(p.selected.driver).name)}" data-nav data-key="net-name"></label>
+            <p class="sub">${me}</p>
+            ${this.btn(busy ? 'CONNECTING…' : 'HOST A ROOM', 'on-host', '', 'primary big', 'on-host:', busy ? 'disabled' : '')}</div>
+          <div class="panel"><h3>Join a room</h3>
+            <div class="code">${Array.from({ length: 5 }, (_, i) => `<span>${code[i] ?? ''}</span>`).join('')}</div>
+            <div class="keypad">${pad}</div>
+            ${this.btn(busy ? 'CONNECTING…' : 'JOIN', 'on-join', '', code.length === 5 ? 'primary' : '', 'on-join:', busy || code.length < 5 ? 'disabled' : '')}</div>
+        </div>`;
+    }
+    const s = o.settings;
+    const t = trackById(s.trackId);
+    const host = o.role === 'host';
+    const players = o.players.map((pl) => `<li class="${pl.id === o.me ? 'me' : ''}"><span>${driverById(pl.driverId).flag}</span><b>${esc(pl.name)}</b><small>${driverById(pl.driverId).name} · ${carById(pl.carId).name}${pl.id === 'host' ? ' · HOST' : ''}</small></li>`).join('');
+    const opts = host ? `
+        <div class="row">${this.btn('◀', 'on-track', 'prev', 'small', 'on-track:prev')}<b class="trkname">${t.flag} ${t.name}</b>${this.btn('▶', 'on-track', 'next', 'small', 'on-track:next')}</div>
+        <div class="row">${(['standard', 'elimination'] as const).map((f) => this.btn(FORMAT_LABEL[f], 'on-set', `format=${f}`, s.format === f ? 'on' : '')).join('')}</div>
+        <div class="row">${this.btn('Forward', 'on-set', 'reverse=0', !s.reverse ? 'on' : '')}${this.btn('Reverse', 'on-set', 'reverse=1', s.reverse ? 'on' : '')}</div>
+        <div class="row">${CLASSES.map((c) => this.btn(`${c} HP`, 'on-set', `cls=${c}`, s.cls === c ? 'on' : '')).join('')}</div>
+        ${this.btn(`START RACE (${o.players.length} player${o.players.length > 1 ? 's' : ''} + AI)`, 'on-start', '', 'primary big')}`
+      : `<p class="trkname">${t.flag} ${t.name}${s.reverse ? ' (Reverse)' : ''} · ${FORMAT_LABEL[s.format]} · ${s.cls} HP</p><p class="sub waiting">Waiting for the host to start…</p>`;
+    return `<h2>ROOM <span class="roomcode">${o.code}</span></h2>${status}
+      <p class="sub">${host ? 'Share this code with friends. Everyone races the same track; empty grid slots are filled by AI.' : 'Connected.'} Cars race at the room's HP class with their own upgrades for that class.</p>
+      <div class="online">
+        <div class="panel"><h3>Players ${o.players.length}/${MAX_PLAYERS}</h3><ol class="players">${players}</ol></div>
+        <div class="panel"><h3>Race</h3>${opts}${this.btn(host ? 'CLOSE ROOM' : 'LEAVE ROOM', 'on-leave', '', 'small danger')}</div>
+      </div>`;
   }
 
   private howto(): string {
