@@ -37,7 +37,7 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
 - **Power-Up Pods (25):** `src/data/powerups.ts`, behaviour in `src/game/pods.ts`.
 - **Signature Ultimates (22):** 5 s, once per lap, re-arm on the line — `src/game/ultimates.ts`.
 - **Harmony:** signature car or home track (Lv1), both (Lv2: halo + golden rims).
-- **Samy:** Time Stop decision tree (missile intercept, apex freeze, final-lap clutch), 0.5 s
+- **Samy:** Time Stop (rivals frozen 2 s) on a decision tree (missile intercept, apex freeze, final-lap clutch), 0.5 s
   ticking/cyan-headlight warning — a shield raised in that window blocks the freeze.
   Unlock early from Section 16 or in Section 20 with a fully upgraded 1000 HP car (1200 HP).
 - **Campaign:** 20 sections, 4 power classes, 313 races — `src/data/campaign.ts`.

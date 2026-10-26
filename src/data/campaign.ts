@@ -36,6 +36,9 @@ export const SECTIONS: SectionDef[] = [
   { index: 20, name: 'Algiers Finale', cls: 1000, races: 20, boss: 'samy', track: 'algiers', reward: 'SAMY + Chrono Phantom' },
 ];
 
+/** Boss strength within its power-class group: the first boss of a class is the gentlest. */
+export const bossRamp = (s: SectionDef): number => (s.boss === 'samy' ? 1 : ((s.index - 1) % 5) / 4);
+
 export const TOTAL_CAMPAIGN_RACES = SECTIONS.reduce((n, s) => n + s.races, 0);
 export const SAMY_EARLY_SECTION = 16;
 

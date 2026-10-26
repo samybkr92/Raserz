@@ -19,7 +19,7 @@ import {
   type WireConfig, type WireEvent, type WireSetup, type Snapshot,
 } from './net/sync';
 import { trackById, TRACKS, skyFor } from './data/tracks';
-import { SECTIONS, sectionRaces, SAMY_FINALE_HP } from './data/campaign';
+import { SECTIONS, sectionRaces, bossRamp, SAMY_FINALE_HP } from './data/campaign';
 import { raceCoins, raceGold, type PowerClass } from './data/economy';
 import {
   loadProfile, saveProfile, newProfile, clearCampaignRace, beatSamy, award, unlockedSection, sectionCleared, ownedClasses, carHP, harmony, type Profile,
@@ -154,13 +154,14 @@ class Game implements GameApi {
     const track = trackById(r.track);
     const me = playerSetup(p, r.track, s.cls);
     let entrants = [me];
-    if (r.format === 'boss') entrants.push(aiSetup(s.boss, s.cls, r.track, 1, true));
+    if (r.format === 'boss') entrants.push(aiSetup(s.boss, s.cls, r.track, bossRamp(s), true));
     else if (r.format !== 'chrono') {
       const pool = [s.boss, ...SECTIONS.slice(0, section).map((x) => x.boss)].filter((id, i, a) => id !== p.selected.driver && id !== 'samy' && a.indexOf(id) === i);
       const extra = rivals(p.selected.driver, 10).filter((id) => !pool.includes(id));
       entrants = [me, ...[...pool.reverse(), ...extra].slice(0, 7).map((id) => aiSetup(id, s.cls, r.track, r.ramp))];
     }
-    this.start({ track, reverse: r.reverse, laps: 2, format: r.format, pods: true, entrants, difficulty: r.ramp }, { kind: 'campaign', section, index });
+    const difficulty = r.format === 'boss' ? bossRamp(s) * 0.5 : r.ramp;
+    this.start({ track, reverse: r.reverse, laps: 2, format: r.format, pods: true, entrants, difficulty }, { kind: 'campaign', section, index });
   }
 
   samyEarly(): void {
@@ -479,6 +480,9 @@ class Game implements GameApi {
       if (boss && success && ctx.section === 20) msgs.push('🏆 CAMPAIGN COMPLETE!');
       canNext = success && sectionCleared(p, ctx.section) < s.races;
       if (success && boss && ctx.section < 20) msgs.push(`Section ${unlockedSection(p)} unlocked`);
+      // Steer stuck players to the garage: the AI ramps up through each section.
+      const lv = race.player.setup.levels;
+      if (!success && lv.speed + lv.accel + lv.handling + lv.armor < 8 && format !== 'chrono') msgs.push('💡 Tip: upgrade your car in the Garage — rivals get faster through each section');
     } else if (ctx.kind === 'samy') {
       success = place === 1;
       coins = raceCoins(1000, place, 2) * (success ? 2 : 0.3);

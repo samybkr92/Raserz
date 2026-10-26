@@ -35,9 +35,9 @@ export class AIDriver {
     // Rubber banding toward the player keeps the pack together (light in boss races).
     const player = race.player;
     const gap = player.raceDist - k.raceDist;
-    const band = race.cfg.format === 'boss' ? 0.0004 : 0.0009;
-    const diff = 1 + (race.cfg.difficulty ?? 0) * 0.05;
-    k.data.band = THREE.MathUtils.clamp(1 + gap * band, 0.92, 1.1) * diff;
+    const boss = race.cfg.format === 'boss';
+    const diff = boss ? 1 : 1 + (race.cfg.difficulty ?? 0) * 0.03;
+    k.data.band = THREE.MathUtils.clamp(1 + gap * (boss ? 0.0003 : 0.0009), boss ? 0.95 : 0.92, boss ? 1.02 : 1.1) * diff;
 
     // Look ahead along the racing line, dodging hazards.
     const look = 10 + Math.max(k.speed, 0) * 0.5;

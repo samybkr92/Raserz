@@ -17,10 +17,13 @@ export function playerSetup(p: Profile, trackId: string, clsOverride?: PowerClas
 export function aiSetup(driverId: string, cls: PowerClass, trackId: string, ramp = 0.5, boss = false): KartSetup {
   const driver = driverById(driverId);
   const car = carById(driver.carId);
-  const lvl = Math.round(ramp * 4 + (boss ? 1 : 0));
+  // Bosses run 1..4 upgrade levels across a class group (Samy is maxed below).
+  const lvl = boss ? Math.round(1 + ramp * 3) : Math.round(ramp * 3);
   const levels: Record<StatKey, number> = { speed: lvl, accel: lvl, handling: lvl, armor: Math.max(0, lvl - 1) };
-  if (driverId === 'samy') { levels.speed = levels.accel = levels.handling = levels.armor = 5; }
-  const skill = boss ? 1.0 + ramp * 0.03 : 0.93 + ramp * 0.06;
+  // Samy runs 1160 HP: a fully upgraded 1200 HP car (the finale's entry requirement) has the edge on raw pace.
+  if (driverId === 'samy') { levels.speed = levels.accel = levels.handling = levels.armor = 4; }
+  // Bosses beat you on upgrades and racecraft, not a hidden speed bonus (Samy gets a hair extra).
+  const skill = boss ? (driverId === 'samy' ? 1.01 : 1.0) : 0.93 + ramp * 0.04;
   return {
     driver, car, cls, levels, cosmetics: {}, isPlayer: false, harmony: harmony(driver.id, car.id, trackId), skill,
   };

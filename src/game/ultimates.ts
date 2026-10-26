@@ -5,6 +5,7 @@ import type { Race } from './race';
 import { layTrail } from './pods';
 
 const T = ULT_SECONDS;
+export const TIME_STOP_FREEZE = 2;
 
 export function activateUltimate(race: Race, k: Kart): void {
   const ring = (color: number, size: number) => race.emit({ type: 'ring', pos: k.pos.clone(), color, size });
@@ -18,8 +19,9 @@ export function activateUltimate(race: Race, k: Kart): void {
         if (o === k) continue;
         if (o.has('reflect')) { o.fx.get('reflect')!.t = 0; o.addFx('invuln', T); race.emit({ type: 'msg', text: 'SHIELD HELD — NOT FROZEN!', color: '#7fe9ff', kart: o }); }
       }
-      race.timeStop = { by: k, t: T };
-      k.boost(T, 1.1);
+      // The world stays frozen for 2 s of the 5 s ultimate: long enough to swing a race, short enough to answer.
+      race.timeStop = { by: k, t: TIME_STOP_FREEZE };
+      k.boost(TIME_STOP_FREEZE, 1);
       race.emit({ type: 'sfx', name: 'timestop' });
       break;
     }
