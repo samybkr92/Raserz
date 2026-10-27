@@ -10,6 +10,7 @@ import { buildLandmarks } from './landmarks';
 import { buildGrass } from './grass';
 import { buildTrackLights } from './trackLights';
 import { atmosphereFor } from '../data/atmosphere';
+import { buildCity, loadCityMap, type CityView } from './cityView';
 
 const CURB = 1.3;
 
@@ -72,8 +73,8 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
 
   // ---------- curbs + shoulders ----------
   const curbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-  const shoulderKey: SetKey = pal.snow ? 'snow' : track.def.scenery === 'desert' ? 'sand' : track.def.water && track.def.scenery === 'palms' ? 'sand' : 'gravel';
-  const shoulderMat = new THREE.MeshStandardMaterial({ ...(await pbrSet(shoulderKey, 1.2, 2)), color: tint(pal.shoulder, 0.35), roughness: 1 });
+  const shoulderKey: SetKey = track.real ? 'cobble' : pal.snow ? 'snow' : track.def.scenery === 'desert' ? 'sand' : track.def.water && track.def.scenery === 'palms' ? 'sand' : 'gravel';
+  const shoulderMat = new THREE.MeshStandardMaterial({ ...(await pbrSet(shoulderKey, 1.2, 2)), color: track.real ? new THREE.Color(0xd8d0c2) : tint(pal.shoulder, 0.35), roughness: 1 });
   const ca = new THREE.Color(pal.curbA), cb = new THREE.Color(pal.curbB);
   for (const side of [-1, 1]) {
     const inner = (i: number) => side * track.width[i];
@@ -99,10 +100,16 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
     group.add(wall);
   }
 
-  // ---------- terrain ----------
-  const terrain = await buildTerrain(track);
-  group.add(terrain.mesh);
-  if (track.def.water) {
+  // ---------- the real city (real-map circuits) or a generated landscape ----------
+  const cityMap = track.real ? await loadCityMap(track.def.id) : null;
+  let city: CityView | null = null;
+  if (cityMap) {
+    city = await buildCity(track, cityMap, atmo, quality);
+    group.add(city.group);
+  }
+  const terrain = city ? null : await buildTerrain(track);
+  if (terrain) group.add(terrain.mesh);
+  if (terrain && track.def.water) {
     const wmat = new THREE.MeshStandardMaterial({ color: pal.water, roughness: 0.08, metalness: 0.35, normalMap: waterNormal(), transparent: true, opacity: 0.92 });
     wmat.normalMap!.repeat.set(60, 60);
     const wm = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), wmat);
@@ -121,10 +128,11 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
 
   // ---------- scenery ----------
   const rand = seeded(track.def.id.length * 977 + 13);
-  const spots = scatter(track, rand, Math.round(420 * density), 6, 110);
+  const spots = terrain ? scatter(track, rand, Math.round(420 * density), 6, 110) : [];
   const sets = SCENERY_SETS[track.def.scenery];
   const byModel = new Map<string, THREE.Matrix4[]>();
   for (const p of spots) {
+    if (!terrain) break;
     const pick = sets[Math.floor(rand() * sets.length)];
     const s = pick.scale[0] + rand() * (pick.scale[1] - pick.scale[0]);
     const y = terrain.heightAt(p.x, p.z) - 0.05;
@@ -140,9 +148,11 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
     return new THREE.Matrix4().compose(p, q, new THREE.Vector3(scale, scale, scale));
   };
   const side = (k: string, m: THREE.Matrix4) => { if (!byModel.has(k)) byModel.set(k, []); byModel.get(k)!.push(m); };
-  for (const d of [-40, -14, 12]) side('props/grandStandCovered.glb', near(d, -(track.wallAt(track.indexAt(d)) + 9), Math.PI / 2, 9));
-  for (let d = -60; d <= 60; d += 30) side('props/bannerTowerRed.glb', near(d, track.wallAt(track.indexAt(d)) + 3, 0, 5));
-  for (let k = 0; k < 14; k++) {
+  if (!city) {
+    for (const d of [-40, -14, 12]) side('props/grandStandCovered.glb', near(d, -(track.wallAt(track.indexAt(d)) + 9), Math.PI / 2, 9));
+    for (let d = -60; d <= 60; d += 30) side('props/bannerTowerRed.glb', near(d, track.wallAt(track.indexAt(d)) + 3, 0, 5));
+  }
+  for (let k = 0; k < (city ? 0 : 14); k++) {
     const s = (k / 14) * track.length;
     side(track.def.palette.night ? 'props/lightPostModern.glb' : 'props/flagRed.glb', near(s, (k % 2 ? 1 : -1) * (track.wallAt(track.indexAt(s)) + 1.5), 0, track.def.palette.night ? 6 : 4));
     side('props/billboard.glb', near(s + track.length / 28, (k % 2 ? -1 : 1) * (track.wallAt(track.indexAt(s)) + 6), Math.PI / 2, 5));
@@ -152,7 +162,7 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
   // ---------- grass & flowers on green tracks ----------
   let grassTick: ((t: number) => void) | null = null;
   const green = ['palms', 'pines', 'jungle', 'steppe', 'city', 'mediterranean', 'highland', 'savanna'].includes(track.def.scenery) && !pal.snow;
-  if (green) {
+  if (green && terrain) {
     const grassTint = track.def.scenery === 'savanna' ? 0xd8c070 : track.def.scenery === 'steppe' ? 0xc8d080 : 0xffffff;
     const gr = buildGrass(track, terrain.heightAt, Math.round(9000 * density), grassTint);
     group.add(gr.mesh);
@@ -160,16 +170,17 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
   }
 
   // ---------- landmarks ----------
-  group.add(buildLandmarks(track, terrain.heightAt, rand));
+  if (terrain) group.add(buildLandmarks(track, terrain.heightAt, rand));
 
   // ---------- atmosphere: lamps, neon, lanterns, glow pools, wet streaks, god rays ----------
-  const lights = buildTrackLights(track, atmo, quality);
+  const lights = buildTrackLights(track, atmo, quality, !city);
   group.add(lights.group);
 
   return {
     group,
     update(dt, time, cam) {
       lights.update(dt, time, cam);
+      city?.update(dt, time);
       for (const w of water) {
         const n = (w.material as THREE.MeshStandardMaterial).normalMap!;
         n.offset.x = time * 0.004;

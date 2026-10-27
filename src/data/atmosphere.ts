@@ -2,6 +2,7 @@
 // and night lighting. Look: "High-Gloss Premium Toon" — dramatic, glossy, cinematic lighting on
 // bright cartoon worlds.
 import type { Palette } from './tracks';
+import { REAL_TRACKS } from './realTracks';
 
 export type TimeOfDay = 'night' | 'sunset' | 'golden' | 'sunrise' | 'midday' | 'afternoon' | 'dusk' | 'morning' | 'snowday';
 export type SkyKey = 'clear' | 'cloudy' | 'sunset' | 'overcast' | 'night' | 'fire' | 'golden' | 'sunrise' | 'dusk' | 'citynight' | 'streetnight';
@@ -37,6 +38,8 @@ export interface Atmosphere {
   /** Optional sky tint overrides for the procedural sky (night horizon glow etc.). */
   skyTop?: number;
   skyHorizon?: number;
+  /** Painted sky (real-city vistas): the band between horizon and zenith; also lights and reflects the scene. */
+  skyMid?: number;
 }
 
 interface TimeLight {
@@ -63,9 +66,10 @@ const G = (sat: number, contrast: number, warmth: number, vignette: number, bloo
 
 export const ATMOS: Record<string, Atmosphere> = {
   algiers: {
-    time: 'night', sky: 'streetnight', wet: 0.85, weather: ['rain'], lights: ['lanterns', 'lamps'], neon: [0xffb347, 0x3ff2ff, 0x5fe08a], fogFar: 900,
-    vibe: 'Port lanterns, illuminated Kasbah alleys, glowing Maqam Echahid monument lights.',
-    road: 'Rain-slicked cobblestones & wet asphalt with intense neon reflections.', grade: G(1.25, 1.12, 0.05, 0.38, 0.5), skyHorizon: 0x2b2a6a,
+    time: 'sunset', sky: 'sunset', wet: 0.8, weather: ['spray'], lights: ['lamps'], neon: [0xffc27a, 0xffe2b0], fogFar: 1100, flare: true, sunAz: 2.2,
+    procSky: true, skyTop: 0x2a2468, skyMid: 0xe0708e, skyHorizon: 0xffa04e,
+    vibe: 'Algiers Grand Prix at sunset: the harbour front above the port, palms on the promenade, the white city and Maqam Echahid lit on the hill.',
+    road: 'Freshly rained-on asphalt mirroring the sunset and the street lamps.', grade: G(1.22, 1.1, 0.12, 0.3, 0.42),
   },
   marrakech: {
     time: 'sunset', sky: 'fire', wet: 0, weather: ['dust'], lights: ['lanterns'], neon: [0xffa040, 0xff6a3a], fogFar: 1300, flare: true,
@@ -174,7 +178,15 @@ export const ATMOS: Record<string, Atmosphere> = {
   },
 };
 
-export const atmosphereFor = (id: string): Atmosphere => ATMOS[id] ?? ATMOS.dubai;
+/** Real-map cities open up the view: hills, skyline and landmarks kilometres away stay visible. */
+const VISTA = new Map<string, Atmosphere>();
+export const atmosphereFor = (id: string): Atmosphere => {
+  const a = ATMOS[id] ?? ATMOS.dubai;
+  if (!REAL_TRACKS[id]) return a;
+  let v = VISTA.get(id);
+  if (!v) VISTA.set(id, (v = { ...a, fogFar: Math.max(a.fogFar * 3.6, 4200) }));
+  return v;
+};
 export const skyFor = (id: string): SkyKey => atmosphereFor(id).sky;
 export const timeLabel = (id: string): string => TIME[atmosphereFor(id).time].label;
 

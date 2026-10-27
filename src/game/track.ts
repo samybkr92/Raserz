@@ -1,8 +1,9 @@
 // Track runtime: centerline with elevation, jumps, per-sector width/surface, queries, racing line.
 // Pure geometry (no rendering) so it runs in tests too.
 import * as THREE from 'three';
-import type { TrackDef, Surface } from '../data/tracks';
+import type { TrackDef, Surface, Sector } from '../data/tracks';
 import { buildLoop } from '../path';
+import { REAL_TRACKS, type RealTrack } from '../data/realTracks';
 
 export const SAMPLES = 2400;
 export const RUNOFF = 6.5;
@@ -49,7 +50,11 @@ export class Track {
   readonly dist: number[] = [];
   readonly width: number[] = [];
   readonly surfaces: Surface[] = [];
+  /** Named stretches of the lap (real street names on real-map circuits); sectorAt indexes this. */
+  readonly sectors: Sector[];
   readonly sectorAt: number[] = [];
+  /** The real-world circuit this track was built from (absent for generated layouts). */
+  readonly real: RealTrack | null;
   /** Signed curvature (1/m), + = turning right. */
   readonly curvature: number[] = [];
   /** AI racing line lateral offset and target speed. */
@@ -62,32 +67,44 @@ export class Track {
   constructor(def: TrackDef, reverse = false) {
     this.def = def;
     this.reverse = reverse;
-    const maxHalf = Math.max(def.halfWidth, ...def.sectors.map((s) => s.halfWidth ?? 0));
-    const features = trackFeatures(def.id);
-    const shape = (R: number): [number, number][] => {
+    this.real = REAL_TRACKS[def.id] ?? null;
+    this.sectors = this.real ? this.real.sectors.map((s) => ({ at: s.at, name: s.name })) : def.sectors;
+    let loop: THREE.Vector3[];
+    if (this.real) {
+      // Real streets at real scale: only corners tighter than the barriers allow get rounded off.
+      const maxHalf = Math.max(...this.real.half);
       const control: [number, number][] = [];
-      const n = 160;
-      for (let i = 0; i < n; i++) {
-        const th = (i / n) * Math.PI * 2;
-        let r = 1;
-        for (const [k, a, ph] of def.lobes) r += a * Math.sin(k * th + ph);
-        // Peninsulas (hairpins) and dents (tight S-bends).
-        for (const f of features) {
-          let d = th - f.at;
-          while (d > Math.PI) d -= Math.PI * 2;
-          while (d < -Math.PI) d += Math.PI * 2;
-          r += f.amp * Math.exp(-((d / f.width) ** 2));
-        }
-        control.push([Math.cos(th) * R * r, Math.sin(th) * R * r]);
-      }
+      for (let i = 0; i < this.real.path.length; i += 2) control.push([this.real.path[i], this.real.path[i + 1]]);
       if (reverse) control.reverse();
-      return control;
-    };
-    const minR = maxHalf + RUNOFF + 6;
-    let loop = buildLoop(shape(def.radius), SAMPLES, minR);
-    // Scale to the target lap length (~1.9 km).
-    const len0 = loop.reduce((n, p, i) => n + p.distanceTo(loop[(i + 1) % SAMPLES]), 0);
-    loop = buildLoop(shape(def.radius * (TARGET_LENGTH / len0)), SAMPLES, minR);
+      loop = buildLoop(control, SAMPLES, maxHalf + RUNOFF + 6);
+    } else {
+      const maxHalf = Math.max(def.halfWidth, ...def.sectors.map((s) => s.halfWidth ?? 0));
+      const features = trackFeatures(def.id);
+      const shape = (R: number): [number, number][] => {
+        const control: [number, number][] = [];
+        const n = 160;
+        for (let i = 0; i < n; i++) {
+          const th = (i / n) * Math.PI * 2;
+          let r = 1;
+          for (const [k, a, ph] of def.lobes) r += a * Math.sin(k * th + ph);
+          // Peninsulas (hairpins) and dents (tight S-bends).
+          for (const f of features) {
+            let d = th - f.at;
+            while (d > Math.PI) d -= Math.PI * 2;
+            while (d < -Math.PI) d += Math.PI * 2;
+            r += f.amp * Math.exp(-((d / f.width) ** 2));
+          }
+          control.push([Math.cos(th) * R * r, Math.sin(th) * R * r]);
+        }
+        if (reverse) control.reverse();
+        return control;
+      };
+      const minR = maxHalf + RUNOFF + 6;
+      loop = buildLoop(shape(def.radius), SAMPLES, minR);
+      // Scale to the target lap length (~1.9 km).
+      const len0 = loop.reduce((n, p, i) => n + p.distanceTo(loop[(i + 1) % SAMPLES]), 0);
+      loop = buildLoop(shape(def.radius * (TARGET_LENGTH / len0)), SAMPLES, minR);
+    }
 
     // Start on the straightest stretch so the grid and gantry sit on a straight.
     const turn = (i: number) => {
@@ -127,8 +144,56 @@ export class Track {
     }
   }
 
+  /** For each lap sample, the nearest sample of the real street path (windowed walk so close stretches never swap). */
+  private realIndex(): number[] {
+    const path = this.real!.path;
+    const n = path.length / 2;
+    const near = (i: number, from: number, span: number) => {
+      const p = this.points[i];
+      let best = from, bestD = Infinity;
+      for (let k = -span; k <= span; k++) {
+        const j = (((from + k) % n) + n) % n;
+        const d = (path[j * 2] - p.x) ** 2 + (path[j * 2 + 1] - p.z) ** 2;
+        if (d < bestD) { bestD = d; best = j; }
+      }
+      return best;
+    };
+    const out: number[] = [];
+    let j = near(0, 0, n);
+    for (let i = 0; i < SAMPLES; i++) out.push((j = near(i, j, 12)));
+    return out;
+  }
+
   private buildProfile(): void {
     const { def, length: L } = this;
+    if (this.real) {
+      const r = this.real;
+      const idx = this.realIndex();
+      const n = r.elev.length;
+      const order = r.sectors.map((s, i) => ({ at: s.at, i })).sort((a, b) => a.at - b.at);
+      const rawW: number[] = [];
+      for (let i = 0; i < SAMPLES; i++) {
+        const j = idx[i];
+        this.points[i].y = r.elev[j];
+        rawW.push(r.half[j]);
+        // Weather surfaces (snow, wet, sand) cover the asphalt; cobbles and dirt stay what the street is.
+        const real = r.surface[j];
+        this.surfaces.push(real === 'asphalt' && ['snow', 'wet', 'sand'].includes(def.surface) ? def.surface : real);
+        const f = j / n;
+        let cur = order.length ? order[order.length - 1].i : 0;
+        for (const o of order) if (f >= o.at) cur = o.i;
+        this.sectorAt.push(cur);
+      }
+      const win = Math.round(30 / (L / SAMPLES));
+      for (let i = 0; i < SAMPLES; i++) {
+        let sum = 0;
+        for (let k = -win; k <= win; k++) sum += rawW[(i + k + SAMPLES) % SAMPLES];
+        this.width.push(sum / (win * 2 + 1));
+      }
+      this.jumpsS.push(...def.jumps.map((jf) => (this.reverse ? (1 - jf) : jf) * L));
+      this.addJumps();
+      return;
+    }
     const fracs = def.sectors.map((s) => (this.reverse ? (1 - s.at) % 1 : s.at));
     // Sector lookup by lap fraction (reversed tracks mirror the fractions).
     const order = def.sectors.map((s, i) => ({ s, at: fracs[i], i })).sort((a, b) => a.at - b.at);
@@ -161,7 +226,12 @@ export class Track {
       for (let k = -win; k <= win; k++) sum += rawW[(i + k + SAMPLES) % SAMPLES];
       this.width.push(sum / (win * 2 + 1));
     }
-    // Kicker ramps: a short climb then a sharp drop, so cars launch off the lip.
+    this.addJumps();
+  }
+
+  /** Kicker ramps: a short climb then a sharp drop, so cars launch off the lip. */
+  private addJumps(): void {
+    const L = this.length;
     for (const js of this.jumpsS) {
       for (let i = 0; i < SAMPLES; i++) {
         let d = this.dist[i] - js;

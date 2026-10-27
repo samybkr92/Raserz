@@ -33,7 +33,7 @@ function beside(track: Track, s: number, side: number, off: number): { p: THREE.
 }
 
 function sectorRange(track: Track, name: string): [number, number] {
-  const idx = track.def.sectors.findIndex((s) => s.name === name);
+  const idx = track.sectors.findIndex((s) => s.name === name);
   let a = -1, b = -1;
   for (let i = 0; i < track.sectorAt.length; i++) if (track.sectorAt[i] === idx) { if (a < 0) a = track.dist[i]; b = track.dist[i]; }
   return a < 0 ? [0, track.length * 0.3] : [a, b];
@@ -553,5 +553,173 @@ export function buildLandmarks(track: Track, h: HeightFn, rand: Rand): THREE.Gro
     }
   }
   g.userData.animate = (t: number) => g.traverse((o) => { if (o.userData.spin) o.rotation.z = t * o.userData.spin; });
+  return g;
+}
+
+// ---------- real-scale landmarks for real-map cities ----------
+
+/** Scale a model so it stands `height` metres tall with its base at y = 0. */
+function fit(o: THREE.Object3D, height: number): THREE.Group {
+  const box = new THREE.Box3().setFromObject(o);
+  const k = height / Math.max(box.max.y - box.min.y, 1e-3);
+  o.scale.multiplyScalar(k);
+  o.position.y -= box.min.y * k;
+  const g = new THREE.Group();
+  g.add(o);
+  return g;
+}
+
+function londonEye(): THREE.Group {
+  const g = new THREE.Group();
+  const white = mat(0xf2f4f8, { rough: 0.35, metal: 0.6 });
+  const wheel = new THREE.Group();
+  wheel.position.y = 70;
+  wheel.add(mesh(new THREE.TorusGeometry(60, 0.9, 8, 96), white));
+  wheel.add(mesh(new THREE.TorusGeometry(56, 0.5, 6, 96), white));
+  for (let k = 0; k < 32; k++) {
+    const a = (k / 32) * Math.PI * 2;
+    const spoke = mesh(new THREE.CylinderGeometry(0.12, 0.12, 58, 4), white, Math.cos(a) * 29, Math.sin(a) * 29, 0);
+    spoke.rotation.z = a - Math.PI / 2;
+    wheel.add(spoke);
+    const pod = mesh(new THREE.SphereGeometry(2.2, 12, 8), mat(0xcfe6ff, { rough: 0.1, metal: 0.3, emissive: 0x8fb8ff, ei: 0.25 }), Math.cos(a) * 62.5, Math.sin(a) * 62.5, 0);
+    pod.scale.set(1, 0.7, 1.5);
+    wheel.add(pod);
+  }
+  wheel.add(mesh(new THREE.CylinderGeometry(3, 3, 6, 16), white).rotateX(Math.PI / 2));
+  wheel.userData.spin = 0.02;
+  g.add(wheel);
+  for (const s of [-1, 1]) {
+    const leg = mesh(new THREE.CylinderGeometry(0.9, 1.4, 76, 8), white, 0, 35, s * 10);
+    leg.rotation.x = s * 0.28;
+    g.add(leg);
+  }
+  return g;
+}
+
+function koutoubia(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xc9875a, { rough: 0.95 });
+  g.add(mesh(new THREE.BoxGeometry(12.8, 69, 12.8), stone, 0, 34.5, 0));
+  for (let i = 0; i < 4; i++) for (let k = -2; k <= 2; k++) {
+    const m = mesh(new THREE.BoxGeometry(1.4, 2, 1.4), stone);
+    const a = (i / 4) * Math.PI * 2;
+    m.position.set(Math.cos(a) * 6 + Math.sin(a) * k * 2.6, 70, Math.sin(a) * 6 - Math.cos(a) * k * 2.6);
+    g.add(m);
+  }
+  g.add(mesh(new THREE.BoxGeometry(6.5, 10, 6.5), stone, 0, 75, 0));
+  g.add(mesh(new THREE.SphereGeometry(3.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x2f8a5a, { rough: 0.5 }), 0, 80, 0));
+  const gold = mat(0xffc93a, { rough: 0.25, metal: 0.9 });
+  for (const [y, r] of [[85, 1.4], [87.5, 1.1], [89.5, 0.8]] as const) g.add(mesh(new THREE.SphereGeometry(r, 12, 8), gold, 0, y, 0));
+  return g;
+}
+
+function minaret(h: number, color: number, cap: number): THREE.Group {
+  const g = new THREE.Group();
+  const m = mat(color, { rough: 0.85 });
+  g.add(mesh(new THREE.CylinderGeometry(2.2, 2.4, h, 8), m, 0, h / 2, 0));
+  g.add(mesh(new THREE.CylinderGeometry(3.2, 2.4, 1.2, 8), m, 0, h * 0.82, 0));
+  g.add(mesh(new THREE.CylinderGeometry(1.8, 2.2, h * 0.14, 8), m, 0, h + h * 0.07, 0));
+  g.add(mesh(new THREE.ConeGeometry(2.1, h * 0.16, 8), mat(cap, { rough: 0.4 }), 0, h * 1.22, 0));
+  return g;
+}
+
+function burjKhalifa(): THREE.Group {
+  const g = new THREE.Group();
+  const glass = mat(0xc4d4e2, { rough: 0.12, metal: 0.85 });
+  let y = 0;
+  const tiers = 14;
+  for (let i = 0; i < tiers; i++) {
+    const h = 44, r = 34 * (1 - i / (tiers + 2));
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2;
+      const wing = mesh(new THREE.CylinderGeometry(r * 0.42, r * 0.45, h, 6), glass, Math.cos(a) * r * 0.45, y + h / 2, Math.sin(a) * r * 0.45);
+      g.add(wing);
+    }
+    g.add(mesh(new THREE.CylinderGeometry(r * 0.38, r * 0.4, h, 6), glass, 0, y + h / 2, 0));
+    y += h;
+  }
+  g.add(mesh(new THREE.CylinderGeometry(0.8, 4, 828 - y, 6), glass, 0, y + (828 - y) / 2, 0));
+  return g;
+}
+
+function faisaliah(): THREE.Group {
+  const g = new THREE.Group();
+  const glass = mat(0x8fb0c8, { rough: 0.15, metal: 0.8 });
+  const frame = mesh(new THREE.CylinderGeometry(1.2, 30, 267, 4), glass, 0, 133.5, 0);
+  frame.rotation.y = Math.PI / 4;
+  g.add(frame);
+  g.add(mesh(new THREE.SphereGeometry(12, 24, 16), mat(0xffcc55, { rough: 0.2, metal: 0.9, emissive: 0xffaa33, ei: 0.25 }), 0, 200, 0));
+  return g;
+}
+
+function sphinx(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xd6b07a, { rough: 0.95 });
+  g.add(mesh(new THREE.BoxGeometry(14, 10, 50), stone, 0, 5, 6));
+  g.add(mesh(new THREE.BoxGeometry(12, 9, 10), stone, 0, 14, -16));
+  g.add(mesh(new THREE.BoxGeometry(9, 9, 8), stone, 0, 19, -20));
+  for (const x of [-4.5, 4.5]) g.add(mesh(new THREE.BoxGeometry(4, 3, 18), stone, x, 1.5, -26));
+  return g;
+}
+
+function christStatue(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xe8e6e0, { rough: 0.7, emissive: 0xfff2d8, ei: 0.15 });
+  g.add(mesh(new THREE.BoxGeometry(8, 8, 8), stone, 0, 4, 0));
+  g.add(mesh(new THREE.CylinderGeometry(2.4, 3.6, 24, 10), stone, 0, 20, 0));
+  g.add(mesh(new THREE.BoxGeometry(28, 2.6, 2.4), stone, 0, 30, 0));
+  g.add(mesh(new THREE.SphereGeometry(1.8, 12, 10), stone, 0, 34, 0));
+  return g;
+}
+
+function route66(): THREE.Group {
+  const g = new THREE.Group();
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#fbf6ea'; x.beginPath(); x.moveTo(20, 30); x.lineTo(236, 30); x.quadraticCurveTo(250, 160, 128, 240); x.quadraticCurveTo(6, 160, 20, 30); x.fill();
+  x.lineWidth = 10; x.strokeStyle = '#1a1426'; x.stroke();
+  x.fillStyle = '#1a1426'; x.textAlign = 'center'; x.font = '900 40px system-ui'; x.fillText('ROUTE', 128, 92); x.font = '900 96px system-ui'; x.fillText('66', 128, 190);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  g.add(mesh(new THREE.CylinderGeometry(0.4, 0.4, 14, 8), mat(0x6a6a72, { metal: 0.6 }), 0, 7, 0));
+  const sign = mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshStandardMaterial({ map: t, transparent: true, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.2 }), 0, 17, 0);
+  g.add(sign);
+  return g;
+}
+
+/** Iconic landmark at real scale (null where the real terrain or real buildings already show it). */
+export function cityLandmark(name: string, rand: Rand): { obj: THREE.Object3D; clear: number } | null {
+  void rand;
+  switch (name) {
+    case 'maqam-echahid': return { obj: fit(maqamEchahid(), 92), clear: 45 };
+    case 'ketchaoua': { const g = new THREE.Group(); for (const x of [-14, 14]) { const m = minaret(30, 0xf6f2ea, 0x2f8a5a); m.position.x = x; g.add(m); } return { obj: g, clear: 0 }; }
+    case 'tokyo-tower': return { obj: fit(tower(80, 0xff4a2b, 5), 333), clear: 55 };
+    case 'big-ben': return { obj: fit(clockTower(), 96), clear: 14 };
+    case 'london-eye': return { obj: londonEye(), clear: 30 };
+    case 'koutoubia': return { obj: koutoubia(), clear: 12 };
+    case 'olympic-tower': return { obj: fit(needleTower(), 291), clear: 20 };
+    case 'kingdom-centre': return { obj: fit(archTower(), 302), clear: 50 };
+    case 'al-faisaliah': return { obj: faisaliah(), clear: 40 };
+    case 'fasil-ghebbi': return { obj: fit(castle(), 32), clear: 45 };
+    case 'corcovado': return { obj: christStatue(), clear: 0 };
+    case 'eiffel-tower': return { obj: fit(tower(80, 0x7a6450, 4), 330), clear: 70 };
+    case 'burj-khalifa': return { obj: burjKhalifa(), clear: 70 };
+    case 'route-66': return { obj: route66(), clear: 0 };
+    case 'colosseum': return { obj: fit(colosseum(), 48), clear: 110 };
+    case 'great-pyramid': return { obj: fit(pyramid(100), 139), clear: 140 };
+    case 'sphinx': return { obj: sphinx(), clear: 40 };
+    default: return null;
+  }
+}
+
+/** Port dressing: a row of gantry cranes and stacked shipping containers. */
+export function portCranes(count: number): THREE.Group {
+  const g = new THREE.Group();
+  for (let k = 0; k < count; k++) {
+    const c = fit(crane(), 52);
+    c.position.x = k * 34;
+    g.add(c);
+  }
   return g;
 }

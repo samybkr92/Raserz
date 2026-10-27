@@ -108,7 +108,7 @@ function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.M
 
 const glowMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
 
-export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | 'medium' | 'high'): TrackLights {
+export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | 'medium' | 'high', lampPosts = true): TrackLights {
   const group = new THREE.Group();
   group.name = 'atmo-lights';
   const sources: Source[] = [];
@@ -152,9 +152,12 @@ export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | '
       headCol.push(color.clone().multiplyScalar(2.2));
       shine(s, sideSign * (wall - 1.5), 7.6, color, 1, 6.5);
     }
-    const postMesh = instanced(new THREE.CylinderGeometry(0.16, 0.22, 8, 8), new THREE.MeshStandardMaterial({ color: 0x2a2f3a, metalness: 0.7, roughness: 0.35 }), posts);
-    const headMesh = instanced(new THREE.BoxGeometry(0.6, 0.25, 2.6), glowMat(), heads, headCol);
-    for (const m of [postMesh, headMesh]) if (m) group.add(m);
+    // Real cities place their own (ornate) lamp models; the glow pools and reflections stay.
+    if (lampPosts) {
+      const postMesh = instanced(new THREE.CylinderGeometry(0.16, 0.22, 8, 8), new THREE.MeshStandardMaterial({ color: 0x2a2f3a, metalness: 0.7, roughness: 0.35 }), posts);
+      const headMesh = instanced(new THREE.BoxGeometry(0.6, 0.25, 2.6), glowMat(), heads, headCol);
+      for (const m of [postMesh, headMesh]) if (m) group.add(m);
+    }
   }
 
   // ---------- overhead tunnel gantries (Autobahn) ----------

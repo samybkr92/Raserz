@@ -17,7 +17,8 @@ export function buildLoop(control: [number, number][], samples: number, minRadiu
   const curve = new THREE.CatmullRomCurve3(control.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
   let pts = curve.getSpacedPoints(samples).slice(0, samples);
   // Relax, re-space, and repeat: re-spacing can tighten a corner again.
-  for (let pass = 0; pass < 4; pass++) {
+  // Real street corners can need several rounds (tight S-bends); generated layouts settle in one or two.
+  for (let pass = 0; pass < 12; pass++) {
     pts = relax(pts, minRadius * (1 + pass * 0.04));
     const relaxed = new THREE.CatmullRomCurve3(pts.filter((_, i) => i % 3 === 0), true, 'centripetal');
     pts = relaxed.getSpacedPoints(samples).slice(0, samples);

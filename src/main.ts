@@ -399,7 +399,7 @@ class Game implements GameApi {
     this.stage.setHaze(true);
     const atmo = atmosphereFor(cfg.track.id);
     const warm = ['sunset', 'golden', 'sunrise'].includes(atmo.time);
-    await this.stage.setSky(skyFor(cfg.track.id), !cfg.track.palette.night && !atmo.procSky, !!cfg.track.palette.night, warm, atmo.procSky ? 0.55 : 1);
+    if (!atmo.skyMid) await this.stage.setSky(skyFor(cfg.track.id), !cfg.track.palette.night && !atmo.procSky, !!cfg.track.palette.night, warm, atmo.procSky ? 0.55 : 1);
     this.stage.setContent(view.group);
     this.hud.bind(race);
     this.hud.show(true);

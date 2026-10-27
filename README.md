@@ -73,12 +73,17 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
 | `src/gfx/` | Renderer, track/terrain/landmarks, karts, effects, menu showrooms |
 | `src/ui/` | HUD, menus, focus navigation |
 | `src/net/` | Online rooms (PeerJS) and the race snapshot/control wire format |
-| `tools/blender/` | Headless Blender script to normalise/optimise custom GLB models |
+| `tools/maps/bake.py` | Real-world circuits: finds (or routes through chosen waypoints) a loop of real streets per city and bakes city data (`public/maps/`, `src/data/realTracks.ts`) |
+| `tools/blender/` | Headless Blender: hero props (`props.py`), the buggy + driver (`buggy.py`), per-city facade kits rendered to atlases (`facades.py`) and the real buildings rebuilt with them (`city.py`) |
 | `tests/` | Logic, every pod/ultimate, every track and mode simulated |
 
 ## Assets & licences
 
-- 3D models: Kenney (CC0) — `public/models/LICENSES.txt` (placeholders until custom art).
+- Maps: streets, buildings, land use and trees © OpenStreetMap contributors (ODbL), via the Overture Maps
+  Foundation release 2026-10-21.0; elevation from AWS Terrain Tiles (Mapzen terrarium). Baked by `tools/maps/bake.py`.
+- Buggy, driver, palms, boats, lamps, port cranes, containers, spectators, Maqam Echahid and the facade kits:
+  modelled for this game in Blender (`tools/blender/`).
+- Remaining 3D props: Kenney (CC0) — `public/models/LICENSES.txt`.
 - Textures & HDRI skies: Poly Haven (CC0) — `public/env/LICENSE.txt`.
 
 ## Deploy (free)

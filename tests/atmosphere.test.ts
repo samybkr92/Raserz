@@ -4,7 +4,7 @@ import { TRACKS } from '../src/data/tracks';
 import { ATMOS, TIME, atmosphereFor } from '../src/data/atmosphere';
 
 const SPEC: Record<string, string> = {
-  algiers: 'night', marrakech: 'sunset', riyadh: 'night', dubai: 'midday', pharaohs: 'sunset', cape: 'golden', simien: 'sunrise',
+  algiers: 'sunset', marrakech: 'sunset', riyadh: 'night', dubai: 'midday', pharaohs: 'sunset', cape: 'golden', simien: 'sunrise',
   tokyo: 'night', 'great-wall': 'sunset', steppe: 'afternoon', outback: 'midday', autobahn: 'dusk', london: 'night', riviera: 'sunset',
   colosseum: 'midday', santorini: 'golden', 'costa-brava': 'sunset', rocky: 'snowday', 'grand-canyon': 'night', fiesta: 'night',
   rio: 'midday', jungle: 'morning',

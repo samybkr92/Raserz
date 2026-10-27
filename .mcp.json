@@ -1,0 +1,38 @@
+{
+  "mcpServers": {
+    "3d-assets": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "threenative-asset-mcp@0.14.0"
+      ],
+      "env": {
+        "ASSET_DOWNLOAD_DIR": "./assets/imports",
+        "ASSET_ENABLE_KENNEY": "1",
+        "THREENATIVE_TOOLCHAIN_AUTOINSTALL": "0",
+        "FAB_CURL_IMPERSONATE": "0"
+      }
+    },
+    "blender": {
+      "type": "stdio",
+      "command": "./tools/blender/mcp-server.sh",
+      "args": [],
+      "env": {
+        "DISABLE_TELEMETRY": "true",
+        "BLENDER_MCP_DISABLE_TELEMETRY": "true"
+      }
+    },
+    "meshy": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@meshy-ai/meshy-mcp-server@0.6.6"
+      ],
+      "env": {
+        "MESHY_API_KEY": "${MESHY_API_KEY}"
+      }
+    }
+  }
+}

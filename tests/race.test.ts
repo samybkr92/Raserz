@@ -96,10 +96,11 @@ describe('race engine', () => {
       expect(ai.think(1 / 60).ult).toBe(true); }
     // 3. Final lap, trailing, inside the Kasbah sector.
     { const { race, samy, ai, t } = make();
-      const kasbah = t.def.sectors.findIndex((x) => x.name === 'Kasbah');
-      const sIn = t.dist[t.sectorAt.findIndex((x, i) => x === kasbah && i > 0)] + 40;
+      const kasbah = t.sectors.findIndex((x) => x.name === 'Kasbah');
+      // Real-street Algiers has no "Kasbah" sector: Samy then uses the middle of the lap.
+      const sIn = kasbah >= 0 ? t.dist[t.sectorAt.findIndex((x, i) => x === kasbah && i > 0)] + 40 : t.length * 0.5;
       at(race, samy, sIn); at(race, race.player, sIn + 120);
-      samy.raceDist += t.length; race.player.raceDist += t.length;
+      samy.raceDist = t.length + sIn; race.player.raceDist = t.length + sIn + 120;
       expect(ai.think(1 / 60).ult).toBe(true); }
   }, 120000);
 

@@ -146,7 +146,7 @@ export class AIDriver {
     if (finalLap) {
       const straight = Math.abs(t.curvature[t.indexAt(k.hit.s + 30)]) < 0.006;
       if (gap > 0 && gap < 10 && lapFrac > 0.82 && straight) return true; // leading: break the slipstream
-      const kasbah = t.def.sectors.findIndex((s) => s.name === 'Kasbah');
+      const kasbah = t.sectors.findIndex((s) => s.name === 'Kasbah');
       const sector = t.sectorAt[k.hit.index];
       if (gap < 0 && (kasbah < 0 ? lapFrac > 0.4 && lapFrac < 0.7 : sector === kasbah)) return true; // trailing: freeze them in the S-bends
       return false;

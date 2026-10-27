@@ -2,3 +2,7 @@ node_modules/
 dist/
 *.log
 .DS_Store
+tools/maps/cache/
+assets/imports/
+public/models/city/kit/_tiles/
+__pycache__/

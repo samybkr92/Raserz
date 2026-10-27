@@ -20,8 +20,13 @@ function setup(playerId = 'teko', others = ['rook', 'mila', 'ox']) {
   const [p, ahead, behind, side] = race.karts.slice().sort((a, b) => Number(b.isPlayer) - Number(a.isPlayer));
   // Put everyone on a straight away from the start line, all moving.
   const t = race.track;
-  let s0 = 300;
-  for (let s = 250; s < t.length - 300; s += 10) { const c = Math.abs(t.curvature[t.indexAt(s)]) + Math.abs(t.curvature[t.indexAt(s + 40)]); if (c < 0.004) { s0 = s; break; } }
+  // The straightest 100 m stretch (real street circuits have few long straights).
+  let s0 = 300, best = Infinity;
+  for (let s = 250; s < t.length - 300; s += 10) {
+    let c = 0;
+    for (let d = -30; d <= 70; d += 5) c += Math.abs(t.curvature[t.indexAt(s + d)]);
+    if (c < best) { best = c; s0 = s; }
+  }
   const put = (k: Kart, s: number, lat: number) => { k.placeAt(t, s, lat); k.raceDist = s; k.vel.copy(k.forward).multiplyScalar(18); };
   put(p, s0, -2); put(ahead, s0 + 28, -2); put(behind, s0 - 16, -2); put(side, s0, 3);
   race.updateStandings();

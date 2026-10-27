@@ -99,18 +99,42 @@ export class Stage {
       uniforms: {
         top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunColor: { value: new THREE.Color() },
         sunDir: { value: this.sunDir }, night: { value: 0 },
+        // Painted sunset (real-city vistas): a mid band, painterly clouds lit by the low sun.
+        painted: { value: 0 }, mid: { value: new THREE.Color() }, cloudLit: { value: new THREE.Color(0xffb27a) }, cloudShade: { value: new THREE.Color(0x6a4a8a) },
       },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `
         uniform vec3 top; uniform vec3 horizon; uniform vec3 sunColor; uniform vec3 sunDir; uniform float night; varying vec3 vDir;
+        uniform float painted; uniform vec3 mid; uniform vec3 cloudLit; uniform vec3 cloudShade;
         float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164))) * 43758.5453); }
+        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+        float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n2(p); p *= 2.03; a *= 0.5; } return s; }
         void main(){
           vec3 d = normalize(vDir);
           float h = clamp(d.y, -0.2, 1.0);
           vec3 c = mix(horizon, top, pow(max(h, 0.0), 0.5));
+          if (painted > 0.5) {
+            // Horizon orange -> pink band -> deep indigo zenith, warmer towards the sun.
+            float sw = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(sunDir.x, 0.0, sunDir.z))), 0.0), 2.0);
+            vec3 hz = mix(horizon * 0.9, horizon * 1.15, sw);
+            c = mix(hz, mid, smoothstep(0.0, 0.22, h));
+            c = mix(c, top, smoothstep(0.18, 0.75, h));
+            // Painted cloud bands on a flat sky plane, lit pink-orange from the sun side.
+            if (d.y > 0.0) {
+              vec2 uv = d.xz / (d.y + 0.12) * 1.6;
+              float cl = fbm(uv * vec2(0.9, 2.4) + vec2(3.1, 1.7));
+              float m = smoothstep(0.52, 0.72, cl) * smoothstep(0.0, 0.08, d.y) * (1.0 - smoothstep(0.55, 0.9, d.y));
+              float lit = clamp(0.35 + 0.65 * fbm(uv * 2.2 + 7.0) + sw * 0.5, 0.0, 1.3);
+              vec3 cc = mix(cloudShade, cloudLit, lit);
+              c = mix(c, cc, m * 0.92);
+            }
+          }
           c = mix(c, horizon * 0.8, smoothstep(0.0, -0.2, h));
           float s = max(dot(d, sunDir), 0.0);
           c += sunColor * (smoothstep(0.9985, 0.9995, s) * 2.0 + pow(s, 32.0) * 0.4 + pow(s, 4.0) * 0.08);
+          if (painted > 0.5) c += vec3(1.0, 0.85, 0.55) * smoothstep(0.9965, 0.9985, s) * 3.0 + sunColor * pow(s, 90.0) * 1.2;
           // Low sun: a wide warm glow hugging the horizon (sunsets, golden hour, dusk).
           float low = 1.0 - smoothstep(0.05, 0.35, sunDir.y);
           c += sunColor * low * pow(s, 6.0) * 0.55 * (1.0 - smoothstep(0.0, 0.45, max(d.y, 0.0)));
@@ -198,8 +222,15 @@ export class Stage {
     this.skyMat.uniforms.horizon.value.setHex(p.skyHorizon);
     this.skyMat.uniforms.sunColor.value.setHex(p.sun);
     this.skyMat.uniforms.night.value = p.night ? 1 : 0;
+    const painted = !!a?.skyMid;
+    this.skyMat.uniforms.painted.value = painted ? 1 : 0;
+    if (a?.skyMid) this.skyMat.uniforms.mid.value.setHex(a.skyMid);
     const far = a?.fogFar ?? (p.rain ? 700 : 1300);
     this.scene.fog = new THREE.Fog(p.fog, far * 0.16, far);
+    // Real cities are seen to the horizon.
+    this.camera.far = far > 2000 ? far * 4 : 3000;
+    this.camera.updateProjectionMatrix();
+    this.sky.scale.setScalar(far > 2000 ? (far * 3.6) / 2400 : 1);
     this.scene.background = new THREE.Color(p.skyHorizon);
     this.sun.color.setHex(p.sun);
     this.sun.intensity = p.sunIntensity;
@@ -207,7 +238,7 @@ export class Stage {
     this.hemi.groundColor.setHex(p.night ? 0x4a3a8a : p.ground);
     this.hemi.intensity = p.hemi ?? (p.night ? 2.6 : 1.1);
     this.renderer.toneMappingExposure = p.exposure ?? (p.night ? 1.45 : 1.0);
-    this.clouds.visible = !p.night && !!a; // studio scenes (no atmosphere) are indoors
+    this.clouds.visible = !p.night && !!a && !painted; // studio scenes (no atmosphere) are indoors; painted skies have their own
     const g = a?.grade;
     Object.assign(this.gradeU, g ? { sat: g.sat, contrast: g.contrast, warmth: g.warmth, vignette: g.vignette, bloom: g.bloom } : { sat: 1.12, contrast: 1.04, warmth: 0, vignette: 0.22, bloom: 0.32 });
     this.gradeU.haze = a?.heatHaze ? 1 : 0;

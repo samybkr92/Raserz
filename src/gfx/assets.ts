@@ -1,11 +1,14 @@
 // GLB loading, caching, palette recolouring and instancing helpers.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-const loader = new GLTFLoader();
-const cache = new Map<string, Promise<GLTF>>();
 const base = import.meta.env.BASE_URL ?? './';
+const loader = new GLTFLoader();
+// Real-city building sets are Draco-compressed.
+loader.setDRACOLoader(new DRACOLoader().setDecoderPath(base + 'draco/'));
+const cache = new Map<string, Promise<GLTF>>();
 
 export function loadGLB(path: string): Promise<GLTF> {
   let p = cache.get(path);
@@ -36,7 +39,7 @@ export function cloneScene(g: GLTF): THREE.Object3D {
   return SkeletonUtils.clone(g.scene);
 }
 
-export const CAR_BODIES = ['race', 'race-future', 'hatchback-sports', 'sedan-sports', 'suv', 'suv-luxury', 'police', 'taxi', 'truck', 'delivery', 'van', 'firetruck', 'ambulance', 'kart-oobi', 'kart-oodi', 'kart-ooli', 'kart-oopi', 'kart-oozi'];
+export const CAR_BODIES = ['buggy'];
 export const CHARACTERS = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((x) => [`character-male-${x}`, `character-female-${x}`]);
 
 export async function preloadCore(onProgress?: (f: number) => void): Promise<void> {

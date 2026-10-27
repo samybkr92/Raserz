@@ -72,7 +72,10 @@ export class KartView {
     const model = cloneScene(gltf);
     const finish = cosmetics.finish ? cosmeticById(cosmetics.finish) : null;
     const paint = finish?.look.paint !== undefined ? Number(finish.look.paint) : driver.colors.paint;
-    recolorBody(model, paint, car.body);
+    // Blender-built buggies carry named materials (paint, accent, helmet, suit) for the driver's colours.
+    let named = false;
+    model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'paint') named = true; });
+    if (!named) recolorBody(model, paint, car.body);
     // Scale: karts ~3.3 m long, cars ~4.2 m.
     const box = new THREE.Box3().setFromObject(model);
     const len = box.max.z - box.min.z;
@@ -86,6 +89,28 @@ export class KartView {
       if (/^wheel/.test(o.name)) { o.rotation.order = 'YXZ'; this.wheels.push({ node: o, front: /front/.test(o.name) }); }
       if (o.name === 'character') { this.driverSeat = o; o.visible = false; }
       const m = o as THREE.Mesh;
+      if (named && m.isMesh) {
+        const src = m.material as THREE.MeshStandardMaterial;
+        const tone: Record<string, number> = { paint, accent: driver.colors.accent, helmet: driver.colors.accent };
+        if (src.name in tone) {
+          // Candy paint under a mirror clear-coat.
+          const mat = new THREE.MeshPhysicalMaterial({ color: tone[src.name], roughness: 0.28, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.35 });
+          if (finish && src.name === 'paint') {
+            mat.roughness = Number(finish.look.roughness ?? mat.roughness);
+            mat.metalness = Number(finish.look.metalness ?? mat.metalness);
+            if (mat.roughness > 0.6) { mat.clearcoat = 0.15; mat.clearcoatRoughness = 0.5; }
+            if (finish.look.emissive) { mat.emissive = new THREE.Color(driver.colors.glow); mat.emissiveIntensity = Number(finish.look.emissive) * 0.5; mat.userData.keepEmissive = true; }
+          }
+          addRim(mat, new THREE.Color(driver.colors.accent).lerp(new THREE.Color(0xffffff), 0.5), 0.3);
+          m.material = mat;
+          this.bodyMats.push(mat);
+        } else if (src.name === 'suit') {
+          m.material = new THREE.MeshStandardMaterial({ color: paint, roughness: 0.7 });
+        } else {
+          src.envMapIntensity = 1.2;
+        }
+        return;
+      }
       if (m.isMesh && !/wheel/.test(m.name + m.parent?.name)) {
         const src = m.material as THREE.MeshStandardMaterial;
         // High-gloss premium paint: candy base under a mirror clear-coat that catches sky and neon.
