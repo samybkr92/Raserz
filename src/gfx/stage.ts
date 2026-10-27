@@ -354,19 +354,19 @@ export class Stage {
     this.place(center, 0.016);
   }
 
-  /** Landing-page camera: slow cinematic arcs around the car; `shift` keeps the car right of centre. */
-  sweep(time: number, c: THREE.Vector3, shift: boolean): void {
-    const a = time * 0.16 + Math.sin(time * 0.07) * 0.9;
-    const r = 7.4 + Math.sin(time * 0.21) * 1.4;
-    const h = 0.8 + (0.5 + 0.5 * Math.sin(time * 0.13 + 1)) * 2.0;
-    this.camera.position.set(c.x + Math.sin(a) * r, c.y + h, c.z + Math.cos(a) * r);
-    const look = new THREE.Vector3(c.x, c.y + 0.9, c.z);
+  /** Workshop camera: slow drifts across the front three-quarter view, kept inside the room; `shift` moves the car right of centre. */
+  workshopCam(time: number, c: THREE.Vector3, shift: number, wide = false): void {
+    const a = wide ? 0.2 + Math.sin(time * 0.09) * 0.25 : 0.62 + Math.sin(time * 0.09) * 0.42;
+    const r = (wide ? 7.8 : 6.4) + Math.sin(time * 0.13) * 0.7;
+    const h = (wide ? 1.9 : 1.2) + (0.5 + 0.5 * Math.sin(time * 0.11 + 1)) * 1.1;
+    this.camera.position.set(c.x + Math.sin(a) * r, h, c.z + Math.cos(a) * r);
+    const look = new THREE.Vector3(c.x, c.y, c.z);
     if (shift && this.camera.aspect > 1.2) {
       const right = new THREE.Vector3().subVectors(look, this.camera.position).cross(new THREE.Vector3(0, 1, 0)).normalize();
-      look.addScaledVector(right, -r * 0.26);
+      look.addScaledVector(right, -r * shift);
     }
     this.camera.lookAt(look);
-    this.camera.fov = 44 + Math.sin(time * 0.17) * 4;
+    this.camera.fov = 46;
     this.camera.updateProjectionMatrix();
     this.place(c, 0.016);
   }

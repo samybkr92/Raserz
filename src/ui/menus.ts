@@ -14,6 +14,7 @@ import { MAX_PLAYERS, type LobbyPlayer, type RoomSettings } from '../net/online'
 import type { NavAction } from '../input';
 import { Focus } from './focus';
 import { fmtTime } from './hud';
+import { icon, flag } from './icons';
 
 export interface GameApi {
   profile: Profile;
@@ -48,7 +49,9 @@ type ScreenId = 'title' | 'main' | 'campaign' | 'section' | 'quick' | 'cups' | '
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const money = (n: number) => n.toLocaleString('en-US');
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const FORMAT_LABEL: Record<string, string> = { standard: '🏁 Standard', elimination: '💀 Elimination', chrono: '⏱ Chronometer', boss: '👑 Boss 1v1' };
+const FORMAT_LABEL: Record<string, string> = { standard: `${icon('flag')} Standard`, elimination: `${icon('elimination')} Elimination`, chrono: `${icon('chrono')} Chronometer`, boss: `${icon('boss')} Boss 1v1` };
+const coins = (n: number) => `${icon('coin')} ${money(n)}`;
+const gems = (n: number) => `${icon('gem')} ${money(n)}`;
 
 export class Menus {
   private root = document.getElementById('ui')!;
@@ -182,8 +185,8 @@ export class Menus {
     const p = this.api.profile;
     const body = this.screenHtml();
     const bar = this.screen === 'title' || this.screen === 'main' ? '' : `<header class="topbar">
-        ${this.stack.length ? '<button class="back" data-nav data-act="back">◀ BACK</button>' : '<span></span>'}
-        <div class="wallet"><span class="coin">🪙 ${money(p.coins)}</span><span class="gold">💎 ${money(p.gold)}</span></div></header>`;
+        ${this.stack.length ? `<button class="back" data-nav data-act="back">${icon('back')} BACK</button>` : '<span></span>'}
+        <div class="wallet"><span class="chip coin">${coins(p.coins)}</span><span class="chip gold">${gems(p.gold)}</span></div></header>`;
     this.root.innerHTML = `<section class="screen s-${this.screen}">${bar}${body}</section>`;
     const slot = this.screen === 'garage' && this.state.styleSlot ? this.root.querySelector<HTMLElement>(`.cos[data-slot="${this.state.styleSlot}"] [data-nav]`) : null;
     this.state.styleSlot = '';
@@ -234,35 +237,34 @@ export class Menus {
     const sec = unlockedSection(p);
     const s = SECTIONS[sec - 1];
     const next = Math.min(sectionCleared(p, sec) + 1, s.races);
-    const cont = CONTINENTS[d.continent];
+    const resume = `${icon('play')} Continue:`;
     const modes: [string, string, string, string][] = [
-      ['campaign', '🗺️', 'CLASSIC CAMPAIGN', `Section ${sec}: ${s.name} · race ${next}/${s.races}`],
-      ['continental', '🏆', 'CONTINENTAL CUPS', live?.kind === 'continental' ? `▶ Continue: ${live.title}` : `${cont.icon} ${cont.name} Cup with ${d.name}`],
-      ['intercontinental', '🌐', 'INTERCONTINENTAL CUP', live?.kind === 'intercontinental' ? `▶ Continue: ${live.title}` : p.trophies.cups.length ? 'Cup of Champions' : '🔒 Win a continental cup first'],
-      ['worldcup', '🌍', 'WORLD CUP', live?.kind === 'worldcup' ? `▶ Continue: ${live.title}` : '16 drivers · knockout to the final'],
-      ['leagues', '📊', 'APEX HP LEAGUES', live?.kind === 'league' ? `▶ Continue: ${live.title}` : '250 · 500 · 750 · 1000 HP'],
-      ['quick', '🏁', 'QUICK RACE', 'Any track · any mode'],
-      ['online', '📡', 'ONLINE', `Free rooms · up to ${MAX_PLAYERS} players`],
+      ['campaign', 'campaign', 'CLASSIC CAMPAIGN', `Section ${sec}: ${s.name} · race ${next}/${s.races}`],
+      ['continental', 'cup', 'CONTINENTAL CUPS', live?.kind === 'continental' ? `${resume} ${live.title}` : `${CONTINENTS[d.continent].name} Cup with ${d.name}`],
+      ['intercontinental', 'globe', 'INTERCONTINENTAL CUP', live?.kind === 'intercontinental' ? `${resume} ${live.title}` : p.trophies.cups.length ? 'Cup of Champions' : `${icon('lock')} Win a continental cup first`],
+      ['worldcup', 'trophy', 'WORLD CUP', live?.kind === 'worldcup' ? `${resume} ${live.title}` : '16 drivers · knockout to the final'],
+      ['leagues', 'league', 'APEX HP LEAGUES', live?.kind === 'league' ? `${resume} ${live.title}` : '250 · 500 · 750 · 1000 HP'],
+      ['quick', 'flag', 'QUICK RACE', 'Any track · any mode'],
+      ['online', 'online', 'ONLINE', `Free rooms · up to ${MAX_PLAYERS} players`],
     ];
     const sel = String(this.state.hubMode);
     const cur = modes.find((m) => m[0] === sel) ?? modes[0];
-    const quick: [string, string, string][] = [['finish', '🎨', 'PAINT'], ['rims', '🛞', 'RIMS'], ['livery', '🏁', 'LIVERY'], ['underglow', '💡', 'UNDERGLOW'], ['drivers', '👥', 'DRIVERS']];
-    return `<div class="lightleak"></div>
-      <header class="hub-top">
-        <button class="pilot" data-nav data-act="qg" data-v="drivers" data-key="hub:pilot"><span class="avatar" style="--c:${hex(d.colors.paint)}">${d.flag}</span>
+    const quick: [string, string, string][] = [['finish', 'paint', 'PAINT'], ['rims', 'rims', 'RIMS'], ['livery', 'livery', 'LIVERY'], ['underglow', 'underglow', 'GLOW'], ['drivers', 'drivers', 'DRIVERS']];
+    return `<header class="hub-top">
+        <button class="pilot" data-nav data-act="qg" data-v="drivers" data-key="hub:pilot"><span class="avatar" style="--c:${hex(d.colors.paint)}">${flag(d.flag)}</span>
           <span class="tag"><b>${esc(p.settings.name || d.name)}</b><small>${d.name} · ${carById(p.selected.car).name} · ${carHP(car)} HP</small></span></button>
         <div class="hub-right">
-          <span class="coin">🪙 ${money(p.coins)}</span><span class="gold">💎 ${money(p.gold)}</span>
-          <button class="iconbtn" data-nav data-act="go" data-v="archive" data-key="hub:archive" title="Trophy Archive">🏆<i>${this.trophyCount()}</i></button>
-          <button class="iconbtn" data-nav data-act="go" data-v="shop" data-key="hub:shop" title="Shop">🛒</button>
-          <button class="iconbtn" data-nav data-act="go" data-v="howto" data-key="hub:howto" title="How to play">❔</button>
-          <button class="iconbtn" data-nav data-act="go" data-v="settings" data-key="hub:settings" title="Settings">⚙️</button>
+          <span class="chip coin">${coins(p.coins)}</span><span class="chip gold">${gems(p.gold)}</span>
+          <button class="iconbtn" data-nav data-act="go" data-v="archive" data-key="hub:archive" title="Trophy Archive">${icon('trophy')}<i>${this.trophyCount()}</i></button>
+          <button class="iconbtn" data-nav data-act="go" data-v="shop" data-key="hub:shop" title="Shop">${icon('shop')}</button>
+          <button class="iconbtn" data-nav data-act="go" data-v="howto" data-key="hub:howto" title="How to play">${icon('help')}</button>
+          <button class="iconbtn" data-nav data-act="go" data-v="settings" data-key="hub:settings" title="Settings">${icon('settings')}</button>
         </div>
       </header>
-      <nav class="modes">${modes.map(([id, icon, name, sub]) => `<button class="mode ${id === sel ? 'on' : ''}" data-nav data-act="hub-mode" data-v="${id}" data-key="mode:${id}">
-        <span class="mi">${icon}</span><b>${name}</b><small>${sub}</small></button>`).join('')}</nav>
-      <div class="quickbar">${quick.map(([id, icon, name]) => `<button class="qg" data-nav data-act="qg" data-v="${id}" data-key="qg:${id}"><span>${icon}</span><small>${name}</small></button>`).join('')}</div>
-      <button class="play primary" data-nav data-act="play" data-key="hub:play">PLAY<small>${cur[1]} ${cur[2]}</small></button>`;
+      <nav class="modes">${modes.map(([id, ic, name, sub]) => `<button class="mode ${id === sel ? 'on' : ''}" data-nav data-act="hub-mode" data-v="${id}" data-key="mode:${id}">
+        <span class="mi">${icon(ic)}</span><b>${name}</b><small>${sub}</small></button>`).join('')}</nav>
+      <div class="quickbar">${quick.map(([id, ic, name]) => `<button class="qg" data-nav data-act="qg" data-v="${id}" data-key="qg:${id}">${icon(ic)}<small>${name}</small></button>`).join('')}</div>
+      <button class="play" data-nav data-act="play" data-key="hub:play"><span>PLAY ${icon('next')}</span><small>${icon(cur[1])} ${cur[2]}</small></button>`;
   }
 
   /** PLAY: jump straight into the selected mode (or the screen that needs a choice first). */
@@ -317,13 +319,13 @@ export class Menus {
         const boss = driverById(s.boss);
         const prog = sectionCleared(p, s.index);
         return `<button class="sec ${locked ? 'locked' : ''} ${done ? 'done' : ''}" data-nav data-act="${locked ? '' : 'section'}" data-v="${s.index}" data-key="sec:${s.index}">
-          <span class="num">${s.index}</span><b>${s.name}</b><small>${trackById(s.track).flag} Boss: ${boss.name}</small>
-          <div class="bar"><i style="width:${(prog / s.races) * 100}%"></i></div><small>${locked ? '🔒' : done ? '✅ Boss beaten' : `${prog}/${s.races} races`}</small></button>`;
+          <span class="num">${s.index}</span><b>${s.name}</b><small>${flag(trackById(s.track).flag)} Boss: ${boss.name}</small>
+          <div class="bar"><i style="width:${(prog / s.races) * 100}%"></i></div><small>${locked ? `${icon('lock')} Locked` : done ? `${icon('check')} Boss beaten` : `${prog}/${s.races} races`}</small></button>`;
       }).join('')}</div></div>`;
     }).join('');
     const samy = samyEarlyAvailable(p)
-      ? `<div class="banner danger">${this.btn('⏱ CHALLENGE SAMY EARLY — Algiers Capital Clash (1v1, high risk!)', 'samy', '', 'primary')}</div>`
-      : open >= SAMY_EARLY_SECTION && p.campaign.samyBeaten ? '<div class="banner">✅ Samy defeated — Chrono Phantom unlocked</div>' : '';
+      ? `<div class="banner danger">${this.btn(`${icon('chrono')} CHALLENGE SAMY EARLY — Algiers Capital Clash (1v1, high risk)`, 'samy', '', 'primary')}</div>`
+      : open >= SAMY_EARLY_SECTION && p.campaign.samyBeaten ? `<div class="banner">${icon('check')} Samy defeated — Chrono Phantom unlocked</div>` : '';
     return `<h2>CLASSIC CAMPAIGN</h2>${samy}<div class="campaign">${groups}</div>`;
   }
 
@@ -336,7 +338,7 @@ export class Menus {
     const hasClass = !!car.levels[s.cls];
     const boss = driverById(s.boss);
     return `<h2>SECTION ${s.index}: ${s.name.toUpperCase()}</h2>
-      <p class="sub">${s.cls} HP class · Boss: ${boss.name} ${boss.flag} · Reward: ${s.reward}</p>
+      <p class="sub">${s.cls} HP class · Boss: ${flag(boss.flag)} ${boss.name} · Reward: ${s.reward}</p>
       ${hasClass ? '' : `<div class="banner danger">Your ${carById(p.selected.car).name} needs the ${s.cls} HP engine — ${this.btn('OPEN GARAGE', 'go', 'garage', 'small')}</div>`}
       ${s.index === 20 && carHP(car) < SAMY_FINALE_HP ? `<div class="banner danger">The Algiers Finale boss race needs a fully upgraded 1000 HP car (${SAMY_FINALE_HP} HP). Yours: ${carHP(car)} HP — ${this.btn('UPGRADE', 'go', 'garage', 'small')}</div>` : ''}
       <div class="races">${races.map((r) => {
@@ -345,8 +347,8 @@ export class Menus {
         const done = r.index <= cleared;
         const t = trackById(r.track);
         return `<button class="race ${locked ? 'locked' : ''} ${done ? 'done' : ''} ${r.format}" data-nav data-act="${locked ? '' : 'race'}" data-v="${r.index}" data-key="race:${r.index}">
-          <span class="num">${r.index}</span><b>${FORMAT_LABEL[r.format]}</b><small>${t.flag} ${t.name}${r.reverse ? ' (Reverse)' : ''}</small>
-          <small>${done ? '✅' : locked ? '🔒' : r.format === 'boss' ? 'Win 1st' : r.format === 'chrono' ? 'Beat the clock' : 'Top 3 to clear'}</small></button>`;
+          <span class="num">${r.index}</span><b>${FORMAT_LABEL[r.format]}</b><small>${flag(t.flag)} ${t.name}${r.reverse ? ' (Reverse)' : ''}</small>
+          <small>${done ? `${icon('check')} Cleared` : locked ? icon('lock') : r.format === 'boss' ? 'Win 1st' : r.format === 'chrono' ? 'Beat the clock' : 'Top 3 to clear'}</small></button>`;
       }).join('')}</div>`;
   }
 
@@ -358,14 +360,14 @@ export class Menus {
     const tr = trackById(String(this.state.quickTrack));
     return `<h2>QUICK RACE</h2>
       <div class="quick">
-        <div class="tracks">${TRACKS.map((t) => `<button class="trk ${t.id === tr.id ? 'on' : ''}" data-nav data-act="set" data-v="quickTrack=${t.id}" data-key="trk:${t.id}" style="--a:${hex(t.palette.skyTop)};--b:${hex(t.palette.ground)}"><span>${t.flag}</span><b>${t.name}</b></button>`).join('')}</div>
+        <div class="tracks">${TRACKS.map((t) => `<button class="trk ${t.id === tr.id ? 'on' : ''}" data-nav data-act="set" data-v="quickTrack=${t.id}" data-key="trk:${t.id}" style="--a:${hex(t.palette.skyTop)};--b:${hex(t.palette.ground)}">${flag(t.flag)}<b>${t.name}</b></button>`).join('')}</div>
         <div class="opts">
-          <h3>${tr.flag} ${tr.name}</h3><p class="sub">${tr.city} · ${tr.sectors.map((s) => s.name).join(' → ')}</p>
+          <h3>${flag(tr.flag)} ${tr.name}</h3><p class="sub">${tr.city} · ${tr.sectors.map((s) => s.name).join(' → ')}</p>
           <div class="row">${(['standard', 'elimination', 'chrono'] as const).map((f) => this.btn(FORMAT_LABEL[f], 'set', `quickFormat=${f}`, this.state.quickFormat === f ? 'on' : '')).join('')}</div>
-          <div class="row">${this.btn('Forward', 'set', 'quickReverse=0', !this.state.quickReverse ? 'on' : '')}${this.btn('Reverse', 'set', 'quickReverse=1', this.state.quickReverse ? 'on' : '')}</div>
+          <div class="row">${this.btn(`${icon('forward')} Forward`, 'set', 'quickReverse=0', !this.state.quickReverse ? 'on' : '')}${this.btn(`${icon('reverse')} Reverse`, 'set', 'quickReverse=1', this.state.quickReverse ? 'on' : '')}</div>
           <div class="row">${classes.map((c) => this.btn(`${c} HP`, 'set', `quickClass=${c}`, Number(this.state.quickClass) === c ? 'on' : '')).join('')}</div>
           ${this.harmonyNote(tr.id)}
-          ${this.btn('RACE!', 'quick-go', '', 'primary big')}
+          ${this.btn(`RACE ${icon('next')}`, 'quick-go', '', 'primary big')}
         </div>
       </div>`;
   }
@@ -373,7 +375,7 @@ export class Menus {
   private harmonyNote(trackId: string): string {
     const p = this.api.profile;
     const h = harmony(p.selected.driver, p.selected.car, trackId);
-    return h.level ? `<p class="harmony h${h.level}">✨ Harmony Lv${h.level}: +${Math.round(h.recovery * 100)}% crash recovery, +${Math.round(h.nitroGain * 100)}% nitro gain${h.level === 2 ? ', halo aura + golden rims' : ''}</p>` : '';
+    return h.level ? `<p class="harmony h${h.level}">${icon('harmony')} Harmony Lv${h.level}: +${Math.round(h.recovery * 100)}% crash recovery, +${Math.round(h.nitroGain * 100)}% nitro gain${h.level === 2 ? ', halo aura + golden rims' : ''}</p>` : '';
   }
 
   private cups(): string {
@@ -382,19 +384,19 @@ export class Menus {
       const mine = p.drivers.filter((id) => driverById(id).continent === c);
       const won = p.trophies.cups.includes(c);
       const sel = driverById(p.selected.driver).continent === c;
-      return `<div class="cup ${won ? 'won' : ''}"><h3>${CONTINENTS[c].icon} ${CONTINENTS[c].name} Cup ${won ? '🏆' : ''}</h3>
-        <small>${DRIVERS.filter((d) => d.continent === c).map((d) => d.flag + ' ' + d.name).join(' · ')}</small>
+      return `<div class="cup ${won ? 'won' : ''}"><h3>${icon(won ? 'trophy' : 'cup')} ${CONTINENTS[c].name} Cup</h3>
+        <small>${DRIVERS.filter((d) => d.continent === c).map((d) => flag(d.flag) + ' ' + d.name).join(' · ')}</small>
         ${sel ? this.btn(`ENTER WITH ${driverById(p.selected.driver).name.toUpperCase()}`, 'cup', c, 'primary')
           : mine.length ? `<small>Select ${mine.map((id) => driverById(id).name).join(' / ')} in the Garage to enter</small>${this.btn('GARAGE', 'go', 'garage', 'small')}`
-          : '<small>🔒 You need a driver from this continent</small>'}</div>`;
+          : `<small>${icon('lock')} You need a driver from this continent</small>`}</div>`;
     }).join('');
     const inter = p.trophies.cups.length > 0;
     return `<h2>CHAMPIONSHIP CUPS</h2>
       <div class="cups">${conts}</div>
       <div class="cups wide">
-        <div class="cup ${p.trophies.intercontinental ? 'won' : ''}"><h3>🌐 Intercontinental Cup of Champions</h3><small>4 continental champions → semi (top 2) → 1v1 final for the Intercontinental Crown</small>
-          ${inter ? this.btn('ENTER', 'inter', '', 'primary') : '<small>🔒 Win any Continental Cup first</small>'}</div>
-        <div class="cup ${p.trophies.worldCup ? 'won' : ''}"><h3>🏆 World Cup</h3><small>16 drivers · Round of 16 (4 heats) → Quarter-finals → Semi-final → 1v1 Grand Final</small>
+        <div class="cup ${p.trophies.intercontinental ? 'won' : ''}"><h3>${icon('globe')} Intercontinental Cup of Champions</h3><small>4 continental champions → semi (top 2) → 1v1 final for the Intercontinental Crown</small>
+          ${inter ? this.btn('ENTER', 'inter', '', 'primary') : `<small>${icon('lock')} Win any Continental Cup first</small>`}</div>
+        <div class="cup ${p.trophies.worldCup ? 'won' : ''}"><h3>${icon('trophy')} World Cup</h3><small>16 drivers · Round of 16 (4 heats) → Quarter-finals → Semi-final → 1v1 Grand Final</small>
           ${this.btn('ENTER', 'worldcup', '', 'primary')}</div>
       </div>`;
   }
@@ -404,12 +406,12 @@ export class Menus {
     if (!t) return '<h2>No tournament in progress</h2>';
     const next = playerRace(t);
     const rounds = t.kind === 'league' ? '' : t.rounds.map((r, i) => `<div class="round ${i === t.current ? 'now' : ''}"><h4>${r.name}</h4>${r.races.map((race) => `
-        <div class="heat"><small>${race.label} · ${trackById(race.track).flag} ${trackById(race.track).name}</small>
-        <ol>${(race.result ?? race.entrants).map((id, k) => `<li class="${id === t.player ? 'me' : ''} ${race.result && k < race.advance ? 'adv' : ''}">${driverById(id).flag} ${driverById(id).name}</li>`).join('')}</ol></div>`).join('') || '<small>—</small>'}</div>`).join('');
-    const table = t.kind === 'league' ? `<table class="standings"><tr><th>#</th><th>Driver</th><th>Pts</th></tr>${standings(t).map(([id, pts], i) => `<tr class="${id === t.player ? 'me' : ''}"><td>${i + 1}</td><td>${driverById(id).flag} ${driverById(id).name}</td><td>${pts}</td></tr>`).join('')}</table>
+        <div class="heat"><small>${race.label} · ${flag(trackById(race.track).flag)} ${trackById(race.track).name}</small>
+        <ol>${(race.result ?? race.entrants).map((id, k) => `<li class="${id === t.player ? 'me' : ''} ${race.result && k < race.advance ? 'adv' : ''}">${flag(driverById(id).flag)} ${driverById(id).name}</li>`).join('')}</ol></div>`).join('') || '<small>—</small>'}</div>`).join('');
+    const table = t.kind === 'league' ? `<table class="standings"><tr><th>#</th><th>Driver</th><th>Pts</th></tr>${standings(t).map(([id, pts], i) => `<tr class="${id === t.player ? 'me' : ''}"><td>${i + 1}</td><td>${flag(driverById(id).flag)} ${driverById(id).name}</td><td>${pts}</td></tr>`).join('')}</table>
         <p class="sub">Race ${Math.min(t.current + 1, t.rounds.length)} of ${t.rounds.length} · Points 10-8-6-5-4-3-2-1</p>` : '';
     const status = isFinished(t)
-      ? `<div class="banner ${t.champion === t.player ? '' : 'danger'}">${t.champion === t.player ? '🏆 CHAMPION!' : `Champion: ${driverById(t.champion!).name}`}${t.playerOutRound ? ` — you went out in ${t.playerOutRound}` : ''}</div>${this.btn('FINISH', 't-drop', '', 'primary')}`
+      ? `<div class="banner ${t.champion === t.player ? '' : 'danger'}">${t.champion === t.player ? `${icon('trophy')} CHAMPION` : `Champion: ${flag(driverById(t.champion!).flag)} ${driverById(t.champion!).name}`}${t.playerOutRound ? ` — you went out in ${t.playerOutRound}` : ''}</div>${this.btn('FINISH', 't-drop', '', 'primary')}`
       : next ? `${this.btn(`RACE: ${next.label} · ${trackById(next.track).name}`, 't-race', '', 'primary big')}` : '';
     return `<h2>${t.title}</h2>${status}${table}<div class="bracket">${rounds}</div>${!isFinished(t) ? this.btn('ABANDON', 't-drop', '', 'small') : ''}`;
   }
@@ -418,7 +420,7 @@ export class Menus {
     const p = this.api.profile;
     const car = p.cars[p.selected.car];
     return `<h2>APEX HORSEPOWER LEAGUES</h2><p class="sub">8 drivers · points per race 10-8-6-5-4-3-2-1 · highest total wins the HP League Cup</p>
-      <div class="row">${CLASSES.map((c) => this.btn(`${c} HP ${p.trophies.leagues.includes(c) ? '🏆' : ''}`, 'set', `leagueClass=${c}`, Number(this.state.leagueClass) === c ? 'on' : '', `lc:${c}`, car.levels[c] ? '' : 'disabled')).join('')}</div>
+      <div class="row">${CLASSES.map((c) => this.btn(`${c} HP ${p.trophies.leagues.includes(c) ? icon('trophy') : ''}`, 'set', `leagueClass=${c}`, Number(this.state.leagueClass) === c ? 'on' : '', `lc:${c}`, car.levels[c] ? '' : 'disabled')).join('')}</div>
       <div class="row">${[4, 6, 8, 10].map((n) => this.btn(`${n} tracks`, 'set', `leagueLen=${n}`, Number(this.state.leagueLen) === n ? 'on' : '', `ll:${n}`)).join('')}</div>
       ${car.levels[Number(this.state.leagueClass)] ? this.btn('START LEAGUE', 'league', '', 'primary big') : `<p class="sub">Your car needs the ${this.state.leagueClass} HP engine (Garage).</p>`}`;
   }
@@ -431,42 +433,42 @@ export class Menus {
     const st = p.cars[car.id];
     const lv = carLevels(st);
     const maxCls = maxClassUnlocked(p);
-    const tabs = `<div class="tabs">${[['tune', 'TUNING'], ['drivers', 'DRIVERS'], ['cars', 'CARS'], ['style', 'COSMETICS']].map(([k, n]) => this.btn(n, 'set', `garageTab=${k}`, tab === k ? 'on' : '', `gt:${k}`)).join('')}<small>LB/RB or [ ] to switch</small></div>`;
+    const tabs = `<div class="tabs">${[['tune', 'TUNING', 'tuning'], ['drivers', 'DRIVERS', 'drivers'], ['cars', 'CARS', 'car'], ['style', 'COSMETICS', 'paint']].map(([k, n, ic]) => this.btn(`${icon(ic)} ${n}`, 'set', `garageTab=${k}`, tab === k ? 'on' : '', `gt:${k}`)).join('')}<small>LB/RB or [ ] to switch</small></div>`;
     let content = '';
     if (tab === 'tune') {
       content = `<div class="tune"><h3>${car.name} — <b>${carHP(st)} HP</b></h3>
         <div class="row">${CLASSES.map((c) => {
           const owned = !!st.levels[c];
           const locked = c > maxCls;
-          return this.btn(`${c} HP${owned ? '' : locked ? ' 🔒' : ` · 🪙${money(CLASS_SWAP_COST[c])}`}`, 'class', String(c), st.cls === c ? 'on' : '', `cls:${c}`, locked ? 'disabled' : '');
+          return this.btn(`${c} HP${owned ? '' : locked ? ` ${icon('lock')}` : ` · ${coins(CLASS_SWAP_COST[c])}`}`, 'class', String(c), st.cls === c ? 'on' : '', `cls:${c}`, locked ? 'disabled' : '');
         }).join('')}</div>
         ${STATS.map((s) => {
           const l = lv[s.key];
           const cost = l < UPGRADE_LEVELS ? upgradeCost(st.cls, l + 1) : 0;
           return `<div class="stat"><span>${s.name}</span><div class="pips">${Array.from({ length: UPGRADE_LEVELS }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>
-            ${l < UPGRADE_LEVELS ? this.btn(`+10 HP · 🪙${money(cost)}`, 'upgrade', s.key, p.coins >= cost ? '' : 'poor', `up:${s.key}`) : '<b class="max">MAX</b>'}</div>`;
+            ${l < UPGRADE_LEVELS ? this.btn(`+10 HP · ${coins(cost)}`, 'upgrade', s.key, p.coins >= cost ? '' : 'poor', `up:${s.key}`) : '<b class="max">MAX</b>'}</div>`;
         }).join('')}
         <p class="sub">Each class: base → +200 HP max (4 stats × 5 levels). Unlock bigger engines by reaching that class group in the campaign.</p></div>`;
     } else if (tab === 'drivers') {
       content = `<div class="cards">${DRIVERS.map((x) => {
         const own = p.drivers.includes(x.id);
         return `<button class="dcard ${own ? '' : 'locked'} ${x.id === d.id ? 'on' : ''}" data-nav data-act="${own ? 'pick-driver' : ''}" data-v="${x.id}" data-key="dr:${x.id}" style="--c:${hex(x.colors.paint)}">
-          <span class="flag">${x.flag}</span><b>${x.name}</b><small>${x.tier} · ${x.stat}</small><small>${x.ultimateName}</small>${own ? '' : '<small>🔒</small>'}</button>`;
+          ${flag(x.flag)}<b>${x.name}</b><small>${x.tier} · ${x.stat}</small><small>${x.ultimateName}</small>${own ? '' : `<small>${icon('lock')} Locked</small>`}</button>`;
       }).join('')}</div>
-      <div class="detail"><b>${d.flag} ${d.name}</b> — ${d.country}, ${CONTINENTS[d.continent].name} · Stat ${d.stat}<br>⚡ <b>${d.ultimateName}</b>: ${d.ultimateDesc} <small>(5 s, once per lap)</small><br>
+      <div class="detail"><b>${flag(d.flag)} ${d.name}</b> — ${d.country}, ${CONTINENTS[d.continent].name} · Stat ${d.stat}<br>${icon('bolt')} <b>${d.ultimateName}</b>: ${d.ultimateDesc} <small>(5 s, once per lap)</small><br>
       Signature car: <b>${carById(d.carId).name}</b> · Home track: <b>${trackById(d.homeTrack).name}</b></div>`;
     } else if (tab === 'cars') {
       const owned = CARS.filter((c) => p.cars[c.id]);
       content = `<div class="cards">${owned.map((c) => `<button class="dcard ${c.id === car.id ? 'on' : ''}" data-nav data-act="pick-car" data-v="${c.id}" data-key="car:${c.id}">
-          <b>${c.name}</b><small>${carHP(p.cars[c.id])} HP · ${p.cars[c.id].cls} class</small>${c.id === d.carId ? '<small>✨ Signature</small>' : ''}</button>`).join('')}</div>
+          <b>${c.name}</b><small>${carHP(p.cars[c.id])} HP · ${p.cars[c.id].cls} class</small>${c.id === d.carId ? `<small>${icon('harmony')} Signature</small>` : ''}</button>`).join('')}</div>
         <p class="sub">Drive ${d.name}'s signature car for Harmony Lv1; add the home track (${trackById(d.homeTrack).name}) for Lv2.</p>`;
     } else {
       const slots: CosmeticSlot[] = ['finish', 'livery', 'rims', 'underglow', 'exhaust'];
       content = slots.map((slot) => `<div class="cos" data-slot="${slot}"><h4>${slot.toUpperCase()}</h4><div class="row">${COSMETICS.filter((c) => c.slot === slot && (!c.exclusive || p.cosmetics.includes(c.id))).map((c) => {
         const own = p.cosmetics.includes(c.id);
         const eq = st.cosmetics[slot] === c.id;
-        const price = c.gold ? `💎${c.gold}` : c.coins ? `🪙${money(c.coins)}` : 'Free';
-        return this.btn(`${c.name}${eq ? ' ✓' : own ? '' : ` · ${price}`}`, own ? 'equip' : 'buy-cos', c.id, eq ? 'on' : '', `cos:${c.id}`);
+        const price = c.gold ? gems(c.gold) : c.coins ? coins(c.coins) : 'Free';
+        return this.btn(`${c.name}${eq ? ` ${icon('check')}` : own ? '' : ` · ${price}`}`, own ? 'equip' : 'buy-cos', c.id, eq ? 'on' : '', `cos:${c.id}`);
       }).join('')}</div></div>`).join('');
     }
     return `<h2>GARAGE</h2>${tabs}<div class="garage">${content}</div>`;
@@ -479,7 +481,7 @@ export class Menus {
     if (tab === 'cos') {
       return `<h2>SHOP</h2>${tabs}<div class="cards">${COSMETICS.filter((c) => !c.exclusive).map((c) => {
         const own = p.cosmetics.includes(c.id);
-        const price = c.gold ? `💎${c.gold}` : c.coins ? `🪙${money(c.coins)}` : 'Free';
+        const price = c.gold ? gems(c.gold) : c.coins ? coins(c.coins) : 'Free';
         return `<button class="dcard ${own ? 'owned' : ''}" data-nav data-act="${own ? '' : 'buy-cos'}" data-v="${c.id}" data-key="sc:${c.id}"><b>${c.name}</b><small>${c.slot}</small><small>${own ? 'Owned' : price}</small></button>`;
       }).join('')}</div>`;
     }
@@ -487,9 +489,9 @@ export class Menus {
       const own = p.drivers.includes(d.id);
       const can = driverPurchasable(p, d);
       const a = d.acquire as { coins: number; gold: number; unlockSection: number };
-      return `<div class="dcard shopcard ${own ? 'owned' : can ? '' : 'locked'}" style="--c:${hex(d.colors.paint)}"><span class="flag">${d.flag}</span><b>${d.name}</b><small>${d.stat} · ${carById(d.carId).name}</small><small>${d.ultimateName}</small>
-        ${own ? '<small>Owned</small>' : can ? `${this.btn(`🪙${money(a.coins)}`, 'buy-driver', `${d.id}:coins`, p.coins >= a.coins ? '' : 'poor', `bd:${d.id}:c`)}${this.btn(`💎${money(a.gold)}`, 'buy-driver', `${d.id}:gold`, p.gold >= a.gold ? '' : 'poor', `bd:${d.id}:g`)}` : `<small>🔒 Beat Section ${a.unlockSection}</small>`}</div>`;
-    }).join('')}<div class="dcard locked"><span class="flag">🇩🇿</span><b>Samy</b><small>385 · Chrono Phantom</small><small>UNBUYABLE — beat him 1v1 in Algiers</small></div></div>`;
+      return `<div class="dcard shopcard ${own ? 'owned' : can ? '' : 'locked'}" style="--c:${hex(d.colors.paint)}">${flag(d.flag)}<b>${d.name}</b><small>${d.stat} · ${carById(d.carId).name}</small><small>${d.ultimateName}</small>
+        ${own ? '<small>Owned</small>' : can ? `${this.btn(coins(a.coins), 'buy-driver', `${d.id}:coins`, p.coins >= a.coins ? '' : 'poor', `bd:${d.id}:c`)}${this.btn(gems(a.gold), 'buy-driver', `${d.id}:gold`, p.gold >= a.gold ? '' : 'poor', `bd:${d.id}:g`)}` : `<small>${icon('lock')} Beat Section ${a.unlockSection}</small>`}</div>`;
+    }).join('')}<div class="dcard locked">${flag('🇩🇿')}<b>Samy</b><small>385 · Chrono Phantom</small><small>UNBUYABLE — beat him 1v1 in Algiers</small></div></div>`;
   }
 
   private archive(): string {
@@ -500,14 +502,14 @@ export class Menus {
     return `<h2>TROPHY ARCHIVE</h2>
       <div class="archive">
         <div class="shelf"><h4>Section Boss Badges (${t.badges.length}/20)</h4><div class="badges">${SECTIONS.map((x) => `<span class="${t.badges.includes(x.index) ? 'on' : ''}" title="${x.name}">${x.index}</span>`).join('')}</div>
-          <h4>Continental Cups</h4><div class="badges">${(Object.keys(CONTINENTS) as Continent[]).map((c) => `<span class="cupb ${t.cups.includes(c) ? 'on' : ''}">${CONTINENTS[c].icon}</span>`).join('')}</div>
-          <h4>Crowns</h4><div class="badges"><span class="cupb ${t.intercontinental ? 'on' : ''}">🌐</span><span class="cupb ${t.worldCup ? 'on' : ''}">🏆</span><span class="cupb ${t.chronoRelic ? 'on' : ''}" title="Samy's Chrono Relic">⏱</span></div>
+          <h4>Continental Cups</h4><div class="badges">${(Object.keys(CONTINENTS) as Continent[]).map((c) => `<span class="cupb ${t.cups.includes(c) ? 'on' : ''}" title="${CONTINENTS[c].name}">${CONTINENTS[c].name.slice(0, 2).toUpperCase()}</span>`).join('')}</div>
+          <h4>Crowns</h4><div class="badges"><span class="cupb ${t.intercontinental ? 'on' : ''}" title="Intercontinental Crown">${icon('globe')}</span><span class="cupb ${t.worldCup ? 'on' : ''}" title="World Cup">${icon('trophy')}</span><span class="cupb ${t.chronoRelic ? 'on' : ''}" title="Samy's Chrono Relic">${icon('relic')}</span></div>
           <h4>Apex League Cups</h4><div class="badges">${CLASSES.map((c) => `<span class="cupb ${t.leagues.includes(c) ? 'on' : ''}">${c}</span>`).join('')}</div></div>
         <div class="stats"><h4>Career</h4>
           <div>Races <b>${s.races}</b></div><div>Wins <b>${s.wins}</b></div><div>Podiums <b>${s.podiums}</b></div>
           <div>Hits landed <b>${s.hits}</b></div><div>Ultimates <b>${s.ultimates}</b></div><div>Busted <b>${s.busts}</b></div>
           <div>Coins earned <b>${money(s.coinsEarned)}</b></div>
-          <h4>Best laps</h4>${best.length ? best.map(([id, tm]) => `<div>${trackById(id).flag} ${trackById(id).name} <b>${fmtTime(tm)}</b></div>`).join('') : '<small>—</small>'}
+          <h4>Best laps</h4>${best.length ? best.map(([id, tm]) => `<div><span>${flag(trackById(id).flag)} ${trackById(id).name}</span> <b>${fmtTime(tm)}</b></div>`).join('') : '<small>—</small>'}
         </div>
       </div>`;
   }
@@ -516,22 +518,22 @@ export class Menus {
     const p = this.api.profile;
     return `<h2>SETTINGS</h2>
       <h4>Graphics</h4><div class="row">${(['auto', 'low', 'medium', 'high'] as const).map((q) => this.btn(q.toUpperCase(), 'quality', q, p.settings.quality === q ? 'on' : '')).join('')}</div>
-      <h4>Sound</h4><div class="row">${this.btn(p.settings.muted ? 'SOUND: OFF' : 'SOUND: ON', 'mute')}</div>
-      <h4>Touch steering</h4><div class="row">${this.btn('👆 DRAG', 'steer', 'drag', (p.settings.steer ?? 'drag') === 'drag' ? 'on' : '')}${this.btn('📱 TILT', 'steer', 'tilt', p.settings.steer === 'tilt' ? 'on' : '')}</div>
+      <h4>Sound</h4><div class="row">${this.btn(p.settings.muted ? `${icon('mute')} SOUND: OFF` : `${icon('sound')} SOUND: ON`, 'mute')}</div>
+      <h4>Touch steering</h4><div class="row">${this.btn(`${icon('drag')} DRAG`, 'steer', 'drag', (p.settings.steer ?? 'drag') === 'drag' ? 'on' : '')}${this.btn(`${icon('tilt')} TILT`, 'steer', 'tilt', p.settings.steer === 'tilt' ? 'on' : '')}</div>
       ${this.state.steerNote ? `<p class="sub">${this.state.steerNote}</p>` : '<p class="sub">Tilt: hold the device the way you like at the start line — that angle is straight ahead.</p>'}
-      ${this.api.canInstall() ? `<h4>App</h4><div class="row">${this.btn('INSTALL APP', 'install')}</div>` : ''}
-      <h4>Progress</h4><div class="row">${this.btn('RESET ALL PROGRESS', 'reset', '', 'danger')}</div>
-      <p class="sub">Install from Chrome (⋮ → Install app) or Safari (Share → Add to Home Screen). Saves are stored on this device.</p>`;
+      ${this.api.canInstall() ? `<h4>App</h4><div class="row">${this.btn(`${icon('install')} INSTALL APP`, 'install')}</div>` : ''}
+      <h4>Progress</h4><div class="row">${this.btn(`${icon('reset')} RESET ALL PROGRESS`, 'reset', '', 'danger')}</div>
+      <p class="sub">Install from Chrome (menu → Install app) or Safari (Share → Add to Home Screen). Saves are stored on this device.</p>`;
   }
 
   private onlineScreen(): string {
     const p = this.api.profile;
     const o = this.api.online;
     const status = this.api.onlineStatus ? `<div class="banner ${/…$/.test(this.api.onlineStatus) ? '' : 'danger'}">${esc(this.api.onlineStatus)}</div>` : '';
-    const me = `${driverById(p.selected.driver).flag} ${driverById(p.selected.driver).name} · ${carById(p.selected.car).name}`;
+    const me = `${flag(driverById(p.selected.driver).flag)} ${driverById(p.selected.driver).name} · ${carById(p.selected.car).name}`;
     if (!o) {
       const code = String(this.state.joinCode ?? '');
-      const pad = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0'].map((k) => this.btn(k === 'del' ? '⌫' : k, 'on-key', k, 'key', `key:${k}`)).join('');
+      const pad = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0'].map((k) => this.btn(k === 'del' ? icon('back') : k, 'on-key', k, 'key', `key:${k}`)).join('');
       const busy = this.api.onlineBusy;
       return `<h2>ONLINE RACING</h2>${status}
         <p class="sub">Free peer-to-peer rooms — no account, no server fees. One player hosts, friends join with the 5-digit code.</p>
@@ -539,24 +541,24 @@ export class Menus {
           <div class="panel"><h3>Your racer</h3>
             <label class="namebox">Name <input id="net-name" maxlength="14" value="${esc(p.settings.name || driverById(p.selected.driver).name)}" data-nav data-key="net-name"></label>
             <p class="sub">${me}</p>
-            ${this.btn(busy ? 'CONNECTING…' : 'HOST A ROOM', 'on-host', '', 'primary big', 'on-host:', busy ? 'disabled' : '')}</div>
+            ${this.btn(busy ? 'CONNECTING…' : `${icon('host')} HOST A ROOM`, 'on-host', '', 'primary big', 'on-host:', busy ? 'disabled' : '')}</div>
           <div class="panel"><h3>Join a room</h3>
             <div class="code">${Array.from({ length: 5 }, (_, i) => `<span>${code[i] ?? ''}</span>`).join('')}</div>
             <div class="keypad">${pad}</div>
-            ${this.btn(busy ? 'CONNECTING…' : 'JOIN', 'on-join', '', code.length === 5 ? 'primary' : '', 'on-join:', busy || code.length < 5 ? 'disabled' : '')}</div>
+            ${this.btn(busy ? 'CONNECTING…' : `${icon('join')} JOIN`, 'on-join', '', code.length === 5 ? 'primary' : '', 'on-join:', busy || code.length < 5 ? 'disabled' : '')}</div>
         </div>`;
     }
     const s = o.settings;
     const t = trackById(s.trackId);
     const host = o.role === 'host';
-    const players = o.players.map((pl) => `<li class="${pl.id === o.me ? 'me' : ''}"><span>${driverById(pl.driverId).flag}</span><b>${esc(pl.name)}</b><small>${driverById(pl.driverId).name} · ${carById(pl.carId).name}${pl.id === 'host' ? ' · HOST' : ''}</small></li>`).join('');
+    const players = o.players.map((pl) => `<li class="${pl.id === o.me ? 'me' : ''}"><span>${flag(driverById(pl.driverId).flag)}</span><b>${esc(pl.name)}</b><small>${driverById(pl.driverId).name} · ${carById(pl.carId).name}${pl.id === 'host' ? ' · HOST' : ''}</small></li>`).join('');
     const opts = host ? `
-        <div class="row">${this.btn('◀', 'on-track', 'prev', 'small', 'on-track:prev')}<b class="trkname">${t.flag} ${t.name}</b>${this.btn('▶', 'on-track', 'next', 'small', 'on-track:next')}</div>
+        <div class="row">${this.btn(icon('back'), 'on-track', 'prev', 'small', 'on-track:prev')}<b class="trkname">${flag(t.flag)} ${t.name}</b>${this.btn(icon('next'), 'on-track', 'next', 'small', 'on-track:next')}</div>
         <div class="row">${(['standard', 'elimination'] as const).map((f) => this.btn(FORMAT_LABEL[f], 'on-set', `format=${f}`, s.format === f ? 'on' : '')).join('')}</div>
-        <div class="row">${this.btn('Forward', 'on-set', 'reverse=0', !s.reverse ? 'on' : '')}${this.btn('Reverse', 'on-set', 'reverse=1', s.reverse ? 'on' : '')}</div>
+        <div class="row">${this.btn(`${icon('forward')} Forward`, 'on-set', 'reverse=0', !s.reverse ? 'on' : '')}${this.btn(`${icon('reverse')} Reverse`, 'on-set', 'reverse=1', s.reverse ? 'on' : '')}</div>
         <div class="row">${CLASSES.map((c) => this.btn(`${c} HP`, 'on-set', `cls=${c}`, s.cls === c ? 'on' : '')).join('')}</div>
         ${this.btn(`START RACE (${o.players.length} player${o.players.length > 1 ? 's' : ''} + AI)`, 'on-start', '', 'primary big')}`
-      : `<p class="trkname">${t.flag} ${t.name}${s.reverse ? ' (Reverse)' : ''} · ${FORMAT_LABEL[s.format]} · ${s.cls} HP</p><p class="sub waiting">Waiting for the host to start…</p>`;
+      : `<p class="trkname">${flag(t.flag)} ${t.name}${s.reverse ? ' (Reverse)' : ''} · ${FORMAT_LABEL[s.format]} · ${s.cls} HP</p><p class="sub waiting">Waiting for the host to start…</p>`;
     return `<h2>ROOM <span class="roomcode">${o.code}</span></h2>${status}
       <p class="sub">${host ? 'Share this code with friends. Everyone races the same track; empty grid slots are filled by AI.' : 'Connected.'} Cars race at the room's HP class with their own upgrades for that class.</p>
       <div class="online">
@@ -568,15 +570,15 @@ export class Menus {
   private howto(): string {
     return `<h2>HOW TO PLAY</h2><div class="howto">
       <p>Race 2 laps. <b>Drift</b> through corners to charge a mini-turbo (blue → orange → purple). Fill your <b>Nitro</b> bars and burn one for a boost.</p>
-      <p>Pop the <b>? bubbles</b> for Power-Up Pods (${PODS.length} kinds). Your <b>Signature Ultimate</b> lasts 5 s and can be used <b>once per lap</b> — it re-arms when you cross the line.</p>
+      <p>Pop the <b>pod bubbles</b> for Power-Up Pods (${PODS.length} kinds). Your <b>Signature Ultimate</b> lasts 5 s and can be used <b>once per lap</b> — it re-arms when you cross the line.</p>
       <p><b>Harmony:</b> drive your driver's signature car (Lv1) on their home track (Lv2) for faster crash recovery and more nitro.</p>
       <table><tr><th></th><th>Keyboard</th><th>Gamepad</th><th>Touch</th></tr>
       <tr><td>Steer</td><td>← → / A D</td><td>Left stick / D-pad</td><td>Drag left side</td></tr>
-      <tr><td>Gas / Brake</td><td>↑ ↓ / W S</td><td>RT / LT (A / B)</td><td>Auto / ▼</td></tr>
+      <tr><td>Gas / Brake</td><td>↑ ↓ / W S</td><td>RT / LT (A / B)</td><td>Auto / ${icon('brake')}</td></tr>
       <tr><td>Drift</td><td>Space</td><td>RB</td><td>DRIFT</td></tr>
-      <tr><td>Nitro</td><td>Shift</td><td>LB</td><td>NITRO</td></tr>
-      <tr><td>Power-up</td><td>E</td><td>Ⓧ</td><td>🎁</td></tr>
-      <tr><td>Ultimate</td><td>Q</td><td>Ⓨ</td><td>⚡</td></tr>
-      <tr><td>Pause</td><td>Esc</td><td>Start</td><td>❚❚</td></tr></table></div>`;
+      <tr><td>Nitro</td><td>Shift</td><td>LB</td><td>${icon('nitro')}</td></tr>
+      <tr><td>Power-up</td><td>E</td><td>X</td><td>${icon('gift')}</td></tr>
+      <tr><td>Ultimate</td><td>Q</td><td>Y</td><td>${icon('bolt')}</td></tr>
+      <tr><td>Pause</td><td>Esc</td><td>Start</td><td>${icon('pause')}</td></tr></table></div>`;
   }
 }

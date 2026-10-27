@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>World Buggy Racing</title>
   <meta name="description" content="Arcade buggy racing around the world: 22 drivers, 22 countries, signature ultimates, cups and leagues." />
-  <meta name="theme-color" content="#1a1446" />
+  <meta name="theme-color" content="#0a1020" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,26 +14,26 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Saira+Condensed:ital,wght@0,700;0,800;0,900;1,800;1,900&display=swap" rel="stylesheet" />
 </head>
 <body>
   <canvas id="game"></canvas>
   <div id="fx-overlay"></div>
   <div id="hud" class="hidden"></div>
   <div id="touch" class="hidden">
-    <div class="steer-zone"><div class="steer-base"><div class="steer-knob"></div></div><span class="steer-hint">◀ drag to steer ▶</span></div>
+    <div class="steer-zone"><div class="steer-base"><div class="steer-knob"></div></div><span class="steer-hint">Drag to steer</span></div>
     <div class="touch-buttons">
-      <button class="tbtn btn-ult" aria-label="Ultimate">⚡</button>
-      <button class="tbtn btn-item" aria-label="Power-up">🎁</button>
+      <button class="tbtn btn-ult" aria-label="Ultimate"><svg class="ic" viewBox="0 0 24 24"><path d="M13.5 2L4 13.5h6.5L9 22l11-12.5h-6.5z" fill="currentColor"/></svg></button>
+      <button class="tbtn btn-item" aria-label="Power-up"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="4.5" rx="1" fill="currentColor"/><rect x="4.5" y="13.5" width="15" height="8" fill="currentColor"/><rect x="10.6" y="9" width="2.8" height="12.5" fill="rgba(0,0,0,0.35)"/><path d="M12 9c-2-4-6.5-5.5-6.8-3S9 9 12 9zM12 9c2-4 6.5-5.5 6.8-3S15 9 12 9z" fill="currentColor"/></svg></button>
       <button class="tbtn btn-nitro" aria-label="Nitro">N2O</button>
-      <button class="tbtn btn-brake" aria-label="Brake">▼</button>
+      <button class="tbtn btn-brake" aria-label="Brake">BRK</button>
       <button class="tbtn btn-drift" aria-label="Drift">DRIFT</button>
     </div>
-    <button class="btn-pause" aria-label="Pause">❚❚</button>
+    <button class="btn-pause" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="3" width="5" height="18" rx="1.5" fill="currentColor"/><rect x="14" y="3" width="5" height="18" rx="1.5" fill="currentColor"/></svg></button>
   </div>
   <div id="ui" class="hidden"></div>
   <div id="overlay" class="hidden"></div>
-  <div id="rotate"><div>↻</div><p>Rotate your device to landscape</p></div>
+  <div id="rotate"><svg class="ic" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5" fill="currentColor"/><rect x="8.6" y="4.6" width="6.8" height="13" rx="1" fill="#0a1020"/></svg><p>Rotate your device to landscape</p></div>
   <div id="loading"><div class="logo"><div class="l1">WORLD</div><div class="l2">BUGGY RACING</div></div><div class="loadbar"><i></i></div><p>Loading garage…</p></div>
   <script type="module" src="/src/main.ts"></script>
 </body>

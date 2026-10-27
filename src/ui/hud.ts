@@ -2,6 +2,7 @@
 import { podById } from '../data/powerups';
 import type { Race } from '../game/race';
 import type { InputMode } from '../input';
+import { icon, flag } from './icons';
 
 const ord = (n: number) => (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 export const fmtTime = (t: number): string => { const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(2).padStart(5, '0')}`; };
@@ -91,13 +92,13 @@ export class Hud {
     this.set('lap', this.els.lap, race.cfg.format === 'elimination' ? `LAP <b>${Math.max(p.lapOf(L), 1)}</b>` : p.finished ? '<b>FINISHED</b>' : `LAP <b>${lap}</b>/${race.laps}`);
     this.els.time.textContent = fmtTime(p.finished ? p.finishTime : race.time);
     if (race.cfg.format === 'elimination') this.set('mode', this.els.mode, `<span class="elim">ELIMINATION IN <b>${Math.ceil(race.eliminationIn)}</b></span>`);
-    else if (race.cfg.format === 'chrono') this.set('mode', this.els.mode, `<span class="chrono ${race.chronoLeft < 5 ? 'low' : ''}">⏱ <b>${race.chronoLeft.toFixed(1)}</b>s</span>`);
-    else if (race.cfg.format === 'boss') { const boss = race.karts.find((k) => !k.isPlayer)!; this.set('mode', this.els.mode, `<span class="boss">BOSS: <b>${boss.driver.name}</b> ${boss.driver.flag}</span>`); }
+    else if (race.cfg.format === 'chrono') this.set('mode', this.els.mode, `<span class="chrono ${race.chronoLeft < 5 ? 'low' : ''}">${icon('chrono')} <b>${race.chronoLeft.toFixed(1)}</b>s</span>`);
+    else if (race.cfg.format === 'boss') { const boss = race.karts.find((k) => !k.isPlayer)!; this.set('mode', this.els.mode, `<span class="boss">${icon('boss')} BOSS ${flag(boss.driver.flag)} <b>${boss.driver.name}</b></span>`); }
     else this.set('mode', this.els.mode, '');
     this.els.speed.firstElementChild!.textContent = String(Math.round(Math.max(0, p.speed) * 3.6));
 
     // Pod slots.
-    const keys = { keyboard: ['E', 'Q', 'SHIFT'], gamepad: ['Ⓧ', 'Ⓨ', 'LB'], touch: ['', '', ''] }[mode];
+    const keys = { keyboard: ['E', 'Q', 'SHIFT'], gamepad: ['X', 'Y', 'LB'], touch: ['', '', ''] }[mode];
     const slotEls = this.els.slots.querySelectorAll<HTMLElement>('.slot');
     slotEls[1].classList.toggle('off', p.capacity < 2);
     // Double Pod: the HUD splits into two slots with a golden frame burst.
@@ -105,9 +106,8 @@ export class Hud {
     this.lastCap = p.capacity;
     for (let i = 0; i < 2; i++) {
       const pod = p.slots[i];
-      const icon = pod ? podById(pod).icon : '';
       const span = slotEls[i].querySelector('span')!;
-      if (span.textContent !== icon) span.textContent = icon;
+      if ((span.dataset.pod ?? '') !== (pod ?? '')) { span.dataset.pod = pod ?? ''; span.innerHTML = pod ? icon(podById(pod).id) : ''; }
       (slotEls[i].querySelector('i') as HTMLElement).style.setProperty('--c', i === 0 && pod ? String(p.podCharge / 0.8) : '0');
       slotEls[i].classList.toggle('locked', p.has('itemlock'));
     }
@@ -122,7 +122,7 @@ export class Hud {
     ultEl.classList.toggle('ready', ready);
     ultEl.classList.toggle('active', p.ultTime > 0);
     (ultEl.querySelector('.ult-ring') as HTMLElement).style.setProperty('--p', p.ultTime > 0 ? String(p.ultTime / 5) : usedThisLap ? '0' : p.ult.toFixed(3));
-    this.set('ultIcon', ultEl.querySelector('.ult-ring span') as HTMLElement, p.driver.flag);
+    this.set('ultIcon', ultEl.querySelector('.ult-ring span') as HTMLElement, flag(p.driver.flag));
     this.set('ultText', ultEl.querySelector('.ult-text') as HTMLElement,
       `<b>${p.driver.ultimateName}</b><small>${p.ultTime > 0 ? 'ACTIVE ' + p.ultTime.toFixed(1) + 's' : usedThisLap ? 'Used — re-arms next lap' : ready ? `READY! ${keys[1] ? '[' + keys[1] + ']' : ''}` : 'Charging…'}</small>`);
 
@@ -135,7 +135,7 @@ export class Hud {
 
     // Warnings and screen effects.
     const samy = race.karts.find((k) => k.driver.ultimate === 'time-stop' && !k.isPlayer);
-    const warn = samy && samy.ultWindup > 0 ? '⏱ TIME STOP — RAISE A SHIELD!' : p.slots.length && race.entities.some((e) => !e.dead && e.target === p && ['seeker', 'hackdrone'].includes(e.kind)) ? '⚠ MISSILE LOCK' : '';
+    const warn = samy && samy.ultWindup > 0 ? `${icon('chrono')} TIME STOP — RAISE A SHIELD` : p.slots.length && race.entities.some((e) => !e.dead && e.target === p && ['seeker', 'hackdrone'].includes(e.kind)) ? `${icon('warning')} MISSILE LOCK` : '';
     this.set('warn', this.els.warn, warn);
     const blind = p.has('blind') ? p.fxv('blind') : -1;
     const frozen = p.has('wobble') && p.fxv('grip', 1) < 0.2;

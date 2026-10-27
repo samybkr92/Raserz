@@ -1,7 +1,8 @@
 // Visual for one kart: model, paint, wheels, driver, cosmetics, status effects, bust animation.
 import * as THREE from 'three';
-import { loadGLB, cloneScene, recolorBody } from './assets';
+import { loadGLB, cloneScene, recolorBody, racerPath, paintRacer } from './assets';
 import { cosmeticById } from '../data/economy';
+import { flagSvg } from '../ui/icons';
 import type { Kart } from '../game/kart';
 
 const shadowTex = (() => {
@@ -131,7 +132,7 @@ export class KartView {
     });
 
     // Driver: seated in open karts; also used as the ejected "flyer" when busted.
-    const charG = await loadGLB(`chars/${driver.model}.glb`);
+    const charG = await loadGLB(racerPath(driver.model, true));
     const seated = cloneScene(charG);
     if (this.driverSeat) {
       seated.scale.setScalar(scale * 1.05);
@@ -143,8 +144,10 @@ export class KartView {
       this.mixers.push(mixer);
       this.extras.seated = seated;
     }
-    const flyer = cloneScene(charG);
-    flyer.scale.setScalar(2.4);
+    // Blender buggies eject a helmeted Blender racer in the driver's colours.
+    const flyer = named ? cloneScene(await loadGLB(racerPath(driver.model, true))) : cloneScene(charG);
+    if (named) paintRacer(flyer, paint, driver.colors.accent);
+    flyer.scale.setScalar(named ? 1.1 : 2.4);
     flyer.visible = false;
     this.world.add(flyer);
     this.flyer = flyer;
@@ -174,10 +177,12 @@ export class KartView {
       if (livery.look.pattern === 'stripes') { g.fillStyle = hex(accent); g.fillRect(34, 0, 22, 256); g.fillRect(72, 0, 22, 256); }
       if (livery.look.pattern === 'cyber') { g.strokeStyle = hex(driver.colors.glow); g.lineWidth = 6; for (let y = 0; y < 256; y += 40) { g.beginPath(); g.moveTo(10, y); g.lineTo(64, y + 20); g.lineTo(118, y); g.stroke(); } }
       if (livery.look.pattern === 'tribal') { g.fillStyle = hex(accent); for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(64, 30 + i * 40, 50 - i * 6, 10, 0, 0, Math.PI * 2); g.fill(); } }
-      if (livery.look.pattern === 'flag') {
-        g.font = '120px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(driver.flag, 64, 128);
-      }
       const tex = new THREE.CanvasTexture(c);
+      if (livery.look.pattern === 'flag') {
+        const img = new Image();
+        img.onload = () => { g.drawImage(img, 6, 88, 116, 78); tex.needsUpdate = true; };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(flagSvg(driver.flag));
+      }
       tex.colorSpace = THREE.SRGBColorSpace;
       const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.3, length * 0.7), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }));
       decal.rotation.x = -Math.PI / 2;

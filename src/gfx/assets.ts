@@ -40,7 +40,24 @@ export function cloneScene(g: GLTF): THREE.Object3D {
 }
 
 export const CAR_BODIES = ['buggy', 'buggy_open', 'buggy_trophy', 'buggy_rally'];
-export const CHARACTERS = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((x) => [`character-male-${x}`, `character-female-${x}`]);
+export const CHARACTERS = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((x) => [`racer-male-${x}`, `racer-female-${x}`, `racer-male-${x}-helmet`, `racer-female-${x}-helmet`]);
+
+/** Blender racer for a roster look ("character-male-b" -> chars/racer-male-b.glb), helmet on or under the arm. */
+export const racerPath = (model: string, helmet: boolean): string => `chars/racer-${model.replace(/^character-/, '')}${helmet ? '-helmet' : ''}.glb`;
+
+/** Team colours on a racer: suit = paint, stripes and helmet = accent (materials cloned per racer). */
+export function paintRacer(root: THREE.Object3D, paint: number, accent: number): void {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const src = m.material as THREE.MeshStandardMaterial;
+    const tone = src.name === 'suit' ? paint : src.name === 'stripe' || src.name === 'helmet' ? accent : null;
+    if (tone === null) return;
+    const mat = src.clone();
+    mat.color.setHex(tone);
+    m.material = mat;
+  });
+}
 
 export async function preloadCore(onProgress?: (f: number) => void): Promise<void> {
   const list = [...CAR_BODIES.map((b) => `cars/${b}.glb`), ...CHARACTERS.map((c) => `chars/${c}.glb`)];

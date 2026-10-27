@@ -12,6 +12,7 @@ import { Input, type NavAction } from './input';
 import { Audio } from './audio';
 import { Hud, fmtTime } from './ui/hud';
 import { Menus, type GameApi } from './ui/menus';
+import { icon, flag } from './ui/icons';
 import { driverById } from './data/roster';
 import { OnlineSession, type Hello, type RoomSettings, type LobbyPlayer } from './net/online';
 import {
@@ -111,7 +112,7 @@ class Game implements GameApi {
   save(): void { saveProfile(this.profile); }
   sfx(name: string): void { this.audio.unlock(); this.audio.sfx(name); }
   canInstall(): boolean { return !!this.installEvt || /iphone|ipad/i.test(navigator.userAgent); }
-  install(): void { if (this.installEvt) void this.installEvt.prompt(); else alert('Safari: tap Share → Add to Home Screen'); }
+  install(): void { if (this.installEvt) void this.installEvt.prompt(); else alert('Safari: tap Share, then Add to Home Screen'); }
 
   setQuality(q: Profile['settings']['quality']): void {
     this.profile.settings.quality = q;
@@ -149,7 +150,7 @@ class Game implements GameApi {
       void this.stage.setSky(trackId ? skyFor(trackId) : 'cloudy', !!trackId && !night && !atmo?.procSky, night, !!atmo && ['sunset', 'golden', 'sunrise'].includes(atmo.time));
       this.stage.setContent(sm.group);
     };
-    if (mode === 'archive') void this.showroomView.archive(p).then(done);
+    if (mode === 'archive') void this.showroomView.archive(p, driverById(p.selected.driver).flag).then(done);
     else if (mode === 'track' && arg && this.stage.quality !== 'low') void this.showroomView.track(arg).then(done);
     else void this.showroomView.garage(playerSetup(p, driverById(p.selected.driver).homeTrack), this.stage.quality !== 'low').then(done);
   }
@@ -379,7 +380,7 @@ class Game implements GameApi {
     hideOverlay();
     const loading = document.getElementById('loading')!;
     loading.classList.remove('hidden');
-    loading.querySelector('p')!.textContent = `${cfg.track.flag} ${cfg.track.name}${cfg.reverse ? ' (Reverse)' : ''}`;
+    loading.querySelector('p')!.innerHTML = `${flag(cfg.track.flag)} ${cfg.track.name}${cfg.reverse ? ' (Reverse)' : ''}`;
     await new Promise((r) => setTimeout(r, 30));
     this.view?.dispose();
     const race = new Race(cfg);
@@ -497,12 +498,12 @@ class Game implements GameApi {
       coins = success ? raceCoins(s.cls, format === 'chrono' ? 1 : place, field) * (firstClear ? 1.5 : 1) : raceCoins(s.cls, place, field) * 0.3;
       gold = success ? raceGold(place, boss) : 0;
       if (success) msgs.push(...clearCampaignRace(p, ctx.section, ctx.index, boss));
-      if (boss && success && ctx.section === 20) msgs.push('🏆 CAMPAIGN COMPLETE!');
+      if (boss && success && ctx.section === 20) msgs.push(`${icon('trophy')} CAMPAIGN COMPLETE`);
       canNext = success && sectionCleared(p, ctx.section) < s.races;
       if (success && boss && ctx.section < 20) msgs.push(`Section ${unlockedSection(p)} unlocked`);
       // Steer stuck players to the garage: the AI ramps up through each section.
       const lv = race.player.setup.levels;
-      if (!success && lv.speed + lv.accel + lv.handling + lv.armor < 8 && format !== 'chrono') msgs.push('💡 Tip: upgrade your car in the Garage — rivals get faster through each section');
+      if (!success && lv.speed + lv.accel + lv.handling + lv.armor < 8 && format !== 'chrono') msgs.push(`${icon('tuning')} Tip: upgrade your car in the Garage — rivals get faster through each section`);
     } else if (ctx.kind === 'samy') {
       success = place === 1;
       coins = raceCoins(1000, place, 2) * (success ? 2 : 0.3);
@@ -523,7 +524,7 @@ class Game implements GameApi {
           if (t.kind === 'league' && !p.trophies.leagues.includes(t.league!.cls)) p.trophies.leagues.push(t.league!.cls);
           coins += 5000 + cls * 10;
           gold += 100;
-          msgs.push(`🏆 ${t.title} CHAMPION!`);
+          msgs.push(`${icon('trophy')} ${t.title} CHAMPION`);
         } else msgs.push(`${t.title}: champion ${driverById(t.champion!).name}`);
       } else if (t.playerOutRound) msgs.push(`Knocked out in ${t.playerOutRound}`);
       else msgs.push('You advance!');
@@ -541,10 +542,10 @@ class Game implements GameApi {
     const title = format === 'chrono' ? (res.success ? `BEAT THE CLOCK! +${res.chronoLeft!.toFixed(1)}s` : 'OUT OF TIME') :
       format === 'elimination' && race.player.eliminated ? `ELIMINATED — ${place}${['th', 'st', 'nd', 'rd'][place] ?? 'th'}` :
       place === 1 ? 'YOU WIN!' : `${place}${['th', 'st', 'nd', 'rd'][place] ?? 'th'} PLACE`;
-    const rows = res.entries.map((e, i) => `<li class="${e.isPlayer ? 'me' : ''}"><span>${i + 1}</span><i style="background:#${e.kart.driver.colors.paint.toString(16).padStart(6, '0')}"></i><b>${e.kart.driver.flag} ${escapeHtml(e.kart.setup.tag ?? e.name)}${e.kart.setup.tag ? ' 🌐' : ''}</b><em>${e.eliminated ? 'OUT ' + fmtTime(e.time) : (e.estimated ? '~' : '') + fmtTime(e.time)}</em></li>`).join('');
+    const rows = res.entries.map((e, i) => `<li class="${e.isPlayer ? 'me' : ''}"><span>${i + 1}</span><i style="background:#${e.kart.driver.colors.paint.toString(16).padStart(6, '0')}"></i><b>${flag(e.kart.driver.flag)} ${escapeHtml(e.kart.setup.tag ?? e.name)}${e.kart.setup.tag ? ' ' + icon('online') : ''}</b><em>${e.eliminated ? 'OUT ' + fmtTime(e.time) : (e.estimated ? '~' : '') + fmtTime(e.time)}</em></li>`).join('');
     showOverlay(`<h2 class="${success ? 'win' : 'lose'}">${title}</h2>
       ${format === 'chrono' ? '' : `<ol class="results">${rows}</ol>`}
-      <div class="rewards">🪙 +${coins.toLocaleString()} ${gold ? `· 💎 +${gold}` : ''}${res.bestLap ? ` · Best lap ${fmtTime(res.bestLap)}` : ''}</div>
+      <div class="rewards">${icon('coin')} +${coins.toLocaleString()} ${gold ? `${icon('gem')} +${gold}` : ''}${res.bestLap ? ` · Best lap ${fmtTime(res.bestLap)}` : ''}</div>
       ${msgs.map((m) => `<div class="unlock">${m}</div>`).join('')}
       <div class="col row">
         ${canNext ? '<button class="mbtn primary" data-nav data-ov="next">NEXT RACE</button>' : ''}
@@ -602,9 +603,7 @@ class Game implements GameApi {
       this.showroomView.update(dt);
       const f = this.showroomView.focus;
       if (this.showroomView.mode === 'track') this.stage.orbit(this.time * 0.4, f, 90, 45);
-      else if (this.showroomView.mode === 'archive') this.stage.orbit(this.time * 0.5, f, 13, 4);
-      else if (this.menus.current === 'main' || this.menus.current === 'title') this.stage.sweep(this.time, f, this.menus.current === 'main');
-      else this.stage.orbit(this.time * 0.25, f, 8.5, 2.2);
+      else this.stage.workshopCam(this.time, f, this.menus.current === 'title' ? 0 : this.menus.current === 'main' ? 0.22 : 0.3, this.showroomView.mode === 'archive');
     }
     this.stage.render();
   }

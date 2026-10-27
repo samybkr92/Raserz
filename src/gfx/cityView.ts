@@ -563,15 +563,18 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     const [fmap, flit, frough] = await Promise.all([kit('facade', true), kit('lit', true), kit('rough', false)]);
     // The facade kit material. Wall tint only colours plaster (mask in the roughness map's red channel).
     // `repeat`: storey strips away from the circuit — UV0 counts bays/storeys, UV1 is the atlas tile to repeat.
-    const TW = (1 / 8).toFixed(6), TH = (1 / 3).toFixed(6);
+    // Atlas: 8 columns of square tiles; rows from the image (kits may grow).
+    const rows = fmap ? Math.round((fmap.image as { height: number }).height / ((fmap.image as { width: number }).width / 8)) : 4;
+    const TW = (1 / 8).toFixed(6), TH = (1 / rows).toFixed(6);
     const kitMaterial = (repeat: boolean) => {
       const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: fmap, emissiveMap: flit, emissive: flit ? 0xffffff : 0, emissiveIntensity: lit * 1.4, roughnessMap: frough, roughness: frough ? 1 : 0.8, metalness: 0.05 });
       m.onBeforeCompile = (sh) => {
         const tex = (name: string, uv: string) => (repeat ? `atlasTex( ${name}, ${uv} )` : `texture2D( ${name}, ${uv} )`);
         const sub = (chunk: string, name: string, uv: string) => (THREE.ShaderChunk as Record<string, string>)[chunk].replace(`texture2D( ${name}, ${uv} )`, tex(name, uv));
         if (repeat) {
-          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vTile;')
-            .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_UV1\n  vTile = uv1;\n#else\n  vTile = vec2(0.0);\n#endif');
+          // three.js only declares uv1 when a texture samples channel 1, so the tile origin rides in `uvTile`.
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvTile;\nvarying vec2 vTile;')
+            .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vTile = uvTile;');
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec2 vTile;
 vec4 atlasTex( sampler2D t, vec2 uv ) {
@@ -602,6 +605,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       const me = o as THREE.Mesh;
       if (!me.isMesh) return;
       const nm = (me.material as THREE.Material).name;
+      if (nm === 'facade_rep' && me.geometry.getAttribute('uv1')) me.geometry.setAttribute('uvTile', me.geometry.getAttribute('uv1'));
       me.material = nm === 'facade' ? kitMat : nm === 'facade_rep' ? repMat : plain;
       me.castShadow = true;
       me.receiveShadow = true;
@@ -719,11 +723,12 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       const me = c as THREE.Mesh;
       if (!me.isMesh) return;
       me.castShadow = true;
-      // Floodlit monuments at dusk.
-      if (lit > 0) {
+      const far = Math.hypot(m.x, m.z) > 1500;
+      // Floodlit monuments at dusk; distant ones stay crisp through the haze, like a skyline icon.
+      if (lit > 0 || far) {
         const mm = (me.material as THREE.MeshStandardMaterial).clone();
-        mm.emissive = mm.color.clone().multiplyScalar(0.35);
-        mm.emissiveIntensity = lit;
+        if (lit > 0) { mm.emissive = mm.color.clone().multiplyScalar(0.35); mm.emissiveIntensity = lit; }
+        if (far) mm.fog = false;
         me.material = mm;
       }
     });
@@ -783,14 +788,22 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
   // ---------- harbour boats ----------
   if (hasSea) {
     const boats: THREE.Matrix4[] = [], bcol: THREE.Color[] = [], base: { p: THREE.Vector3; yaw: number; ph: number }[] = [];
-    for (let t = 0; t < 6000 && boats.length < 70 * q + 10; t++) {
+    // Moorings near the shore, the ones closest to the circuit first (so racers see the harbour).
+    const spots: { x: number; z: number; d: number }[] = [];
+    for (let t = 0; t < 9000 && spots.length < 400; t++) {
       const x = (rand() * 2 - 1) * (R + 300), z = (rand() * 2 - 1) * (R + 300);
       if (dem(x, z) > seaY - 0.8) continue;
       let shore = false;
-      for (let a = 0; a < 8 && !shore; a++) for (const d of [40, 90, 160]) if (dem(x + Math.cos(a * 0.785) * d, z + Math.sin(a * 0.785) * d) > seaY + 0.5) { shore = true; break; }
+      for (let a = 0; a < 8 && !shore; a++) for (const d of [30, 70, 140]) if (dem(x + Math.cos(a * 0.785) * d, z + Math.sin(a * 0.785) * d) > seaY + 0.5) { shore = true; break; }
       if (!shore) continue;
-      const yaw = rand() * Math.PI * 2;
-      base.push({ p: new THREE.Vector3(x, seaY + 0.2, z), yaw, ph: rand() * 10 });
+      const hq = track.query(x, z);
+      spots.push({ x, z, d: Math.abs(hq.lateral) - track.wallAt(hq.index) });
+    }
+    spots.sort((a, b) => a.d - b.d);
+    const want = Math.round(70 * q + 10);
+    const chosen = [...spots.slice(0, Math.round(want * 0.65)), ...spots.slice(Math.round(want * 0.65)).filter(() => rand() < 0.15)].slice(0, want);
+    for (const sp of chosen) {
+      base.push({ p: new THREE.Vector3(sp.x, seaY + 0.2, sp.z), yaw: rand() * Math.PI * 2, ph: rand() * 10 });
       boats.push(new THREE.Matrix4());
       bcol.push(new THREE.Color([0xffffff, 0x2f6bd9, 0x1f9a6a, 0xd23b2b, 0xffd23f][Math.floor(rand() * 5)]));
     }
@@ -836,8 +849,17 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
   // ---------- trees: real street trees and parks, palms along the circuit ----------
   const models = TREE_MODELS[style.trees];
   const byModel = new Map<string, THREE.Matrix4[]>();
+  // Beyond 90 m from the circuit trees use low-detail versions and cast no shadows.
+  const LOD: Record<string, string> = {
+    'hero/palm.glb': 'hero/palm_lo.glb', 'hero/palm_b.glb': 'hero/palm_lo.glb', 'hero/tree_broad.glb': 'hero/tree_broad_lo.glb',
+    'hero/tree_broad_b.glb': 'hero/tree_broad_lo.glb', 'hero/tree_tropical.glb': 'hero/tree_broad_lo.glb', 'hero/tree_cypress.glb': 'hero/tree_cypress_lo.glb',
+    'hero/tree_acacia.glb': 'hero/tree_acacia_lo.glb',
+  };
   const plant = (x: number, z: number, scale = 1) => {
-    const [key, a, b] = models[Math.floor(rand() * models.length)];
+    const [hi, a, b] = models[Math.floor(rand() * models.length)];
+    const hq = track.query(x, z);
+    const far = Math.abs(hq.lateral) - track.wallAt(hq.index) > 90;
+    const key = far ? `${LOD[hi] ?? hi}|far` : hi;
     const m = M4(new THREE.Vector3(x, heightAt(x, z) - 0.1, z), rand() * Math.PI * 2, (a + rand() * (b - a)) * scale);
     if (!byModel.has(key)) byModel.set(key, []);
     byModel.get(key)!.push(m);
@@ -875,7 +897,12 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       }
     }
   }
-  await Promise.all([...byModel].map(async ([model, ms]) => group.add(await instanceProp(model, ms))));
+  await Promise.all([...byModel].map(async ([key, ms]) => {
+    const [model, far] = key.split('|');
+    const g = await instanceProp(model, ms);
+    if (far) g.traverse((o) => { o.castShadow = false; });
+    group.add(g);
+  }));
 
   // ---------- ornate street lamps along both sides of the circuit ----------
   {
@@ -909,7 +936,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     bg.fillStyle = '#141024'; bg.fillRect(0, 0, 2048, 128);
     fl.forEach((c, i) => { bg.fillStyle = c; bg.fillRect((i * seg) / fl.length, 0, seg / fl.length + 1, 128); });
     bg.fillStyle = 'rgba(0,0,0,0.25)'; bg.fillRect(0, 0, seg, 128);
-    bg.font = '900 68px "Lilita One", system-ui, sans-serif';
+    bg.font = '900 68px "Saira Condensed", system-ui, sans-serif';
     bg.textAlign = 'center'; bg.textBaseline = 'middle';
     bg.lineWidth = 10; bg.strokeStyle = '#141024';
     const t1 = `${style.gp} GRAND PRIX`;

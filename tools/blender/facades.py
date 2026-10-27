@@ -196,6 +196,24 @@ def module(kind, style, lit):
         for i in range(10):
             a = math.pi * i / 10
             box((BAY / 2 + math.cos(a) * r, -0.03, 3.0 + math.sin(a) * r * 0.5), (0.22, 0.1, 0.2), MATS['trim']['mat'])
+    elif kind in ('curtain', 'curtain_top'):
+        # Glass curtain wall: floor-to-ceiling glazing between slim mullions and a spandrel band.
+        h = STOREY
+        box((BAY / 2, 0.25, h / 2), (BAY, 0.1, h), MATS['curtain_lit' if lit else 'curtain']['mat'])
+        for x in (0.02, BAY / 2, BAY - 0.02):
+            box((x, 0.12, h / 2), (0.08, 0.16, h), MATS['mullion']['mat'])
+        box((BAY / 2, 0.12, 0.25), (BAY, 0.16, 0.5), MATS['mullion']['mat'])
+        if kind == 'curtain_top':
+            box((BAY / 2, 0.05, h - 0.3), (BAY, 0.3, 0.6), MATS['mullion']['mat'])
+    elif kind in ('office', 'office_top'):
+        # Ribbon windows: a continuous glazing band over a solid spandrel.
+        h = STOREY
+        box((BAY / 2, 0.2, 0.6), (BAY, 0.4, 1.2), wallm)
+        box((BAY / 2, 0.2, h - 0.3), (BAY, 0.4, 0.6), wallm)
+        box((BAY / 2, 0.3, 1.85), (BAY, 0.06, 1.3), MATS['curtain_lit' if lit else 'curtain']['mat'])
+        box((BAY / 2, 0.24, 1.85), (0.06, 0.06, 1.3), MATS['mullion']['mat'])
+        if kind == 'office_top':
+            box((BAY / 2, -0.1, h - 0.2), (BAY, 0.4, 0.4), MATS['trim']['mat'])
     elif kind == 'blank':
         h = STOREY
         box((BAY / 2, 0.2, h / 2), (BAY, 0.4, h), wallm)
@@ -307,6 +325,9 @@ def build_city(city):
     mat('awning_a', st['awning'], 0.7)
     mat('awning_b', 0xf4f2ec, 0.7)
     mat('door', 0x5a3a24, 0.6)
+    mat('curtain', st.get('glass', 0x5f87a8), 0.06, 0.6)
+    mat('curtain_lit', 0x8a8070, 0.1, 0.3, emit=0xffe2b0)
+    mat('mullion', 0xc8ccd2, 0.35, 0.8)
     cam = setup_scene()
     tmp = os.path.join(os.path.dirname(__file__), 'cache', 'tiles')  # intermediate renders, not shipped
     os.makedirs(tmp, exist_ok=True)

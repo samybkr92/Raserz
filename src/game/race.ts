@@ -314,7 +314,7 @@ export class Race {
       // Telegraph: 0.5 s ticking-clock + cyan headlights before the freeze (counterplay window).
       k.ultWindup = 0.5;
       this.emit({ type: 'sfx', name: 'tick', kart: k });
-      if (!k.isPlayer) this.emit({ type: 'msg', text: '⏱ TIME STOP INCOMING!', color: '#3ff2ff' });
+      if (!k.isPlayer) this.emit({ type: 'msg', text: 'TIME STOP INCOMING!', color: '#3ff2ff' });
       return;
     }
     this.fireUltimate(k);

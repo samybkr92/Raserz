@@ -140,7 +140,7 @@ export function textTexture(text: string, bg: string, fg: string, w = 1024, h = 
   c.width = w; c.height = h;
   const g = c.getContext('2d')!;
   g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  g.font = `900 ${Math.round(h * 0.5)}px "Lilita One", system-ui, sans-serif`;
+  g.font = `900 ${Math.round(h * 0.5)}px "Saira Condensed", system-ui, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineWidth = h * 0.08; g.strokeStyle = '#1a1426'; g.strokeText(text, w / 2, h * 0.54);
   g.fillStyle = fg; g.fillText(text, w / 2, h * 0.54);

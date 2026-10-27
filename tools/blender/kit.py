@@ -3,7 +3,7 @@ BAY = 3.4       # one window bay, metres
 STOREY = 3.2    # upper storey height
 GROUND = 4.4    # ground floor (shops, arcades)
 TILE_PX = 256
-ATLAS_COLS, ATLAS_ROWS = 8, 3
+ATLAS_COLS, ATLAS_ROWS = 8, 4
 
 # (col, row) -> (module kind, lit window/shop)
 FACADE_TILES = {
@@ -13,6 +13,20 @@ FACADE_TILES = {
     (4, 1): ('shop', False), (5, 1): ('shop', True), (6, 1): ('shop_awning', False), (7, 1): ('shop_awning', True),
     (0, 2): ('door', False), (1, 2): ('window', True), (2, 2): ('window_balcony', True), (3, 2): ('window_closed', False),
     (4, 2): ('shop_awning', True), (5, 2): ('window_top', True), (6, 2): ('window_small', False), (7, 2): ('window', False),
+    (0, 3): ('curtain', False), (1, 3): ('curtain', True), (2, 3): ('office', False), (3, 3): ('office', True),
+    (4, 3): ('curtain_top', False), (5, 3): ('curtain_top', True), (6, 3): ('office_top', False), (7, 3): ('office_top', True),
+}
+
+# Roof terraces / roofing per city (flat roofs seen from hills and from above).
+ROOFS = {
+    'algiers': [0xe8e4dc, 0xd8d2c6, 0xf0ece4], 'tokyo': [0x8a9098, 0x6e747c, 0x9aa0a8], 'rocky': [0x4a5a4a, 0x5a4434, 0x50555c],
+    'london': [0x50555c, 0x5e5a56, 0x6a6e74], 'marrakech': [0xc9784f, 0xb86a44, 0xd08a60], 'autobahn': [0xa8483a, 0x8a3a30, 0x707880],
+    'jungle': [0xb0453a, 0x8a9096, 0x6a7a8a], 'outback': [0xb0b5b8, 0x8e3a2a, 0xc8ccd0], 'cape': [0x8a9096, 0xb05a3a, 0xd8d8d0],
+    'steppe': [0x5a7a8a, 0x6a8a5a, 0x8a3a30], 'riyadh': [0xd0bc98, 0xc0aa86, 0xd8c8a8], 'simien': [0x9a9ea2, 0x7a5a40, 0xa8acb0],
+    'fiesta': [0xc0603a, 0xb05a3a, 0xd8c8b0], 'rio': [0x9aa0a6, 0xb05a3a, 0xe0e0d8], 'great-wall': [0x4a4e56, 0x5a5e66, 0x8a3a30],
+    'riviera': [0x7d8a96, 0x6a7682, 0x8a96a2], 'dubai': [0xc8ccd0, 0xb8bcc0, 0xd8d4cc], 'grand-canyon': [0x5a4a40, 0x707880, 0x8a6a50],
+    'colosseum': [0xb05a3a, 0xa04a30, 0xc06a48], 'santorini': [0xffffff, 0xf2f2ee, 0x1f5fd9], 'costa-brava': [0xb85a3a, 0xa84a30, 0xc87050],
+    'pharaohs': [0xb8a080, 0xa08868, 0xc8b090],
 }
 
 # Facade kit per city. Walls render near-white in the atlas and take each building's tint from `tints`
@@ -70,4 +84,12 @@ LANDMARK_CLEAR = {
     'eiffel-tower': 70, 'colosseum': 110, 'big-ben': 14, 'tokyo-tower': 55, 'siegestor': 20, 'kingdom-centre': 50,
     'al-faisaliah': 40, 'burj-khalifa': 70, 'koutoubia': 12, 'fasil-ghebbi': 45, 'great-pyramid': 140, 'sphinx': 40,
     'maqam-echahid': 45, 'first-pass': 25, 'london-eye': 30, 'olympic-tower': 20,
+}
+
+# Dome colour on churches, mosques and temples (None: no domes); minarets on mosques where True.
+DOMES = {
+    'algiers': (0xf6f4ee, True), 'marrakech': (0x2f8a5a, True), 'santorini': (0x1f5fd9, False), 'colosseum': (0x9aa0a0, False),
+    'fiesta': (0xf0c860, False), 'riyadh': (0xe8dcc0, True), 'dubai': (0xe8dcc0, True), 'pharaohs': (0xe8dcc8, True),
+    'riviera': (0x8a96a2, False), 'london': (0x8a8e94, False), 'simien': (0xd8c8a0, False), 'costa-brava': (0xc87050, False),
+    'rio': (0xe0e0d8, False), 'cape': (0xe8e4dc, False), 'steppe': (0xe0c060, False),
 }

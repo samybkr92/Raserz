@@ -37,7 +37,7 @@ def wanted(name: str) -> bool:
 
 
 # ---------------------------------------------------------------- palm
-def palm(name: str, height: float, seed: int, fronds: int = 17) -> None:
+def palm(name: str, height: float, seed: int, fronds: int = 17, n_seg: int = 26, leaf_every: int = 1) -> None:
     reset()
     rnd = random.Random(seed)
     trunk_m = material('trunk', 0x8b6b4e, 0.95, vcol=True)
@@ -71,15 +71,16 @@ def palm(name: str, height: float, seed: int, fronds: int = 17) -> None:
         L = rnd.uniform(3.6, 4.8) * (height / 12) ** 0.3
         droop = [0.9, 1.6, 2.2][tier] * L / 4
         d0 = Vector((math.cos(az) * math.cos(elev), math.sin(az) * math.cos(elev), math.sin(elev)))
-        n = 26
+        n = n_seg
         pts = [crown + d0 * L * (s / n) - Vector((0, 0, droop * (s / n) ** 2)) for s in range(n + 1)]
         side_v = Vector((-math.sin(az), math.cos(az), 0))
         # Rachis (stem) as a thin tapered tube, leaflets as narrow drooping blades on both sides.
         for s in range(n):
-            M.cyl(pts[s], pts[s + 1], 0.06 * (1 - s / n) + 0.015, 0.06 * (1 - (s + 1) / n) + 0.015, frond_m, seg=4, color=(0.3, 0.42, 0.14, 1), caps=False)
+            w0, w1 = 0.06 * (1 - s / n) + 0.015, 0.06 * (1 - (s + 1) / n) + 0.015
+            M.face([pts[s] - side_v * w0, pts[s] + side_v * w0, pts[s + 1] + side_v * w1, pts[s + 1] - side_v * w1], frond_m, (0.3, 0.42, 0.14, 1))
         base = (0.2, 0.36, 0.08) if tier == 0 else (0.16, 0.3, 0.07)
         tipc = (0.48, 0.66, 0.16)
-        for s in range(2, n + 1):
+        for s in range(2, n + 1, leaf_every):
             t = s / n
             fwd = (pts[min(s + 1, n)] - pts[s - 1]).normalized()
             up = fwd.cross(side_v).normalized()
@@ -116,7 +117,7 @@ def blob(M, c, r, m, rnd, color, squash=1.0, detail=2):
     tmp.free()
 
 
-def broad_tree(name: str, height: float, seed: int, leaf=(0.3, 0.52, 0.18)) -> None:
+def broad_tree(name: str, height: float, seed: int, leaf=(0.3, 0.52, 0.18), blobs: int = 7, detail: int = 2) -> None:
     reset()
     rnd = random.Random(seed)
     bark = material('bark', 0x7a6a58, 0.9, vcol=True)
@@ -128,11 +129,11 @@ def broad_tree(name: str, height: float, seed: int, leaf=(0.3, 0.52, 0.18)) -> N
         a = math.tau * k / 3 + rnd.uniform(-0.3, 0.3)
         end = Vector((math.cos(a) * height * 0.18, math.sin(a) * height * 0.18, trunk_h + height * 0.22))
         M.cyl((0, 0, trunk_h * 0.9), end, 0.16, 0.08, bark, seg=7, color=(0.55, 0.48, 0.4, 1))
-    for k in range(9):
+    for k in range(blobs):
         a = rnd.uniform(0, math.tau)
-        rr = rnd.uniform(0, height * 0.2)
+        rr = rnd.uniform(0, height * 0.2) * (1 if blobs > 3 else 0.5)
         c = (math.cos(a) * rr, math.sin(a) * rr, trunk_h + height * rnd.uniform(0.2, 0.45))
-        blob(M, c, height * rnd.uniform(0.17, 0.24), leaves, rnd, leaf, squash=0.8)
+        blob(M, c, height * rnd.uniform(0.17, 0.24) * (1 if blobs > 3 else 1.35), leaves, rnd, leaf, squash=0.8, detail=detail)
     M.build(smooth_angle=70)
     export(name)
 
@@ -160,7 +161,7 @@ def pine_tree(name: str, height: float, seed: int) -> None:
     export(name)
 
 
-def cypress(name: str, height: float, seed: int) -> None:
+def cypress(name: str, height: float, seed: int, detail: int = 2) -> None:
     reset()
     rnd = random.Random(seed)
     leaves = material('leaves', 0x2f5a30, 0.85, vcol=True)
@@ -170,12 +171,12 @@ def cypress(name: str, height: float, seed: int) -> None:
     for k in range(5):
         z = 1.0 + k * height * 0.17
         r = 0.95 * math.sin(math.pi * (0.25 + 0.7 * (k + 0.5) / 5)) + 0.15
-        blob(M, (rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1), z + height * 0.08), r, leaves, rnd, (0.17, 0.34, 0.16), squash=2.0, detail=2)
+        blob(M, (rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1), z + height * 0.08), r, leaves, rnd, (0.17, 0.34, 0.16), squash=2.0, detail=detail)
     M.build(smooth_angle=70)
     export(name)
 
 
-def acacia(name: str, height: float, seed: int) -> None:
+def acacia(name: str, height: float, seed: int, detail: int = 2) -> None:
     reset()
     rnd = random.Random(seed)
     bark = material('bark', 0x6a5040, 0.9, vcol=True)
@@ -188,7 +189,7 @@ def acacia(name: str, height: float, seed: int) -> None:
     for k in range(7):
         a = rnd.uniform(0, math.tau)
         rr = rnd.uniform(0, height * 0.32)
-        blob(M, (math.cos(a) * rr, math.sin(a) * rr, height * 0.88), height * 0.2, leaves, rnd, (0.45, 0.52, 0.2), squash=0.35)
+        blob(M, (math.cos(a) * rr, math.sin(a) * rr, height * 0.88), height * 0.2, leaves, rnd, (0.45, 0.52, 0.2), squash=0.35, detail=detail)
     M.build(smooth_angle=70)
     export(name)
 
@@ -417,8 +418,8 @@ def spectator(name: str, cheer: bool) -> None:
     M.cyl((0, 0, 0.85), (0, 0, 1.42), 0.2, 0.23, m, seg=9, color=SHIRT)
     M.cyl((0, 0, 1.42), (0, 0, 1.5), 0.23, 0.08, m, seg=9, color=SHIRT)
     M.cyl((0, 0, 1.48), (0, 0, 1.56), 0.05, 0.05, m, seg=6, color=SKIN)
-    M.sphere((0.01, 0, 1.66), 0.115, m, seg=10, rings=7, color=SKIN, scale=(1, 0.9, 1.08))
-    M.sphere((-0.01, 0, 1.71), 0.118, m, seg=10, rings=7, color=HAIR, scale=(1, 0.95, 0.75), half=True)
+    M.sphere((0.01, 0, 1.66), 0.115, m, seg=7, rings=5, color=SKIN, scale=(1, 0.9, 1.08))
+    M.sphere((-0.01, 0, 1.71), 0.118, m, seg=7, rings=4, color=HAIR, scale=(1, 0.95, 0.75), half=True)
     for y in (0.27, -0.27):
         sh = Vector((0, y * 0.85, 1.4))
         if cheer:
@@ -511,6 +512,10 @@ JOBS = {
     'spectator_cheer': lambda: spectator('spectator_cheer', True),
     'spectator_stand': lambda: spectator('spectator_stand', False),
     'maqam_echahid': lambda: maqam_echahid('maqam_echahid'),
+    'palm_lo': lambda: palm('palm_lo', 11.0, 3, fronds=11, n_seg=10, leaf_every=1),
+    'tree_broad_lo': lambda: broad_tree('tree_broad_lo', 10.0, 5, blobs=3, detail=1),
+    'tree_cypress_lo': lambda: cypress('tree_cypress_lo', 10.0, 6, detail=1),
+    'tree_acacia_lo': lambda: acacia('tree_acacia_lo', 7.0, 8, detail=1),
     'tree_broad': lambda: broad_tree('tree_broad', 11.0, 5),
     'tree_broad_b': lambda: broad_tree('tree_broad_b', 8.0, 9, leaf=(0.36, 0.56, 0.2)),
     'tree_tropical': lambda: broad_tree('tree_tropical', 13.0, 21, leaf=(0.18, 0.5, 0.16)),

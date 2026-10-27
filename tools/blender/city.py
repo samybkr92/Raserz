@@ -19,7 +19,7 @@ from mathutils import Vector
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(__file__))
-from kit import ATLAS_COLS, ATLAS_ROWS, BAY, FACADE_TILES, GROUND, LANDMARK_CLEAR, STOREY, STYLES  # noqa: E402
+from kit import ATLAS_COLS, ATLAS_ROWS, BAY, DOMES, FACADE_TILES, GROUND, LANDMARK_CLEAR, ROOFS, STOREY, STYLES  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 argv = sys.argv[sys.argv.index('--') + 1:]
@@ -132,6 +132,9 @@ def build(tid):
             continue
         kept += 1
         g0 = min(ground(x, z) for x, z in ring)
+        # Towers get glass curtain walls; mid-rise offices ribbon windows.
+        glassy = h > 45 or (kind == 4 and h > 30)
+        office = not glassy and kind == 4 and h > 14
         dist = min(near(x, z)[1] for x, z in ring)
         hero = dist < 90
         hero_n += hero
@@ -184,9 +187,9 @@ def build(tid):
                     if lv == 'ground':
                         k_ = 'shop' if r < 0.5 else 'window_small'
                     elif lv == 'top':
-                        k_ = 'window_top'
+                        k_ = 'curtain_top' if glassy else 'office_top' if office else 'window_top'
                     else:
-                        k_ = 'window_closed' if r < 0.3 and STYLES[tid]['shutter'] else ('window_small' if r < 0.4 else 'window')
+                        k_ = 'curtain' if glassy else 'office' if office else ('window_closed' if r < 0.3 and STYLES[tid]['shutter'] else ('window_small' if r < 0.4 else 'window'))
                     lit = rnd.random() < 0.3
                     u0, v0 = tile_uv(k_, lit)
                     reps = len(ups) if lv == 'upper' else 1
@@ -210,7 +213,9 @@ def build(tid):
                             k_ = 'door' if r < 0.12 else ('shop' if r < 0.4 else 'window_small')
                         lit = rnd.random() < 0.6
                     elif lv == 'top':
-                        k_, lit = 'window_top', rnd.random() < 0.3
+                        k_, lit = ('curtain_top' if glassy else 'office_top' if office else 'window_top'), rnd.random() < 0.3
+                    elif glassy or office:
+                        k_, lit = ('curtain' if glassy else 'office'), rnd.random() < 0.35
                     else:
                         if facing or hero:
                             k_ = 'window_balcony' if r < 0.4 and STYLES[tid]['iron'] else ('window_closed' if r < 0.58 and STYLES[tid]['shutter'] else 'window')
@@ -245,12 +250,36 @@ def build(tid):
         try:
             f = bm.faces.new(vs)
             f.material_index = roof_i
-            rc = (0.82, 0.8, 0.76) if rnd.random() < 0.7 else (0.7, 0.68, 0.64)
+            rc = lin3(ROOFS[tid][rnd.randrange(len(ROOFS[tid]))])
             for lp in f.loops:
                 lp[col] = (*rc, 1)
                 lp[uv].uv = (0, 0)
         except ValueError:
             pass
+        # Domes on churches, mosques and temples; a minaret beside each mosque.
+        dome = DOMES.get(tid)
+        if dome and kind in (1, 2, 3) and h < 45 and abs(area) > 60:
+            dcol = lin3(dome[0])
+            r = min(math.sqrt(abs(area) / 2) * 0.32, 13.0)
+            rings, seg = 6, 16
+            rows = []
+            for k in range(rings + 1):
+                th = (math.pi / 2) * k / rings
+                rows.append([(cx + math.cos(a) * r * math.cos(th), cy + math.sin(a) * r * math.cos(th), ry + 0.15 + math.sin(th) * r * 0.95)
+                             for a in [math.tau * i / seg for i in range(seg)]])
+            for k in range(rings):
+                for i in range(seg):
+                    j = (i + 1) % seg
+                    quad([rows[k][i], rows[k][j], rows[k + 1][j], rows[k + 1][i]], [(0, 0)] * 4, cornice_i, dcol)
+            if kind == 2 and dome[1]:
+                mx, my = P[0][0] * 0.8 + cx * 0.2, P[0][1] * 0.8 + cy * 0.2
+                mh = ry + max(12.0, h * 1.6)
+                for q in range(4):
+                    a0, a1 = math.tau * q / 4 + math.pi / 4, math.tau * (q + 1) / 4 + math.pi / 4
+                    p0 = (mx + math.cos(a0) * 1.8, my + math.sin(a0) * 1.8)
+                    p1 = (mx + math.cos(a1) * 1.8, my + math.sin(a1) * 1.8)
+                    quad([(p0[0], p0[1], g0 - 0.5), (p1[0], p1[1], g0 - 0.5), (p1[0], p1[1], mh), (p0[0], p0[1], mh)], [(0, 0)] * 4, cornice_i, tint)
+                    quad([(p0[0], p0[1], mh), (p1[0], p1[1], mh), (mx, my, mh + 3.5), (mx, my, mh + 3.5)], [(0, 0)] * 4, cornice_i, dcol)
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
     me = bpy.data.meshes.new(f'{tid}_buildings')
     bm.to_mesh(me)
