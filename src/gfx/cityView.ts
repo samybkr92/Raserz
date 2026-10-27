@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import type { Track } from '../game/track';
 import { SAMPLES } from '../game/track';
-import { instanceProp, loadGLB } from './assets';
+import { chunkByCell, instanceProp, loadGLB } from './assets';
 import { waterNormal } from './textures';
 import { cityLandmark, portCranes } from './landmarks';
+import { FILL, fillRoadside } from './roadside';
 import type { Atmosphere } from '../data/atmosphere';
 
 type XZ = [number, number];
@@ -221,33 +222,52 @@ function pointInPoly(x: number, z: number, ring: XZ[]): boolean {
 }
 
 /** One InstancedMesh per primitive of a GLB sharing per-instance transforms; colours go to one material (or all). */
-async function glbInstances(path: string, count: number, colorMat?: string) {
+async function glbInstances(path: string, count: number, colorMat?: string, cell = 0) {
   const g = await loadGLB(path);
   const group = new THREE.Group();
-  const parts: { inst: THREE.InstancedMesh; local: THREE.Matrix4 }[] = [];
   g.scene.updateMatrixWorld(true);
-  g.scene.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh || count === 0) return;
-    const inst = new THREE.InstancedMesh(m.geometry, m.material, count);
-    inst.castShadow = true;
-    inst.receiveShadow = true;
-    parts.push({ inst, local: m.matrixWorld.clone() });
-    group.add(inst);
-  });
+  const src: { mesh: THREE.Mesh; local: THREE.Matrix4 }[] = [];
+  g.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && count > 0) src.push({ mesh: m, local: m.matrixWorld.clone() }); });
   const tmp = new THREE.Matrix4();
+  const mats: THREE.Matrix4[] = Array.from({ length: count }, () => new THREE.Matrix4());
+  const cols: (THREE.Color | null)[] = Array(count).fill(null);
+  const meshes: THREE.InstancedMesh[] = [];
+  // Static scatters (cell > 0) are built on commit, one instanced mesh per map cell for frustum culling;
+  // animated sets (cell = 0) write straight into a single instanced mesh.
+  const live = cell ? [] : src.map((s) => { const inst = new THREE.InstancedMesh(s.mesh.geometry, s.mesh.material, count); meshes.push(inst); group.add(inst); return inst; });
+  for (const m of meshes) { m.castShadow = true; m.receiveShadow = true; }
   return {
     group,
-    meshes: parts.map((p) => p.inst),
-    set(i: number, mat: THREE.Matrix4) { for (const p of parts) p.inst.setMatrixAt(i, tmp.multiplyMatrices(mat, p.local)); },
+    meshes,
+    set(i: number, mat: THREE.Matrix4) {
+      if (cell) { mats[i].copy(mat); return; }
+      src.forEach((s, k) => live[k].setMatrixAt(i, tmp.multiplyMatrices(mat, s.local)));
+    },
     color(i: number, c: THREE.Color) {
-      for (const p of parts) if (!colorMat || (p.inst.material as THREE.Material).name === colorMat) p.inst.setColorAt(i, c);
+      if (cell) { cols[i] = c.clone(); return; }
+      src.forEach((s, k) => { if (!colorMat || (s.mesh.material as THREE.Material).name === colorMat) live[k].setColorAt(i, c); });
     },
     commit() {
-      for (const p of parts) {
-        p.inst.instanceMatrix.needsUpdate = true;
-        if (p.inst.instanceColor) p.inst.instanceColor.needsUpdate = true;
-        p.inst.computeBoundingSphere();
+      if (cell) {
+        const idx = mats.map((m, i) => Object.assign(m.clone(), { i }));
+        for (const part of chunkByCell(idx, cell)) {
+          src.forEach((s) => {
+            const inst = new THREE.InstancedMesh(s.mesh.geometry, s.mesh.material, part.length);
+            const tint = !colorMat || (s.mesh.material as THREE.Material).name === colorMat;
+            part.forEach((m, j) => { inst.setMatrixAt(j, tmp.multiplyMatrices(m, s.local)); const c = cols[m.i]; if (c && tint) inst.setColorAt(j, c); });
+            inst.castShadow = true;
+            inst.receiveShadow = true;
+            inst.computeBoundingSphere();
+            meshes.push(inst);
+            group.add(inst);
+          });
+        }
+        return;
+      }
+      for (const m of live) {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        m.computeBoundingSphere();
       }
     },
   };
@@ -354,6 +374,19 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     og.beginPath(); ring.forEach(([x, z], j) => (j ? og.lineTo(opx(x), opx(z)) : og.moveTo(opx(x), opx(z)))); og.closePath(); og.fill();
   });
   const occ = og.getImageData(0, 0, OS, OS).data;
+  // Parks/forest (red) and quays (blue): kept open by the roadside fill.
+  const [, mg] = canvas(OS, OS);
+  mg.fillStyle = '#000'; mg.fillRect(0, 0, OS, OS);
+  for (const [kind, ring] of map.areas) {
+    if (ring.length < 3 || !['park', 'forest', 'pier'].includes(kind)) continue;
+    mg.fillStyle = kind === 'pier' ? '#0000ff' : '#ff0000';
+    mg.beginPath(); ring.forEach(([x, z], j) => (j ? mg.lineTo(opx(x), opx(z)) : mg.moveTo(opx(x), opx(z)))); mg.closePath(); mg.fill();
+  }
+  const mask = mg.getImageData(0, 0, OS, OS).data;
+  const maskAt = (x: number, z: number, ch: number) => {
+    const i = Math.floor(opx(x)), j = Math.floor(opx(z));
+    return i >= 0 && j >= 0 && i < OS && j < OS && mask[(j * OS + i) * 4 + ch] > 100;
+  };
   const blocked = (x: number, z: number, pad = 1) => {
     const i0 = Math.floor(opx(x)), j0 = Math.floor(opx(z));
     for (let dj = -pad; dj <= pad; dj++) for (let di = -pad; di <= pad; di++) {
@@ -552,30 +585,30 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     group.add(mm);
   }
 
-  if (blender) {
-    const tl = new THREE.TextureLoader();
-    const kit = (f: string, srgb: boolean) => tl.loadAsync(`${BASE}models/city/kit/${track.def.id}_${f}.webp`).then((t) => {
-      t.flipY = false;
-      t.anisotropy = 8;
-      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-      return t;
-    }).catch(() => null);
-    const [fmap, flit, frough] = await Promise.all([kit('facade', true), kit('lit', true), kit('rough', false)]);
-    // The facade kit material. Wall tint only colours plaster (mask in the roughness map's red channel).
-    // `repeat`: storey strips away from the circuit — UV0 counts bays/storeys, UV1 is the atlas tile to repeat.
-    // Atlas: 8 columns of square tiles; rows from the image (kits may grow).
-    const rows = fmap ? Math.round((fmap.image as { height: number }).height / ((fmap.image as { width: number }).width / 8)) : 4;
-    const TW = (1 / 8).toFixed(6), TH = (1 / rows).toFixed(6);
-    const kitMaterial = (repeat: boolean) => {
-      const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: fmap, emissiveMap: flit, emissive: flit ? 0xffffff : 0, emissiveIntensity: lit * 1.4, roughnessMap: frough, roughness: frough ? 1 : 0.8, metalness: 0.05 });
-      m.onBeforeCompile = (sh) => {
-        const tex = (name: string, uv: string) => (repeat ? `atlasTex( ${name}, ${uv} )` : `texture2D( ${name}, ${uv} )`);
-        const sub = (chunk: string, name: string, uv: string) => (THREE.ShaderChunk as Record<string, string>)[chunk].replace(`texture2D( ${name}, ${uv} )`, tex(name, uv));
-        if (repeat) {
-          // three.js only declares uv1 when a texture samples channel 1, so the tile origin rides in `uvTile`.
-          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvTile;\nvarying vec2 vTile;')
-            .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vTile = uvTile;');
-          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+  // City facade kit (Blender-rendered atlas), shared by the rebuilt real buildings and the roadside fill.
+  const tl = new THREE.TextureLoader();
+  const kit = (f: string, srgb: boolean) => tl.loadAsync(`${BASE}models/city/kit/${track.def.id}_${f}.webp`).then((t) => {
+    t.flipY = false;
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }).catch(() => null);
+  const [fmap, flit, frough] = await Promise.all([kit('facade', true), kit('lit', true), kit('rough', false)]);
+  // The facade kit material. Wall tint only colours plaster (mask in the roughness map's red channel).
+  // `repeat`: storey strips away from the circuit — UV0 counts bays/storeys, UV1 is the atlas tile to repeat.
+  // Atlas: 8 columns of square tiles; rows from the image (kits may grow).
+  const rows = fmap ? Math.round((fmap.image as { height: number }).height / ((fmap.image as { width: number }).width / 8)) : 4;
+  const TW = (1 / 8).toFixed(6), TH = (1 / rows).toFixed(6);
+  const kitMaterial = (repeat: boolean) => {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: fmap, emissiveMap: flit, emissive: flit ? 0xffffff : 0, emissiveIntensity: lit * 1.4, roughnessMap: frough, roughness: frough ? 1 : 0.8, metalness: 0.05 });
+    m.onBeforeCompile = (sh) => {
+      const tex = (name: string, uv: string) => (repeat ? `atlasTex( ${name}, ${uv} )` : `texture2D( ${name}, ${uv} )`);
+      const sub = (chunk: string, name: string, uv: string) => (THREE.ShaderChunk as Record<string, string>)[chunk].replace(`texture2D( ${name}, ${uv} )`, tex(name, uv));
+      if (repeat) {
+        // three.js only declares uv1 when a texture samples channel 1, so the tile origin rides in `uvTile`.
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvTile;\nvarying vec2 vTile;')
+          .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vTile = uvTile;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec2 vTile;
 vec4 atlasTex( sampler2D t, vec2 uv ) {
   vec2 f = fract( uv );
@@ -583,22 +616,23 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
   vec2 g = vec2( ${TW}, ${TH} );
   return textureGrad( t, a, dFdx( uv ) * g, dFdy( uv ) * g );
 }`);
-        }
-        sh.fragmentShader = sh.fragmentShader
-          .replace('#include <map_fragment>', sub('map_fragment', 'map', 'vMapUv'))
-          .replace('#include <emissivemap_fragment>', sub('emissivemap_fragment', 'emissiveMap', 'vEmissiveMapUv'))
-          .replace('#include <roughnessmap_fragment>', sub('roughnessmap_fragment', 'roughnessMap', 'vRoughnessMapUv'))
-          .replace('#include <color_fragment>', `
+      }
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <map_fragment>', sub('map_fragment', 'map', 'vMapUv'))
+        .replace('#include <emissivemap_fragment>', sub('emissivemap_fragment', 'emissiveMap', 'vEmissiveMapUv'))
+        .replace('#include <roughnessmap_fragment>', sub('roughnessmap_fragment', 'roughnessMap', 'vRoughnessMapUv'))
+        .replace('#include <color_fragment>', `
 #if defined( USE_COLOR ) && defined( USE_ROUGHNESSMAP )
   diffuseColor.rgb *= mix( vec3( 1.0 ), vColor, ${tex('roughnessMap', 'vRoughnessMapUv')}.r );
 #elif defined( USE_COLOR )
   diffuseColor.rgb *= vColor;
 #endif`);
-      };
-      m.customProgramCacheKey = () => (repeat ? 'facade-kit-rep' : 'facade-kit');
-      return m;
     };
-    const kitMat = kitMaterial(false), repMat = kitMaterial(true);
+    m.customProgramCacheKey = () => (repeat ? 'facade-kit-rep' : 'facade-kit');
+    return m;
+  };
+  const kitMat = kitMaterial(false), repMat = kitMaterial(true);
+  if (blender) {
     const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const city = blender.scene.clone(true);
     city.traverse((o) => {
@@ -778,7 +812,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     if (cont.length) {
       // The Blender container is 12 m along its local x; game stacks were laid out along z.
       const turn = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, -1.3, 0);
-      const cm = await glbInstances('hero/container.glb', cont.length, 'paint');
+      const cm = await glbInstances('hero/container.glb', cont.length, 'paint', 160);
       cont.forEach((m, i) => { cm.set(i, m.clone().multiply(turn)); cm.color(i, ccol[i]); });
       cm.commit();
       group.add(cm.group);
@@ -849,7 +883,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
   // ---------- trees: real street trees and parks, palms along the circuit ----------
   const models = TREE_MODELS[style.trees];
   const byModel = new Map<string, THREE.Matrix4[]>();
-  // Beyond 90 m from the circuit trees use low-detail versions and cast no shadows.
+  // Beyond 32 m from the barrier trees use low-detail versions; beyond 90 m they cast no shadows either.
   const LOD: Record<string, string> = {
     'hero/palm.glb': 'hero/palm_lo.glb', 'hero/palm_b.glb': 'hero/palm_lo.glb', 'hero/tree_broad.glb': 'hero/tree_broad_lo.glb',
     'hero/tree_broad_b.glb': 'hero/tree_broad_lo.glb', 'hero/tree_tropical.glb': 'hero/tree_broad_lo.glb', 'hero/tree_cypress.glb': 'hero/tree_cypress_lo.glb',
@@ -858,8 +892,8 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
   const plant = (x: number, z: number, scale = 1) => {
     const [hi, a, b] = models[Math.floor(rand() * models.length)];
     const hq = track.query(x, z);
-    const far = Math.abs(hq.lateral) - track.wallAt(hq.index) > 90;
-    const key = far ? `${LOD[hi] ?? hi}|far` : hi;
+    const d = Math.abs(hq.lateral) - track.wallAt(hq.index);
+    const key = d > 90 ? `${LOD[hi] ?? hi}|far` : d > 32 ? (LOD[hi] ?? hi) : hi;
     const m = M4(new THREE.Vector3(x, heightAt(x, z) - 0.1, z), rand() * Math.PI * 2, (a + rand() * (b - a)) * scale);
     if (!byModel.has(key)) byModel.set(key, []);
     byModel.get(key)!.push(m);
@@ -868,12 +902,26 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     const h = track.query(x, z);
     return Math.abs(h.lateral) > track.wallAt(h.index) + pad;
   };
+  // Roadside fill: line every stretch the real map leaves bare (street-front blocks or the country's nature).
+  const fillHit = fillRoadside({
+    track, rand, group, quality: q, facades: style.facades, roofs: style.roofs, shutters: !!style.shutters,
+    wallMat: fmap ? repMat : facadeMat,
+    ground: heightAt,
+    plant,
+    green: (x, z) => maskAt(x, z, 0),
+    free: (x, z) => {
+      if (Math.max(Math.abs(x), Math.abs(z)) > R - 10 || blocked(x, z, 0) || inWater(x, z) || maskAt(x, z, 2)) return false;
+      for (const m of marks) if (m.lm && Math.hypot(x - m.x, z - m.z) < Math.max(m.lm.clear, 30) + 25) return false;
+      if (port && Math.hypot(x - port.x, z - port.z) < 260) return false;
+      return clearOfTrack(x, z, 3.5);
+    },
+  }, FILL[track.def.id] ?? { biome: 'city', h: [10, 22], rows: 2 });
   const treeCap = Math.round(1400 * q);
   let trees = 0;
   if (style.trees !== 'none') {
     for (const [x, z] of map.trees) {
       if (trees >= treeCap * 0.6) break;
-      if (Math.max(Math.abs(x), Math.abs(z)) > R - 10 || blocked(x, z, 0) || inWater(x, z) || !clearOfTrack(x, z, 2)) continue;
+      if (Math.max(Math.abs(x), Math.abs(z)) > R - 10 || blocked(x, z, 0) || inWater(x, z) || !clearOfTrack(x, z, 2) || fillHit(x, z)) continue;
       plant(x, z); trees++;
     }
     const green = map.areas.filter(([k]) => k === 'park' || k === 'forest').map(([, r]) => r);
@@ -882,7 +930,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       const x = x0 + rand() * (x1 - x0), z = z0 + rand() * (z1 - z0);
-      if (Math.max(Math.abs(x), Math.abs(z)) > R - 10 || !pointInPoly(x, z, ring) || blocked(x, z, 0) || !clearOfTrack(x, z, 2)) continue;
+      if (Math.max(Math.abs(x), Math.abs(z)) > R - 10 || !pointInPoly(x, z, ring) || blocked(x, z, 0) || !clearOfTrack(x, z, 2) || fillHit(x, z)) continue;
       plant(x, z); trees++;
     }
   }
@@ -899,7 +947,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
   }
   await Promise.all([...byModel].map(async ([key, ms]) => {
     const [model, far] = key.split('|');
-    const g = await instanceProp(model, ms);
+    const g = await instanceProp(model, ms, 140);
     if (far) g.traverse((o) => { o.castShadow = false; });
     group.add(g);
   }));
@@ -916,7 +964,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
         spots.push(M4(new THREE.Vector3(p.x, heightAt(p.x, p.z), p.z), Math.atan2(t.x, t.z)));
       }
     }
-    const lamps = await glbInstances('hero/lamp_ornate.glb', spots.length).catch(() => null);
+    const lamps = await glbInstances('hero/lamp_ornate.glb', spots.length, undefined, 160).catch(() => null);
     if (lamps) {
       spots.forEach((m, i) => lamps.set(i, m));
       lamps.commit();
@@ -936,12 +984,12 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     bg.fillStyle = '#141024'; bg.fillRect(0, 0, 2048, 128);
     fl.forEach((c, i) => { bg.fillStyle = c; bg.fillRect((i * seg) / fl.length, 0, seg / fl.length + 1, 128); });
     bg.fillStyle = 'rgba(0,0,0,0.25)'; bg.fillRect(0, 0, seg, 128);
-    bg.font = '900 68px "Saira Condensed", system-ui, sans-serif';
+    bg.font = '800 66px "Barlow Semi Condensed", system-ui, sans-serif';
     bg.textAlign = 'center'; bg.textBaseline = 'middle';
     bg.lineWidth = 10; bg.strokeStyle = '#141024';
     const t1 = `${style.gp} GRAND PRIX`;
     bg.strokeText(t1, seg / 2, 68); bg.fillStyle = '#ffffff'; bg.fillText(t1, seg / 2, 68);
-    bg.fillStyle = '#ffd23f'; bg.fillText('WORLD BUGGY RACING', seg * 1.5, 68);
+    bg.fillStyle = '#ffffff'; bg.fillText('WORLD BUGGY RACING', seg * 1.5, 68);
     const banner = tex(bc);
     const bm = new THREE.MeshStandardMaterial({ map: banner, roughness: 0.55, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: lit > 0 ? 0.35 : 0.05, polygonOffset: true, polygonOffsetFactor: -1 });
     for (const side of [-1, 1]) group.add(new THREE.Mesh(wallStrip(track, (i) => side * (track.wallAt(i) - 0.17), 0.22, 0.9, 13, side < 0, side > 0), bm));
@@ -1007,7 +1055,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       };
       const kinds = ['hero/spectator_cheer.glb', 'hero/spectator_stand.glb'];
       const which = people.map(() => (rand() < 0.6 ? 0 : 1));
-      const sets = await Promise.all(kinds.map((k, ki) => glbInstances(k, which.filter((w) => w === ki).length)));
+      const sets = await Promise.all(kinds.map((k, ki) => glbInstances(k, which.filter((w) => w === ki).length, undefined, 60)));
       const seen = [0, 0];
       people.forEach((m, i) => { const w = which[i]; sets[w].set(seen[w], m); sets[w].color(seen[w], pcol[i]); seen[w]++; });
       for (const st of sets) {

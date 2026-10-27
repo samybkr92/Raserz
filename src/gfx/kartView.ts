@@ -230,7 +230,7 @@ export class KartView {
     this.tilt.add(this.flame);
     // Harmony halo.
     if (k.setup.harmony.level === 2) {
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.08, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending }));
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.05, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending }));
       halo.rotation.x = Math.PI / 2;
       halo.position.y = 0.3;
       this.root.add(halo);

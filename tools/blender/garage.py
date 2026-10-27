@@ -58,9 +58,9 @@ dark_steel = material('steel_dark', 0x2c3036, 0.5, 0.8)
 chrome = material('chrome', 0xdfe4ea, 0.12, 1.0)
 rubber = material('rubber', 0x18191b, 0.88)
 red = material('paint_red', 0xc8202a, 0.32, 0.15)
-orange = material('paint_orange', 0xf07a12, 0.4, 0.1)
-yellow = material('paint_yellow', 0xffc21a, 0.42)
-blue = material('paint_blue', 0x1f4fa8, 0.4, 0.1)
+orange = material('paint_grey', 0x55585e, 0.45, 0.3)
+yellow = material('paint_light', 0xd8d8dc, 0.42)
+blue = material('paint_dark', 0x1c1d21, 0.45, 0.2)
 black = material('paint_black', 0x15171a, 0.5)
 white = material('paint_white', 0xeceae4, 0.5)
 wood = material('wood', 0x9a6a3a, 0.7)
@@ -107,7 +107,7 @@ for k in range(0, 37):
     z = wall_z + 0.06 + 0.025 * math.sin(k * math.pi / 2)
     rows.append([G(door_x0, y, z), G(door_x1, y, z)])
 for k in range(len(rows) - 1):
-    M.face([rows[k][0], rows[k][1], rows[k + 1][1], rows[k + 1][0]], material('door', 0x9aa3ad, 0.5, 0.6))
+    M.face([rows[k][0], rows[k][1], rows[k + 1][1], rows[k + 1][0]], material('door', 0x6a6e76, 0.5, 0.6))
 gbox(M, ((door_x0 + door_x1) / 2, 2.08, wall_z + 0.1), (door_x1 - door_x0, 0.12, 0.08), dark_steel)
 gcyl(M, (door_x0 - 0.1, 4.15, wall_z + 0.35), (door_x1 + 0.1, 4.15, wall_z + 0.35), 0.3, 0.3, steel, seg=20)
 for x in (door_x0 - 0.06, door_x1 + 0.06):
@@ -174,7 +174,7 @@ for i, c in enumerate([red, yellow, blue, red, black, yellow]):
     gcyl(M, (x, 1.55, wall_z + 0.07), (x, 1.72, wall_z + 0.07), 0.022, 0.022, c, seg=8)
     gcyl(M, (x, 1.72, wall_z + 0.07), (x, 1.9, wall_z + 0.07), 0.006, 0.006, chrome, seg=4)
 for k in range(5):
-    lathe(M, (bx1 - 0.55, 1.75, wall_z + 0.12), [(0.22 + k * 0.004, -0.02 + k * 0.012), (0.24 + k * 0.004, -0.01 + k * 0.012)], material('hose', 0xf0b018, 0.5), seg=20, axis='x')
+    lathe(M, (bx1 - 0.55, 1.75, wall_z + 0.12), [(0.22 + k * 0.004, -0.02 + k * 0.012), (0.24 + k * 0.004, -0.01 + k * 0.012)], material('hose', 0xc8202a, 0.5), seg=20, axis='x')
 
 # ---- Rolling tool chest (red, tall) beside the bench.
 cx, cz = 3.6, -6.45
@@ -259,7 +259,7 @@ for z in (-4.2, -0.6, 3.0):
     gbox(M, (-7.94, 4.0, z), (0.06, 0.06, 2.46), dark_steel)
 
 # ---- Pennant bunting between the beams.
-cols = [red, white, yellow, blue]
+cols = [red, white, black, white]
 for line, (z0, z1) in enumerate([(-6.0, 4.5)]):
     for side in (-2.4, 2.4):
         n = 18

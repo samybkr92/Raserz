@@ -16,7 +16,7 @@ import { flagSvg } from '../ui/icons';
 
 export const STUDIO: Palette = {
   skyTop: 0x2a3550, skyHorizon: 0x1a2030, fog: 0x1a2030, sun: 0xffd2a0, sunIntensity: 0.9, ground: 0x6a6c70, ground2: 0x4a4c50,
-  shoulder: 0x6a6c70, road: 0x2a2a3a, line: 0xffffff, curbA: 0xffffff, curbB: 0xffffff, wall: 0xffffff, water: 0x2a4a8a, ambient: 0xd8dce6, hemi: 0.55, exposure: 0.86,
+  shoulder: 0x6a6c70, road: 0x2a2a3a, line: 0xffffff, curbA: 0xffffff, curbB: 0xffffff, wall: 0xffffff, water: 0x2a4a8a, ambient: 0xd8dce6, hemi: 0.5, exposure: 0.95,
 };
 
 // Workshop shell (game space): x -8..8, z -7..8, 5.9 m high; roller door opening on the back wall at x -6.6..-2.2.
@@ -46,15 +46,15 @@ function floorTex(): THREE.CanvasTexture {
   const X = (x: number) => (x - ROOM.x0) * PX, Z = (z: number) => (z - ROOM.z0) * PX;
   return canvasTex(W, H, (g) => {
     const r = rng(7);
-    g.fillStyle = '#6c6f73'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#3c3e42'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 260; i++) {
-      const x = r() * W, y = r() * H, rad = 30 + r() * 160, l = 88 + r() * 40;
+      const x = r() * W, y = r() * H, rad = 30 + r() * 160, l = 52 + r() * 34;
       const gr = g.createRadialGradient(x, y, 0, x, y, rad);
       gr.addColorStop(0, `rgba(${l},${l + 2},${l + 5},0.22)`); gr.addColorStop(1, `rgba(${l},${l},${l},0)`);
       g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     }
     for (let i = 0; i < 9000; i++) {
-      const l = 90 + r() * 90;
+      const l = 50 + r() * 60;
       g.fillStyle = `rgba(${l},${l},${l + 4},${0.15 + r() * 0.2})`;
       g.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2);
     }
@@ -79,17 +79,17 @@ function floorTex(): THREE.CanvasTexture {
     g.strokeStyle = 'rgba(30,30,30,0.18)'; g.lineWidth = 0.22 * PX;
     for (const x of [-0.8, 0.8]) { g.beginPath(); g.moveTo(X(x), Z(-7)); g.bezierCurveTo(X(x), Z(-4), X(x * 0.6 - 1.5), Z(-3), X(x - 3.8), Z(-0.2)); g.stroke(); }
     // Painted service bay around the car.
-    g.strokeStyle = '#f2bb12'; g.lineWidth = 0.12 * PX;
+    g.strokeStyle = '#e8e8ea'; g.lineWidth = 0.1 * PX;
     g.strokeRect(X(-2.0), Z(-3.0), 4.0 * PX, 6.0 * PX);
-    g.fillStyle = '#f2bb12';
-    g.font = `italic 900 ${0.55 * PX}px "Saira Condensed", "Arial Narrow", sans-serif`;
+    g.fillStyle = '#e8e8ea';
+    g.font = `800 ${0.5 * PX}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
     g.textAlign = 'center';
     g.save(); g.translate(X(0), Z(2.55)); g.fillText('BAY 01', 0, 0); g.restore();
     // Hazard stripes along the door threshold.
     const hx0 = X(ROOM.door0), hx1 = X(ROOM.door1), hy = Z(-7), hh = 0.5 * PX;
     g.save(); g.beginPath(); g.rect(hx0, hy, hx1 - hx0, hh); g.clip();
-    g.fillStyle = '#f2bb12'; g.fillRect(hx0, hy, hx1 - hx0, hh);
-    g.fillStyle = '#1a1a1a';
+    g.fillStyle = '#e8e8ea'; g.fillRect(hx0, hy, hx1 - hx0, hh);
+    g.fillStyle = '#141414';
     for (let x = hx0 - hh; x < hx1 + hh; x += hh * 0.9) { g.beginPath(); g.moveTo(x, hy); g.lineTo(x + hh * 0.45, hy); g.lineTo(x + hh * 0.45 + hh, hy + hh); g.lineTo(x + hh, hy + hh); g.fill(); }
     g.restore();
     // Grime along the walls.
@@ -108,17 +108,17 @@ function wallTex(): THREE.CanvasTexture {
   return canvasTex(W, H, (g) => {
     const r = rng(3);
     const y = (m: number) => H - m * 128;
-    g.fillStyle = '#c3c7cc'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#1e2f52'; g.fillRect(0, y(1.2), W, 1.2 * 128);
-    g.fillStyle = '#f2bb12'; g.fillRect(0, y(1.38), W, 0.18 * 128);
+    g.fillStyle = '#4a4c51'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#16171a'; g.fillRect(0, y(1.2), W, 1.2 * 128);
+    g.fillStyle = '#d8d8dc'; g.fillRect(0, y(1.26), W, 0.06 * 128);
     // Running-bond blocks 0.4 x 0.2 m.
-    g.strokeStyle = 'rgba(70,74,80,0.28)'; g.lineWidth = 2;
+    g.strokeStyle = 'rgba(20,22,26,0.35)'; g.lineWidth = 2;
     for (let k = 0; k * 0.2 < ROOM.h; k++) {
       const yy = y(k * 0.2);
       g.beginPath(); g.moveTo(0, yy); g.lineTo(W, yy); g.stroke();
       for (let x = (k % 2) * 25.6; x < W; x += 51.2) { g.beginPath(); g.moveTo(x, yy); g.lineTo(x, yy - 25.6); g.stroke(); }
     }
-    for (let i = 0; i < 4000; i++) { const l = 120 + r() * 100; g.fillStyle = `rgba(${l},${l},${l},0.12)`; g.fillRect(r() * W, r() * H, 2, 2); }
+    for (let i = 0; i < 4000; i++) { const l = 40 + r() * 60; g.fillStyle = `rgba(${l},${l},${l},0.12)`; g.fillRect(r() * W, r() * H, 2, 2); }
     const gr = g.createLinearGradient(0, H, 0, H - 0.5 * 128);
     gr.addColorStop(0, 'rgba(20,20,20,0.5)'); gr.addColorStop(1, 'rgba(20,20,20,0)');
     g.fillStyle = gr; g.fillRect(0, H - 0.5 * 128, W, 0.5 * 128);
@@ -128,20 +128,19 @@ function wallTex(): THREE.CanvasTexture {
 /** Corrugated roof sheeting seen from below. */
 function roofTex(): THREE.CanvasTexture {
   return canvasTex(256, 256, (g) => {
-    for (let x = 0; x < 256; x++) { const l = 52 + Math.round(18 * Math.sin((x / 256) * Math.PI * 8)); g.fillStyle = `rgb(${l},${l + 3},${l + 8})`; g.fillRect(x, 0, 1, 256); }
+    for (let x = 0; x < 256; x++) { const l = 24 + Math.round(10 * Math.sin((x / 256) * Math.PI * 8)); g.fillStyle = `rgb(${l},${l + 1},${l + 3})`; g.fillRect(x, 0, 1, 256); }
   }, true);
 }
 
 /** Workshop banner: game name in yellow condensed italics on a black board. */
 function bannerTex(): THREE.CanvasTexture {
   return canvasTex(1024, 220, (g) => {
-    g.fillStyle = '#101317'; g.fillRect(0, 0, 1024, 220);
-    g.fillStyle = '#f2bb12'; g.fillRect(0, 0, 1024, 14); g.fillRect(0, 206, 1024, 14);
-    g.font = 'italic 900 118px "Saira Condensed", "Arial Narrow", sans-serif';
+    g.fillStyle = '#060607'; g.fillRect(0, 0, 1024, 220);
+    g.font = '800 104px "Barlow Semi Condensed", "Arial Narrow", sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#f2bb12'; g.fillText('WORLD BUGGY RACING', 512, 96);
-    g.font = '700 34px "Barlow Condensed", "Arial Narrow", sans-serif';
-    g.fillStyle = '#e8ecf2'; g.fillText('RACE WORKSHOP  ·  22 COUNTRIES', 512, 178);
+    g.fillStyle = '#ffffff'; g.fillText('WORLD BUGGY RACING', 512, 92);
+    g.font = '600 30px "Barlow", "Arial Narrow", sans-serif';
+    g.fillStyle = '#8e8e96'; g.fillText('RACE WORKSHOP  ·  22 COUNTRIES', 512, 176);
   });
 }
 
@@ -188,13 +187,13 @@ export class Showroom {
   private async workshop(hq: boolean, flagEmoji: string): Promise<void> {
     const { x0, x1, z0, z1, h, door0, door1, doorH } = ROOM;
     if (hq) {
-      const mirror = new Reflector(new THREE.PlaneGeometry(x1 - x0, z1 - z0), { textureWidth: 1024, textureHeight: 1024, color: 0x5a5c62 });
+      const mirror = new Reflector(new THREE.PlaneGeometry(x1 - x0, z1 - z0), { textureWidth: 1024, textureHeight: 1024, color: 0x34363a });
       mirror.rotation.x = -Math.PI / 2;
       mirror.position.set((x0 + x1) / 2, -0.005, (z0 + z1) / 2);
       this.group.add(mirror);
     }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0),
-      new THREE.MeshStandardMaterial({ map: floorTex(), roughness: 0.5, metalness: 0.05, transparent: hq, opacity: hq ? 0.94 : 1 }));
+      new THREE.MeshStandardMaterial({ map: floorTex(), roughness: 0.4, metalness: 0.1, transparent: hq, opacity: hq ? 0.93 : 1 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
     floor.receiveShadow = true;
@@ -246,7 +245,7 @@ export class Showroom {
     this.group.add(sky);
     // Lights: overhead tubes, warm sunset spill through the door, a soft key on the car.
     for (const z of [-4.3, -0.8, 2.8]) {
-      const l = new THREE.PointLight(0xf2f6ff, 14, 13, 1.6);
+      const l = new THREE.PointLight(0xf2f6ff, 22, 14, 1.5);
       l.position.set(0, 4.1, z);
       this.group.add(l);
     }
@@ -344,7 +343,7 @@ export class Showroom {
     const gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 1, roughness: 0.18 });
     const silver = new THREE.MeshStandardMaterial({ color: 0xd8dde8, metalness: 1, roughness: 0.15 });
     const ghost = new THREE.MeshStandardMaterial({ color: 0x3a3e46, metalness: 0.3, roughness: 0.7 });
-    const pedestal = new THREE.MeshStandardMaterial({ color: 0x1e2f52, roughness: 0.35, metalness: 0.3 });
+    const pedestal = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.3, metalness: 0.4 });
     const cup = (m: THREE.Material, scale = 1) => {
       const pts = [[0, 0], [0.7, 0], [0.7, 0.15], [0.2, 0.3], [0.15, 1.0], [0.6, 1.3], [0.9, 2.1], [0.95, 2.2], [0.75, 2.2]].map(([x, y]) => new THREE.Vector2(x * scale, y * scale));
       const g = new THREE.Group();

@@ -69,7 +69,7 @@ export const ATMOS: Record<string, Atmosphere> = {
     time: 'sunset', sky: 'sunset', wet: 0.8, weather: ['spray'], lights: ['lamps'], neon: [0xffc27a, 0xffe2b0], fogFar: 1100, flare: true, sunAz: 2.2,
     procSky: true, skyTop: 0x2a2468, skyMid: 0xe0708e, skyHorizon: 0xffa04e,
     vibe: 'Algiers Grand Prix at sunset: the harbour front above the port, palms on the promenade, the white city and Maqam Echahid lit on the hill.',
-    road: 'Freshly rained-on asphalt mirroring the sunset and the street lamps.', grade: G(1.22, 1.1, 0.12, 0.3, 0.42),
+    road: 'Freshly rained-on asphalt mirroring the sunset and the street lamps.', grade: G(1.15, 1.15, 0.15, 0.25, 0.5),
   },
   marrakech: {
     time: 'sunset', sky: 'fire', wet: 0, weather: ['dust'], lights: ['lanterns'], neon: [0xffa040, 0xff6a3a], fogFar: 1300, flare: true,

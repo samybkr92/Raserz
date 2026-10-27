@@ -151,10 +151,10 @@ export class Hud {
     g.clearRect(0, 0, this.map.width, this.map.height);
     if (!this.mapPath) return;
     g.lineJoin = 'round';
-    g.strokeStyle = '#1a1426'; g.lineWidth = 14; g.stroke(this.mapPath);
+    g.strokeStyle = '#000000'; g.lineWidth = 14; g.stroke(this.mapPath);
     g.strokeStyle = '#ffffff'; g.lineWidth = 7; g.stroke(this.mapPath);
     for (const e of race.entities) if (e.kind === 'container' && Number(e.data.state) >= 1 && Number(e.data.state) <= 2) {
-      g.fillStyle = '#ffd23f'; g.fillRect(e.pos.x * s + ox - 4, e.pos.z * s + oz - 4, 8, 8);
+      g.fillStyle = '#f87171'; g.fillRect(e.pos.x * s + ox - 4, e.pos.z * s + oz - 4, 8, 8);
     }
     for (const k of [...race.active].sort((a, b) => Number(a.isPlayer) - Number(b.isPlayer))) {
       if (k.has('cloak') && !k.isPlayer) continue;
@@ -162,7 +162,7 @@ export class Hud {
       g.arc(k.pos.x * s + ox, k.pos.z * s + oz, k.isPlayer ? 8 : 6, 0, Math.PI * 2);
       g.fillStyle = hex(k.driver.colors.paint);
       g.fill();
-      g.lineWidth = 3; g.strokeStyle = k.isPlayer ? '#fff' : '#1a1426'; g.stroke();
+      g.lineWidth = 3; g.strokeStyle = k.isPlayer ? '#fff' : '#000'; g.stroke();
     }
   }
 }

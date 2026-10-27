@@ -154,22 +154,37 @@ function findBody(root: THREE.Object3D): THREE.Mesh | null {
 // ---------- instanced props ----------
 
 /** Turns one GLB into InstancedMeshes (one per primitive) placed at the given transforms. */
-export async function instanceProp(path: string, transforms: THREE.Matrix4[]): Promise<THREE.Group> {
+export async function instanceProp(path: string, transforms: THREE.Matrix4[], cell = 0): Promise<THREE.Group> {
   const g = await loadGLB(path);
   const group = new THREE.Group();
   if (transforms.length === 0) return group;
   g.scene.updateMatrixWorld(true);
-  g.scene.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    const inst = new THREE.InstancedMesh(m.geometry, m.material, transforms.length);
-    const local = m.matrixWorld;
-    const tmp = new THREE.Matrix4();
-    transforms.forEach((t, i) => inst.setMatrixAt(i, tmp.multiplyMatrices(t, local)));
-    inst.castShadow = true;
-    inst.receiveShadow = true;
-    inst.computeBoundingSphere();
-    group.add(inst);
-  });
+  // Large scatters are split into map cells so each cell is frustum-culled on its own.
+  for (const part of chunkByCell(transforms, cell)) {
+    g.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const inst = new THREE.InstancedMesh(m.geometry, m.material, part.length);
+      const local = m.matrixWorld;
+      const tmp = new THREE.Matrix4();
+      part.forEach((t, i) => inst.setMatrixAt(i, tmp.multiplyMatrices(t, local)));
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      inst.computeBoundingSphere();
+      group.add(inst);
+    });
+  }
   return group;
+}
+
+/** Group instance transforms by square map cell (cell = 0 keeps one group). */
+export function chunkByCell<T extends THREE.Matrix4>(transforms: T[], cell: number): T[][] {
+  if (!cell) return [transforms];
+  const cells = new Map<string, T[]>();
+  for (const t of transforms) {
+    const k = `${Math.floor(t.elements[12] / cell)},${Math.floor(t.elements[14] / cell)}`;
+    if (!cells.has(k)) cells.set(k, []);
+    cells.get(k)!.push(t);
+  }
+  return [...cells.values()];
 }

@@ -48,8 +48,8 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
       ...tex, color: tint(pal.road, pal.night ? 0.55 : 0.18).multiplyScalar(1 - wet * 0.32), normalScale: new THREE.Vector2(1.2, 1.2),
       // At night the reflections come from the lamp/neon streak decals; the city HDRI would wash the road white.
       // A soft clear-coat: wide gentle glints, not a blinding sun/lamp hotspot near the camera.
-      roughness: 1 - wet * 0.45, metalness: 0, clearcoat: wet * (pal.night ? 0.45 : 0.75), clearcoatRoughness: 0.28 + (1 - wet) * 0.15,
-      envMapIntensity: pal.night ? 0.25 : 1 + wet * 0.8,
+      roughness: 1 - wet * 0.6, metalness: 0, clearcoat: wet * (pal.night ? 0.45 : 0.8), clearcoatRoughness: 0.12 + (1 - wet) * 0.25,
+      envMapIntensity: pal.night ? 0.25 : 1 + wet * 1.1,
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;

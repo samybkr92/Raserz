@@ -5,19 +5,22 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import type { Palette, SkyKey } from '../data/tracks';
 import { TIME, PAINT, type Atmosphere } from '../data/atmosphere';
 import { loadSky, sunDirection, horizonColor } from './pbr';
 import { WeatherFx } from './weather';
 
-/** Final colour grade: saturation, contrast, warm/cool balance, vignette and heat shimmer. */
+/** Final colour grade (display space): speed blur, vibrance, filmic contrast, split toning (cool indigo shadows,
+ * warm golden highlights), white balance, vignette and heat shimmer. */
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, sat: { value: 1 }, contrast: { value: 1 }, warmth: { value: 0 }, vignette: { value: 0 }, haze: { value: 0 }, time: { value: 0 },
+    split: { value: 0.6 }, shadowTint: { value: new THREE.Color(0.32, 0.26, 0.78) }, highTint: { value: new THREE.Color(1.0, 0.9, 0.74) }, blur: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float sat, contrast, warmth, vignette, haze, time; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float sat, contrast, warmth, vignette, haze, time, split, blur; uniform vec3 shadowTint, highTint; varying vec2 vUv;
     void main(){
       vec2 uv = vUv;
       if (haze > 0.0) {
@@ -25,14 +28,31 @@ const GradeShader = {
         uv.x += sin(uv.y * 90.0 + time * 7.0) * 0.0018 * m;
         uv.y += cos(uv.x * 70.0 + time * 5.0) * 0.0012 * m;
       }
-      vec4 c = texture2D(tDiffuse, uv);
-      float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-      c.rgb = mix(vec3(l), c.rgb, sat);
-      c.rgb = (c.rgb - 0.5) * contrast + 0.5;
-      c.rgb += vec3(warmth, warmth * 0.35, -warmth) * 0.22;
+      vec3 c = texture2D(tDiffuse, uv).rgb;
+      // Speed blur: radial streaks towards the edges at high speed and on boost; the centre stays sharp.
+      if (blur > 0.002) {
+        vec2 dir = uv - vec2(0.5, 0.45);
+        float k = blur * 0.075 * smoothstep(0.12, 0.6, length(dir));
+        vec3 acc = c;
+        for (int i = 1; i < 8; i++) acc += texture2D(tDiffuse, uv - dir * k * float(i) / 7.0).rgb;
+        c = acc / 8.0;
+      }
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      // Vibrance: lift muted colours more than ones already saturated (keeps sunsets from going blood red).
+      float s = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+      c = mix(vec3(l), c, 1.0 + (sat - 1.0) * (1.0 - s * 0.85));
+      // Filmic S-curve contrast.
+      vec3 sc = c * c * (3.0 - 2.0 * c);
+      c = mix(c, sc, clamp(contrast - 1.0, 0.0, 1.0) * 2.0);
+      // Split toning.
+      float sh = 1.0 - smoothstep(0.0, 0.45, l), hi = smoothstep(0.5, 1.0, l);
+      c += shadowTint * sh * split * 0.1;
+      c *= mix(vec3(1.0), highTint, hi * split * 0.35);
+      // White balance: warm shifts red/gold up and blue down.
+      c *= vec3(1.0 + warmth * 0.12, 1.0 + warmth * 0.03, 1.0 - warmth * 0.14);
       float d = distance(vUv, vec2(0.5));
-      c.rgb *= 1.0 - vignette * smoothstep(0.32, 0.88, d);
-      gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), c.a);
+      c *= 1.0 - vignette * smoothstep(0.3, 0.85, d);
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
 
@@ -43,10 +63,10 @@ export function autoQuality(): Quality {
   return isTouchDevice() ? 'medium' : 'high';
 }
 
-const PRESETS: Record<Quality, { pr: number; shadow: number; bloom: boolean; density: number }> = {
-  low: { pr: 1, shadow: 1024, bloom: false, density: 0.45 },
-  medium: { pr: 1.5, shadow: 1536, bloom: true, density: 0.75 },
-  high: { pr: 2, shadow: 2048, bloom: true, density: 1 },
+const PRESETS: Record<Quality, { pr: number; shadow: number; bloom: boolean; ao: boolean; density: number }> = {
+  low: { pr: 1, shadow: 1024, bloom: false, ao: false, density: 0.45 },
+  medium: { pr: 1.5, shadow: 1536, bloom: true, ao: false, density: 0.75 },
+  high: { pr: 2, shadow: 2048, bloom: true, ao: true, density: 1 },
 };
 
 export class Stage {
@@ -66,7 +86,8 @@ export class Stage {
   private envRT: THREE.WebGLRenderTarget | null = null;
   readonly weather = new WeatherFx();
   private grade: ShaderPass | null = null;
-  private readonly gradeU = { sat: 1, contrast: 1, warmth: 0, vignette: 0, haze: 0, bloom: 0.32 };
+  private ao: GTAOPass | null = null;
+  private readonly gradeU = { sat: 1, contrast: 1, warmth: 0, vignette: 0, haze: 0, bloom: 0.32, split: 0.6 };
   private flareEl: HTMLDivElement;
   private flareOn = false;
   private content: THREE.Object3D | null = null;
@@ -171,19 +192,27 @@ export class Stage {
     this.composer?.dispose();
     this.composer = null;
     this.bloom = null;
+    this.ao = null;
+    // Every quality gets the colour grade; bloom from medium up, ambient occlusion on high.
+    const size = this.renderer.getSize(new THREE.Vector2());
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.quality === 'high' ? 4 : 0 });
+    this.composer = new EffectComposer(this.renderer, rt);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    if (pr.ao) {
+      this.ao = new GTAOPass(this.scene, this.camera, size.x, size.y);
+      this.ao.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.4, thickness: 1.2, scale: 1.2, samples: 12 });
+      this.ao.blendIntensity = 0.9;
+      this.composer.addPass(this.ao);
+    }
     if (pr.bloom) {
-      const size = this.renderer.getSize(new THREE.Vector2());
-      const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.quality === 'high' ? 4 : 0 });
-      this.composer = new EffectComposer(this.renderer, rt);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
-      // Threshold above 1 (linear HDR): only real highlights — lamps, neon, glints — bloom.
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), this.bloomStrength(), 0.4, 1.05);
+      // Linear-HDR threshold just under 1: the sun, glowing sky near it, lamps, neon and glints bloom.
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), this.bloomStrength(), 0.55, 0.9);
       this.composer.addPass(this.bloom);
-      this.composer.addPass(new OutputPass());
-      this.grade = new ShaderPass(GradeShader);
-      this.composer.addPass(this.grade);
-      this.applyGrade();
-    } else this.grade = null;
+    }
+    this.composer.addPass(new OutputPass());
+    this.grade = new ShaderPass(GradeShader);
+    this.composer.addPass(this.grade);
+    this.applyGrade();
     this.resize();
   }
 
@@ -208,12 +237,12 @@ export class Stage {
 
   private applyGrade(): void {
     const g = this.grade?.uniforms;
-    if (g) for (const k of ['sat', 'contrast', 'warmth', 'vignette'] as const) g[k].value = this.gradeU[k];
+    if (g) for (const k of ['sat', 'contrast', 'warmth', 'vignette', 'split'] as const) g[k].value = this.gradeU[k];
     if (this.bloom) this.bloom.strength = this.bloomStrength();
   }
 
   /** Atmosphere bloom (0..1) mapped to a safe pass strength. */
-  private bloomStrength(): number { return 0.18 + this.gradeU.bloom * 0.32; }
+  private bloomStrength(): number { return 0.25 + this.gradeU.bloom * 0.6; }
 
   /** Track lighting: sky colours, fog, sun, image-based environment, weather, grade (atmosphere = race track). */
   setEnvironment(p: Palette, a?: Atmosphere): void {
@@ -244,7 +273,9 @@ export class Stage {
     this.renderer.toneMappingExposure = p.exposure ?? (p.night ? 1.45 : 1.0);
     this.clouds.visible = !p.night && !!a && !painted; // studio scenes (no atmosphere) are indoors; painted skies have their own
     const g = a?.grade;
-    Object.assign(this.gradeU, g ? { sat: g.sat, contrast: g.contrast, warmth: g.warmth, vignette: g.vignette, bloom: g.bloom } : { sat: 1.12, contrast: 1.04, warmth: 0, vignette: 0.22, bloom: 0.32 });
+    Object.assign(this.gradeU, g ? { sat: g.sat, contrast: g.contrast, warmth: g.warmth, vignette: g.vignette, bloom: g.bloom } : { sat: 1.08, contrast: 1.04, warmth: 0, vignette: 0.22, bloom: 0.32 });
+    // Warm low-sun scenes split-tone hardest (indigo shadows, golden highlights); studios stay neutral.
+    this.gradeU.split = !a ? 0.15 : ['sunset', 'golden', 'sunrise', 'dusk'].includes(a.time) ? 1 : a.time === 'night' ? 0.7 : 0.5;
     this.gradeU.haze = a?.heatHaze ? 1 : 0;
     this.applyGrade();
     this.setHaze(false);
@@ -342,10 +373,14 @@ export class Stage {
     const base = this.camera.aspect < 1.3 ? 76 : 60;
     this.camera.fov = base + this.fovKick * 15;
     this.camera.updateProjectionMatrix();
+    this.setBlur(THREE.MathUtils.clamp((speed - 26) / 22, 0, 1) * 0.35 + this.fovKick * 0.65);
     this.place(pos, dt);
   }
 
+  private setBlur(v: number): void { if (this.grade) this.grade.uniforms.blur.value = v; }
+
   orbit(time: number, center: THREE.Vector3, radius = 8, height = 2.6): void {
+    this.setBlur(0);
     const a = time * 0.3;
     this.camera.position.set(center.x + Math.sin(a) * radius, center.y + height, center.z + Math.cos(a) * radius);
     this.camera.lookAt(center.x, center.y + 1, center.z);
@@ -356,6 +391,7 @@ export class Stage {
 
   /** Workshop camera: slow drifts across the front three-quarter view, kept inside the room; `shift` moves the car right of centre. */
   workshopCam(time: number, c: THREE.Vector3, shift: number, wide = false): void {
+    this.setBlur(0);
     const a = wide ? 0.2 + Math.sin(time * 0.09) * 0.25 : 0.62 + Math.sin(time * 0.09) * 0.42;
     const r = (wide ? 7.8 : 6.4) + Math.sin(time * 0.13) * 0.7;
     const h = (wide ? 1.9 : 1.2) + (0.5 + 0.5 * Math.sin(time * 0.11 + 1)) * 1.1;
@@ -372,6 +408,7 @@ export class Stage {
   }
 
   lookFrom(eye: THREE.Vector3, at: THREE.Vector3, fov = 55): void {
+    this.setBlur(0);
     this.camera.position.copy(eye);
     this.camera.lookAt(at);
     this.camera.fov = fov;
