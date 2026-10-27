@@ -976,7 +976,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     }
   }
 
-  // ---------- Grand Prix dressing: sponsor boards on the barriers, catch fences, crowds ----------
+  // ---------- Grand Prix dressing: sponsor boards on the low barriers (no fences: the city stays in view), crowds ----------
   {
     const [bc, bg] = canvas(2048, 128);
     const seg = 2048 / 2;
@@ -992,16 +992,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     bg.fillStyle = '#ffffff'; bg.fillText('WORLD BUGGY RACING', seg * 1.5, 68);
     const banner = tex(bc);
     const bm = new THREE.MeshStandardMaterial({ map: banner, roughness: 0.55, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: lit > 0 ? 0.35 : 0.05, polygonOffset: true, polygonOffsetFactor: -1 });
-    for (const side of [-1, 1]) group.add(new THREE.Mesh(wallStrip(track, (i) => side * (track.wallAt(i) - 0.17), 0.22, 0.9, 13, side < 0, side > 0), bm));
-    // Catch fence above the barriers.
-    const [fc, fg] = canvas(128, 128);
-    fg.clearRect(0, 0, 128, 128);
-    fg.strokeStyle = 'rgba(200,205,212,1)'; fg.lineWidth = 2;
-    for (let k = -128; k < 256; k += 16) { fg.beginPath(); fg.moveTo(k, 0); fg.lineTo(k + 128, 128); fg.stroke(); fg.beginPath(); fg.moveTo(k + 128, 0); fg.lineTo(k, 128); fg.stroke(); }
-    fg.fillStyle = '#5a606a'; fg.fillRect(0, 0, 7, 128); fg.fillRect(0, 0, 128, 5);
-    const fence = tex(fc);
-    const fm = new THREE.MeshStandardMaterial({ map: fence, alphaTest: 0.4, transparent: false, side: THREE.DoubleSide, roughness: 0.4, metalness: 0.6 });
-    for (const side of [-1, 1]) group.add(new THREE.Mesh(wallStrip(track, (i) => side * (track.wallAt(i) + 0.25), 1.05, 4.2, 4, false), fm));
+    for (const side of [-1, 1]) group.add(new THREE.Mesh(wallStrip(track, (i) => side * (track.wallAt(i) - 0.15), 0.1, 0.58, 13, side < 0, side > 0), bm));
   }
   {
     // Spectators: three rows on raised stands along the main straight and a few other straights.

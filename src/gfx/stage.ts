@@ -424,6 +424,31 @@ export class Stage {
     this.place(c, 0.016);
   }
 
+  /** Pre-race drone shot (f 0 -> 1): high over the city, flying the last stretch of the lap down onto the grid. */
+  /** Pre-race flyover: high over the city, down the circuit, then glides into the chase position behind the player. */
+  droneCam(track: { length: number; sample(s: number, lateral?: number, out?: THREE.Vector3): THREE.Vector3 }, f: number, grid: THREE.Vector3, heading: number): void {
+    this.setBlur(0);
+    const e = f * f * (3 - 2 * f);
+    const s = -680 + 650 * e;
+    const p = track.sample(((s % track.length) + track.length) % track.length, 55 * (1 - e) + 8);
+    const h = 7 + 170 * Math.pow(1 - e, 1.7);
+    const eye = new THREE.Vector3(p.x, p.y + h, p.z);
+    const ahead = track.sample((((s + 90 + 320 * (1 - e)) % track.length) + track.length) % track.length, 0);
+    const look = ahead.lerp(new THREE.Vector3(grid.x, grid.y + 1, grid.z), THREE.MathUtils.smoothstep(f, 0.7, 1));
+    // Last stretch: settle exactly where follow() puts the chase camera, so the hand-over has no cut.
+    const k = THREE.MathUtils.smoothstep(f, 0.8, 1);
+    const sx = Math.sin(heading), cz = Math.cos(heading);
+    eye.lerp(new THREE.Vector3(grid.x - sx * 6.4, grid.y + 2.25, grid.z - cz * 6.4), k);
+    look.lerp(new THREE.Vector3(grid.x + sx * 6, grid.y + 1.15, grid.z + cz * 6), k);
+    this.camYaw = heading;
+    this.camPos.copy(eye); this.camLook.copy(look);
+    this.camera.position.copy(eye);
+    this.camera.lookAt(look);
+    this.camera.fov = THREE.MathUtils.lerp(52, this.camera.aspect < 1.3 ? 76 : 60, k);
+    this.camera.updateProjectionMatrix();
+    this.place(look, 0.016);
+  }
+
   lookFrom(eye: THREE.Vector3, at: THREE.Vector3, fov = 55): void {
     this.setBlur(0);
     this.camera.position.copy(eye);

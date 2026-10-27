@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Kart } from '../game/kart';
 import type { KartSetup } from '../game/kart';
 import { KartView } from './kartView';
-import { loadGLB, cloneScene } from './assets';
+import { loadGLB, cloneScene, instanceProp } from './assets';
 import type { Profile } from '../core/profile';
 import type { Palette } from '../data/tracks';
 import { Track } from '../game/track';
@@ -322,17 +322,31 @@ export class Showroom {
   private buildPaddock(): void {
     const root = new THREE.Group();
     root.name = 'paddock';
-    // Promenade between the plots and a strip of sea beyond.
+    // Promenade in front of the plots, a strip of land behind them, then the sea to the horizon.
     const len = DRIVERS.length * PLOT_W + 200;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(len, 220), new THREE.MeshStandardMaterial({ color: 0x9a8a72, roughness: 0.95 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(len, 48), new THREE.MeshStandardMaterial({ color: 0x9a8a72, roughness: 0.95 }));
     ground.rotation.x = -Math.PI / 2;
-    ground.position.set(len / 2 - 100, -0.12, -60);
+    ground.position.set(len / 2 - 100, -0.12, -4);
     ground.receiveShadow = true;
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(len + 4000, 3000), new THREE.MeshPhysicalMaterial({ color: 0x2a5a8a, roughness: 0.12, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1.4 }));
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(len / 2 - 100, -0.6, -1528);
+    root.add(sea);
     const walk = new THREE.Mesh(new THREE.PlaneGeometry(len, 5), new THREE.MeshStandardMaterial({ color: 0xd8cfc0, roughness: 0.8 }));
     walk.rotation.x = -Math.PI / 2;
     walk.position.set(len / 2 - 100, -0.08, 8.6);
     walk.receiveShadow = true;
     root.add(ground, walk);
+    // Palms and ornate lamps between the plots along the promenade.
+    const palms: THREE.Matrix4[] = [], lamps: THREE.Matrix4[] = [];
+    for (let i = -1; i <= DRIVERS.length; i++) {
+      const x = i * PLOT_W + PLOT_W / 2;
+      palms.push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.1, 4.5), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.7), new THREE.Vector3(1, 1, 1).multiplyScalar(0.9 + (i % 3) * 0.08)));
+      palms.push(new THREE.Matrix4().compose(new THREE.Vector3(x + 0.6, -0.1, -5.5), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.3), new THREE.Vector3(1.1, 1.1, 1.1)));
+      lamps.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, 7.4), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)));
+    }
+    void instanceProp('hero/palm.glb', palms, 60).then((g) => root.add(g));
+    void instanceProp('hero/lamp_ornate.glb', lamps, 60).then((g) => root.add(g));
     this.plots = DRIVERS.map((d, i) => {
       const g = new THREE.Group();
       g.position.set(i * PLOT_W, 0, 0);

@@ -453,3 +453,18 @@ body[data-steer='tilt'] .steer-hint::after { content: 'Tilt to steer'; font-size
   .qr-info { top: 44%; } .qr-info b { font-size: 34px; } .qr-info p { display: none; } .qr-info { gap: 6px; }
   .shot { width: 120px; height: 68px; } .shot b { font-size: 11px; } .filmstrip { bottom: calc(6px + var(--sb)); }
 }
+
+/* Pre-race drone shot: letterbox bars and a broadcast caption. */
+body.drone::before, body.drone::after { content: ''; position: fixed; left: 0; right: 0; height: 9vh; background: #000; z-index: 20; pointer-events: none; }
+body.drone::before { top: 0; } body.drone::after { bottom: 0; }
+#intro-card { position: fixed; left: calc(44px + var(--sl)); bottom: calc(9vh + 26px); z-index: 21; display: flex; flex-direction: column; gap: 6px; padding: 18px 26px 16px 22px;
+  background: #000; border-radius: var(--r1); border-left: 4px solid #fff; color: #fff; pointer-events: none; animation: intro-in 0.6s ease-out both 0.4s; }
+#intro-card.hidden { display: none; }
+#intro-card small { font: 600 13px var(--body); letter-spacing: 0.22em; color: #c4c4cc; display: flex; align-items: center; gap: 8px; }
+#intro-card b { font: 800 46px/0.95 var(--head); text-transform: uppercase; letter-spacing: 0.01em; }
+#intro-card span { font: 600 15px var(--head); letter-spacing: 0.12em; text-transform: uppercase; color: #e4e4e7; }
+#intro-skip.hidden { display: none; }
+#intro-skip { z-index: 21; pointer-events: none; position: fixed; right: calc(44px + var(--sr)); bottom: calc(9vh + 26px); font: 600 12px var(--body); font-style: normal; letter-spacing: 0.18em; text-transform: uppercase;
+  color: #fff; background: #000; border-radius: 10px; padding: 9px 14px; }
+@keyframes intro-in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@media (max-height: 520px) { #intro-card b { font-size: 30px; } #intro-card { padding: 12px 18px 10px 16px; bottom: calc(9vh + 12px); } #intro-skip { bottom: calc(9vh + 12px); } }

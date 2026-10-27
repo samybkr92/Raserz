@@ -86,8 +86,14 @@ class Game implements GameApi {
     }
     this.menus = new Menus(this);
     this.input.onNav((a) => this.onNav(a));
-    window.addEventListener('pointerdown', () => this.audio.unlock());
-    window.addEventListener('keydown', () => this.audio.unlock());
+    window.addEventListener('pointerdown', () => {
+      this.audio.unlock();
+      if (this.drone && this.mode === 'race' && this.raceShownAt && performance.now() - this.raceShownAt > 400) this.endDrone();
+    });
+    window.addEventListener('keydown', (e) => {
+      this.audio.unlock();
+      if (!e.repeat && this.drone && this.mode === 'race' && performance.now() - this.raceShownAt > 400) this.endDrone();
+    });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'race') this.pause(); });
     window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installEvt = e as Event & { prompt: () => Promise<void> }; });
     document.body.dataset.input = isTouchDevice() ? 'touch' : 'keyboard';
@@ -384,7 +390,7 @@ class Game implements GameApi {
 
   // ---------- race lifecycle ----------
 
-  private async start(cfg: RaceConfig, ctx: Ctx): Promise<void> {
+  private async start(cfg: RaceConfig, ctx: Ctx, retry = false): Promise<void> {
     this.audio.unlock();
     this.mode = 'loading';
     this.ctx = ctx;
@@ -427,6 +433,39 @@ class Game implements GameApi {
     this.stage.follow(0, p.pos, p.heading, 0, 0, 1, true);
     this.mode = 'race';
     this.raceShownAt = performance.now();
+    // Drone shot over the city before the countdown (skippable; not on retries or online races).
+    this.flown = false;
+    if (ctx.kind !== 'online' && !retry) {
+      this.drone = { t: 0, dur: 8 };
+      this.hud.show(false);
+      touch.classList.add('hidden');
+      const t = cfg.track;
+      const card = document.getElementById('intro-card') ?? Object.assign(document.createElement('div'), { id: 'intro-card' });
+      card.innerHTML = `<small>${flag(t.flag)} ${t.country.toUpperCase()} · ${t.city.toUpperCase()}</small><b>${t.name}</b><span>${cfg.laps} laps${cfg.reverse ? ' · reverse' : ''}</span>`;
+      const skip = document.getElementById('intro-skip') ?? Object.assign(document.createElement('div'), { id: 'intro-skip' });
+      skip.textContent = this.input.mode === 'touch' ? 'Tap to skip' : 'Press any key to skip';
+      document.body.append(card, skip);
+      card.classList.remove('hidden');
+      skip.classList.remove('hidden');
+      document.body.classList.add('drone');
+    }
+  }
+
+  private drone: { t: number; dur: number } | null = null;
+  /** The drone already framed the grid, so the countdown skips its orbit around the car. */
+  private flown = false;
+
+  private endDrone(): void {
+    if (!this.drone || !this.race) return;
+    this.drone = null;
+    document.getElementById('intro-card')?.classList.add('hidden');
+    document.getElementById('intro-skip')?.classList.add('hidden');
+    document.body.classList.remove('drone');
+    this.hud.show(true);
+    document.getElementById('touch')!.classList.toggle('hidden', this.input.mode !== 'touch');
+    this.flown = true;
+    const p = this.race.player;
+    this.stage.follow(0, p.pos, p.heading, 0, 0, 0, true);
   }
 
   private pause(): void {
@@ -450,7 +489,7 @@ class Game implements GameApi {
   private overlayAction(a: string): void {
     this.audio.sfx('select');
     if (a === 'resume') { hideOverlay(); this.mode = 'race'; this.audio.music(true); this.last = performance.now(); }
-    else if (a === 'restart' && this.lastCfg && this.lastCtx.kind !== 'online') { hideOverlay(); void this.start(this.lastCfg, this.lastCtx); }
+    else if (a === 'restart' && this.lastCfg && this.lastCtx.kind !== 'online') { hideOverlay(); void this.start(this.lastCfg, this.lastCtx, true); }
     else if (a === 'leave') { hideOverlay(); this.leaveOnline(); this.toMenu('online'); }
     else if (a === 'next') { hideOverlay(); this.afterResults(true); }
     else if (a === 'quit' || a === 'menu') { hideOverlay(); this.afterResults(false); }
@@ -570,6 +609,7 @@ class Game implements GameApi {
   // ---------- input ----------
 
   private onNav(a: NavAction): void {
+    if (this.drone && this.mode === 'race') { this.endDrone(); return; }
     if (overlayOpen()) { overlayNav(a); return; }
     if (this.mode === 'race') { if (a === 'pause') this.pause(); return; }
     if (this.mode === 'menu') this.menus.nav(a);
@@ -587,7 +627,14 @@ class Game implements GameApi {
     this.audio.tick(dt);
     const race = this.race, view = this.view;
     const online = this.ctx.kind === 'online' && !!this.net;
-    if ((this.mode === 'race' || this.mode === 'results' || (online && this.mode === 'paused')) && race && view) {
+    if (this.drone && this.mode === 'race' && race && view) {
+      // Pre-race drone shot: the world animates, the race clock waits.
+      this.drone.t += dt;
+      view.camera.copy(this.stage.camera.position);
+      view.update(dt);
+      this.stage.droneCam(race.track, Math.min(1, this.drone.t / this.drone.dur), race.player.pos, race.player.heading);
+      if (this.drone.t >= this.drone.dur) this.endDrone();
+    } else if ((this.mode === 'race' || this.mode === 'results' || (online && this.mode === 'paused')) && race && view) {
       const c = this.mode === 'race' ? controls : noControls();
       if (online && !this.net!.isHost) this.guestStep(race, dt, c);
       else {
@@ -602,7 +649,7 @@ class Game implements GameApi {
       view.camera.copy(this.stage.camera.position);
       view.update(dt);
       const p = race.player;
-      const intro = race.phase === 'countdown' ? THREE.MathUtils.smoothstep(race.countdown - 0.6, 0, 3) : 0;
+      const intro = race.phase === 'countdown' && !this.flown ? THREE.MathUtils.smoothstep(race.countdown - 0.6, 0, 3) : 0;
       if (p.busted && p.bustTime > p.bustTotal - 0.05) this.stage.shake(0.5);
       if (p.wallHit > 0.24) this.stage.shake(0.3);
       this.stage.follow(dt, p.pos, p.heading, p.speed, p.boostTime > 0 ? (p.boostMul >= 1.1 ? 1 : 0.6) : 0, intro);

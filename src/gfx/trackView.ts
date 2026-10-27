@@ -221,9 +221,9 @@ function ribbon(
   return g;
 }
 
-/** Rounded barrier cross-section swept along the wall line. */
+/** Low rounded kerb barrier (0.68 m) swept along the wall line, so the scenery stays visible. */
 function barrierGeometry(track: Track, side: number): THREE.BufferGeometry {
-  const profile: [number, number][] = [[0, 0], [0.15, 0.55], [0.1, 0.95], [-0.2, 1.1], [-0.55, 1.1], [-0.65, 0.9], [-0.65, 0]];
+  const profile: [number, number][] = [[0, 0], [0.12, 0.4], [0.09, 0.6], [-0.12, 0.68], [-0.45, 0.68], [-0.55, 0.56], [-0.55, 0]];
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
   const P = profile.length;
   for (let j = 0; j <= SAMPLES; j++) {
@@ -354,7 +354,7 @@ function buildGantry(track: Track): THREE.Group {
     pillar.castShadow = true;
     g.add(pillar);
   }
-  const banner = textTexture('WORLD BUGGY RACING', '#1a1426', '#ffd23f');
+  const banner = textTexture('WORLD BUGGY RACING', '#0a0a0b', '#ffffff');
   const beamMats = [pillarMat, pillarMat, pillarMat, pillarMat, new THREE.MeshStandardMaterial({ map: banner, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: 0.35 }), new THREE.MeshStandardMaterial({ map: banner, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: 0.35 })];
   const beam = new THREE.Mesh(new THREE.BoxGeometry((W + 2.6) * 2 + 1.2, 2.4, 0.9), beamMats);
   beam.position.set(0, 9.2, 0);
