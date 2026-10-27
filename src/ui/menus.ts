@@ -50,6 +50,8 @@ type ScreenId = 'title' | 'main' | 'campaign' | 'section' | 'quick' | 'cups' | '
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const money = (n: number) => n.toLocaleString('en-US');
 const BASE = import.meta.env.BASE_URL ?? './';
+/** Absolute asset URL (custom-property url()s would otherwise resolve against the stylesheet). */
+const art = (p: string) => new URL(BASE + p, document.baseURI).href;
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const FORMAT_LABEL: Record<string, string> = { standard: `${icon('flag')} Standard`, elimination: `${icon('elimination')} Elimination`, chrono: `${icon('chrono')} Chronometer`, boss: `${icon('boss')} Boss 1v1` };
 const coins = (n: number) => `${icon('coin')} ${money(n)}`;
@@ -292,7 +294,7 @@ export class Menus {
         <span>${carById(p.selected.car).name} · ${carHP(car)} HP · ${d.ultimateName}</span>
         ${owned > 1 ? `<div class="hub-swap">${this.btn(icon('back'), 'hub-driver', '-1', 'circle', 'hub:prev')}${this.btn(icon('next'), 'hub-driver', '1', 'circle', 'hub:next')}<em>Change driver</em></div>` : ''}
       </div>
-      <nav class="tiles-row">${modes.map(([id, ic, name, sub]) => `<button class="mtile ${id === sel ? 'on' : ''}" data-nav data-act="hub-mode" data-v="${id}" data-key="mode:${id}" style="--img:url(${BASE}ui/tiles/${id}.webp)">
+      <nav class="tiles-row">${modes.map(([id, ic, name, sub]) => `<button class="mtile ${id === sel ? 'on' : ''}" data-nav data-act="hub-mode" data-v="${id}" data-key="mode:${id}" style="--img:url(${art(`ui/tiles/${id}.webp`)})">
         <span class="mt-ic">${icon(ic)}</span><b>${name}</b><small>${sub}</small></button>`).join('')}</nav>`;
   }
 
@@ -348,7 +350,7 @@ export class Menus {
         const done = p.campaign.bosses.includes(s.index);
         const boss = driverById(s.boss);
         const prog = sectionCleared(p, s.index);
-        return `<button class="sec pic ${locked ? 'locked' : ''} ${done ? 'done' : ''}" data-nav data-act="${locked ? '' : 'section'}" data-v="${s.index}" data-key="sec:${s.index}" style="--img:url(${BASE}ui/tracks/${s.track}.webp)">
+        return `<button class="sec pic ${locked ? 'locked' : ''} ${done ? 'done' : ''}" data-nav data-act="${locked ? '' : 'section'}" data-v="${s.index}" data-key="sec:${s.index}" style="--img:url(${art(`ui/tracks/${s.track}.webp`)})">
           <span class="num">${s.index}</span><b>${s.name}</b><small>${flag(trackById(s.track).flag)} Boss: ${boss.name}</small>
           <div class="bar"><i style="width:${(prog / s.races) * 100}%"></i></div><small>${locked ? `${icon('lock')} Locked` : done ? `${icon('check')} Boss beaten` : `${prog}/${s.races} races`}</small></button>`;
       }).join('')}</div></div>`;
@@ -376,7 +378,7 @@ export class Menus {
         const locked = r.index > cleared + 1 || !hasClass || finaleLock;
         const done = r.index <= cleared;
         const t = trackById(r.track);
-        return `<button class="race pic ${locked ? 'locked' : ''} ${done ? 'done' : ''} ${r.format}" data-nav data-act="${locked ? '' : 'race'}" data-v="${r.index}" data-key="race:${r.index}" style="--img:url(${BASE}ui/tracks/${r.track}.webp)">
+        return `<button class="race pic ${locked ? 'locked' : ''} ${done ? 'done' : ''} ${r.format}" data-nav data-act="${locked ? '' : 'race'}" data-v="${r.index}" data-key="race:${r.index}" style="--img:url(${art(`ui/tracks/${r.track}.webp`)})">
           <span class="num">${r.index}</span><b>${FORMAT_LABEL[r.format]}</b><small>${flag(t.flag)} ${t.name}${r.reverse ? ' (Reverse)' : ''}</small>
           <small>${done ? `${icon('check')} Cleared` : locked ? icon('lock') : r.format === 'boss' ? 'Win 1st' : r.format === 'chrono' ? 'Beat the clock' : 'Top 3 to clear'}</small></button>`;
       }).join('')}</div>`;
@@ -398,7 +400,7 @@ export class Menus {
         ${this.harmonyNote(tr.id)}
         ${this.btn(`RACE ${icon('next')}`, 'quick-go', '', 'primary big')}
       </div>
-      <div class="filmstrip">${TRACKS.map((t) => `<button class="shot ${t.id === tr.id ? 'on' : ''}" data-nav data-act="set" data-v="quickTrack=${t.id}" data-key="trk:${t.id}" style="--img:url(${BASE}ui/tracks/${t.id}.webp)">${flag(t.flag)}<b>${t.name}</b></button>`).join('')}</div>`;
+      <div class="filmstrip">${TRACKS.map((t) => `<button class="shot ${t.id === tr.id ? 'on' : ''}" data-nav data-act="set" data-v="quickTrack=${t.id}" data-key="trk:${t.id}" style="--img:url(${art(`ui/tracks/${t.id}.webp`)})">${flag(t.flag)}<b>${t.name}</b></button>`).join('')}</div>`;
   }
 
   private harmonyNote(trackId: string): string {

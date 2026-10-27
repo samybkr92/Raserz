@@ -617,7 +617,7 @@ class Game implements GameApi {
       this.showroomView.update(dt);
       const f = this.showroomView.focus;
       if (this.showroomView.mode === 'track') this.stage.orbit(this.time * 0.4, f, 90, 45);
-      else if (this.showroomView.mode === 'paddock') this.stage.paddockCam(this.time, f, this.menus.current === 'title' ? 0 : this.menus.current === 'main' ? 0.12 : 0.24);
+      else if (this.showroomView.mode === 'paddock') this.stage.paddockCam(this.time, f, this.menus.current === 'title' ? 0 : this.menus.current === 'main' ? 0.12 : 0.1);
       else this.stage.workshopCam(this.time, f, this.menus.current === 'title' ? 0 : this.menus.current === 'main' ? 0.22 : 0.3, this.showroomView.mode === 'archive');
     }
     this.stage.render();

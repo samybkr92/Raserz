@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { loadGLB, cloneScene, recolorBody, racerPath, paintRacer } from './assets';
 import { cosmeticById } from '../data/economy';
 import { flagSvg } from '../ui/icons';
+import { DRIVERS } from '../data/roster';
 import type { Kart } from '../game/kart';
 
 const shadowTex = (() => {
@@ -85,6 +86,25 @@ export class KartView {
     model.scale.setScalar(scale);
     model.position.y = -box.min.y * scale;
     this.body.add(model);
+    // Race number on the side roundels of the Blender buggies (one number per driver, Samy is #1).
+    if (named) {
+      const num = String(DRIVERS.findIndex((d) => d.id === driver.id) + 1);
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#f6f6f2'; g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#111'; g.font = '800 84px "Barlow Semi Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(num, 64, 70);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
+      for (const sx of [-1, 1]) {
+        const d = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), mat);
+        d.position.set(sx * 0.935, 0.56, 0.15);
+        d.rotation.y = sx * Math.PI / 2;
+        model.add(d);
+      }
+    }
 
     model.traverse((o) => {
       if (/^wheel/.test(o.name)) { o.rotation.order = 'YXZ'; this.wheels.push({ node: o, front: /front/.test(o.name) }); }
@@ -92,6 +112,8 @@ export class KartView {
       const m = o as THREE.Mesh;
       if (named && m.isMesh) {
         const src = m.material as THREE.MeshStandardMaterial;
+        // The buggy's own seated driver (suit, helmet, visor, skin) — hidden when the car is parked.
+        if (['suit', 'helmet', 'visor', 'skin'].includes(src.name)) m.userData.driver = true;
         const tone: Record<string, number> = { paint, accent: driver.colors.accent, helmet: driver.colors.accent };
         if (src.name in tone) {
           // Candy paint under a mirror clear-coat.
@@ -453,6 +475,12 @@ export class KartView {
   park(): void {
     this.parked = true;
     if (this.extras.seated) this.extras.seated.visible = false;
+    this.body.traverse((o) => {
+      if (o.userData.driver) o.visible = false;
+      // Engine off: lamps idle at a soft glow instead of full beam.
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m?.emissive && m.emissiveIntensity > 1 && !m.userData.keepEmissive) { const c = m.clone(); c.emissiveIntensity *= 0.15; (o as THREE.Mesh).material = c; }
+    });
     if (this.extras.halo) this.extras.halo.visible = false;
   }
 

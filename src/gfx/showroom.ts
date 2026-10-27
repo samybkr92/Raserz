@@ -314,7 +314,7 @@ export class Showroom {
   focusDriver(id: string, snap = false): void {
     const i = Math.max(0, DRIVERS.findIndex((d) => d.id === id));
     this.focusIdx = i;
-    this.focusTarget.set(i * PLOT_W + 1.1, 0.35, 0);
+    this.focusTarget.set(i * PLOT_W + 0.9, 0.35, 0);
     if (snap) this.focus.copy(this.focusTarget);
     void this.streamPlots();
   }
@@ -376,8 +376,8 @@ export class Showroom {
       this.dropCar(pl);
       pl.carKey = key;
       const kart = new Kart(0, { ...setup, isPlayer: false });
-      kart.pos.set(4.1, 0.02, 1.1);
-      kart.heading = -0.4;
+      kart.pos.set(3.5, 0.02, 1.3);
+      kart.heading = -0.45;
       const view = new KartView(kart, pl.group);
       await view.load();
       if (pl.carKey !== key) { view.dispose(); return; }
