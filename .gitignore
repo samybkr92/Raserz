@@ -4,5 +4,5 @@ dist/
 .DS_Store
 tools/maps/cache/
 assets/imports/
-public/models/city/kit/_tiles/
+tools/blender/cache/
 __pycache__/

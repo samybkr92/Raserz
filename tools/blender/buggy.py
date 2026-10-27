@@ -107,7 +107,17 @@ def wheel(name, mats):
     return M.build(smooth_angle=50)
 
 
-def build():
+VARIANTS = {
+    'buggy': dict(roof=True, wing=True, tyre=1.0, track=1.0, pods=True, bar=True, scoop=False, nose=1.0),
+    'buggy_open': dict(roof=False, wing=False, tyre=0.95, track=0.96, pods=False, bar=False, scoop=False, nose=0.9),
+    'buggy_trophy': dict(roof=True, wing=False, tyre=1.15, track=1.08, pods=True, bar=True, scoop=True, nose=1.1),
+    'buggy_rally': dict(roof=True, wing=True, tyre=0.92, track=0.98, pods=True, bar=False, scoop=True, nose=1.0, closed=True),
+}
+
+
+def build(name='buggy', v=VARIANTS['buggy']):
+    global R_T, W_T, TRACK
+    R_T, W_T, TRACK = 0.45 * v['tyre'], 0.42 * v['tyre'], 0.94 * v['track']
     reset()
     mats = dict(
         paint=material('paint', 0x2a62e8, 0.25),
@@ -132,7 +142,7 @@ def build():
     nose = []
     for k in range(9):
         t = k / 8
-        y = -2.1 + t * 1.55
+        y = -0.55 - (1.55 * v['nose']) * (1 - t)
         w = 0.5 + 0.34 * math.sin(t * math.pi / 2)
         z0 = 0.34 + 0.02 * t
         z1 = 0.62 + 0.42 * t ** 1.4
@@ -194,19 +204,28 @@ def build():
         tube_path(M, [Vector((sx * 0.64, 0.5, 1.72)), Vector((sx * 0.6, 1.5, 1.0))], r, P['dark'])
         tube_path(M, [Vector((sx * 0.72, -0.55, 1.0)), Vector((sx * 0.74, 0.55, 0.8))], r, P['dark'])
     tube_path(M, [Vector((-0.62, -0.18, 1.72)), Vector((0.62, -0.18, 1.72))], r, P['dark'])
-    M.box((0, 0.16, 1.77), (1.22, 0.7, 0.05), P['paint'])
-    M.box((0, -0.16, 1.8), (1.1, 0.14, 0.12), P['dark'])
-    for k in range(6):
-        M.box((-0.45 + k * 0.18, -0.235, 1.8), (0.14, 0.02, 0.08), P['led'])
+    if v['roof']:
+        M.box((0, 0.16, 1.77), (1.22, 0.7, 0.05), P['paint'])
+    if v['bar']:
+        M.box((0, -0.16, 1.8), (1.1, 0.14, 0.12), P['dark'])
+        for k in range(6):
+            M.box((-0.45 + k * 0.18, -0.235, 1.8), (0.14, 0.02, 0.08), P['led'])
+    if v['scoop']:
+        M.box((0, 0.45, 1.86), (0.5, 0.5, 0.16), P['accent'])
+        M.box((0, 0.2, 1.86), (0.42, 0.02, 0.1), P['dark'])
+    if v.get('closed'):
+        for sx in (-1, 1):
+            M.face([Vector((sx * 0.73, -0.5, 0.85)), Vector((sx * 0.74, 0.5, 0.82)), Vector((sx * 0.66, 0.48, 1.35)), Vector((sx * 0.68, -0.22, 1.4))], P['paint'])
     # --- Rear wing on struts.
-    for sx in (-1, 1):
+    for sx in (-1, 1) if v['wing'] else ():
         M.box((sx * 0.9, 1.95, 1.33), (0.04, 0.5, 0.5), P['paint'])
         M.cyl((sx * 0.35, 1.7, 0.95), (sx * 0.35, 1.9, 1.38), 0.03, 0.03, P['dark'], seg=6)
     wing = []
-    for k in range(7):
+    for k in range(7 if v['wing'] else 0):
         x = -0.92 + k * 1.84 / 6
         wing.append([Vector((x, 1.72, 1.48)), Vector((x, 1.95, 1.53)), Vector((x, 2.18, 1.45)), Vector((x, 1.95, 1.42))])
-    M.grid([[w[i] for w in wing] for i in range(4)] + [[wing[k][0] for k in range(7)]], P['accent'], closed_u=False)
+    if wing:
+        M.grid([[w[i] for w in wing] for i in range(4)] + [[wing[k][0] for k in range(7)]], P['accent'], closed_u=False)
     # --- Exhausts.
     for sx in (-1, 1):
         M.cyl((sx * 0.45, 1.7, 0.78), (sx * 0.5, 2.22, 0.86), 0.07, 0.08, P['chrome'], seg=12)
@@ -260,8 +279,8 @@ def build():
         M.cyl((sx * 0.12, 0.05, 0.6), (sx * 0.14, -0.6, 0.62), 0.07, 0.06, P['suit'], seg=8)
     M.build(smooth_angle=38)
     # --- Wheels as separate nodes.
-    for name, y, sx in (('wheel_front_left', WB_F, -1), ('wheel_front_right', WB_F, 1), ('wheel_back_left', WB_R, -1), ('wheel_back_right', WB_R, 1)):
-        ob = wheel(name, mats)
+    for wname, y, sx in (('wheel_front_left', WB_F, -1), ('wheel_front_right', WB_F, 1), ('wheel_back_left', WB_R, -1), ('wheel_back_right', WB_R, 1)):
+        ob = wheel(wname, mats)
         if sx < 0:
             # Mirror the geometry (rim outward) rather than rotating: the game steers with rotation.y.
             bpy.ops.object.select_all(action='DESELECT')
@@ -271,24 +290,24 @@ def build():
             bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
         ob.location = (sx * TRACK, y, R_T)
     os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, 'buggy.glb')
+    path = os.path.join(OUT, f'{name}.glb')
     bpy.ops.object.select_all(action='SELECT')
     try:
         bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_vertex_color='NONE')
     except TypeError:
         bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True)
     faces = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == 'MESH')
-    print(f'EXPORT buggy: {os.path.getsize(path) // 1024} KB, ~{faces} faces')
+    print(f'EXPORT {name}: {os.path.getsize(path) // 1024} KB, ~{faces} faces')
     if PREVIEW:
-        render_preview()
+        render_preview(name)
 
 
-def render_preview():
+def render_preview(name='buggy'):
     sc = bpy.context.scene
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
     sc.collection.objects.link(cam)
     cam.data.lens = 55
-    for name, loc in (('buggy_front', (3.6, -5.2, 2.2)), ('buggy_rear', (-3.8, 4.8, 2.4))):
+    for shot, loc in ((f'{name}_front', (3.6, -5.2, 2.2)), (f'{name}_rear', (-3.8, 4.8, 2.4))):
         cam.location = loc
         cam.rotation_euler = (Vector((0, 0, 0.8)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         sc.camera = cam
@@ -310,8 +329,9 @@ def render_preview():
         sc.cycles.use_denoising = True
         sc.render.resolution_x, sc.render.resolution_y = 800, 520
         sc.view_settings.view_transform = 'AgX'
-        sc.render.filepath = os.path.join(PREVIEW, f'{name}.png')
+        sc.render.filepath = os.path.join(PREVIEW, f'{shot}.png')
         bpy.ops.render.render(write_still=True)
 
 
-build()
+for nm, var in VARIANTS.items():
+    build(nm, var)

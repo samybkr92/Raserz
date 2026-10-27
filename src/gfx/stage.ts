@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import type { Palette, SkyKey } from '../data/tracks';
-import { TIME, type Atmosphere } from '../data/atmosphere';
+import { TIME, PAINT, type Atmosphere } from '../data/atmosphere';
 import { loadSky, sunDirection, horizonColor } from './pbr';
 import { WeatherFx } from './weather';
 
@@ -224,7 +224,11 @@ export class Stage {
     this.skyMat.uniforms.night.value = p.night ? 1 : 0;
     const painted = !!a?.skyMid;
     this.skyMat.uniforms.painted.value = painted ? 1 : 0;
-    if (a?.skyMid) this.skyMat.uniforms.mid.value.setHex(a.skyMid);
+    if (a?.skyMid) {
+      this.skyMat.uniforms.mid.value.setHex(a.skyMid);
+      this.skyMat.uniforms.cloudLit.value.setHex(PAINT[a.time].lit);
+      this.skyMat.uniforms.cloudShade.value.setHex(PAINT[a.time].shade);
+    }
     const far = a?.fogFar ?? (p.rain ? 700 : 1300);
     this.scene.fog = new THREE.Fog(p.fog, far * 0.16, far);
     // Real cities are seen to the horizon.

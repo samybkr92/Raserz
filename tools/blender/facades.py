@@ -158,7 +158,7 @@ def module(kind, style, lit):
             hx0, hx1 = BAY / 2 - 0.45, BAY / 2 + 0.45
         y0, y1 = 0.75, 2.75 if kind != 'window_small' else 2.2
         wall_with_hole(BAY, h, hx0, hx1, y0, y1, wallm)
-        window(hx0, hx1, y0, y1, kind, bool(style.get('shutter')) and kind != 'window_small', kind == 'window_balcony', style, lit)
+        window(hx0, hx1, y0, y1, kind, bool(style.get('shutter')) and kind != 'window_small', kind == 'window_balcony' and style.get('iron', True), style, lit)
         if kind == 'window_closed' and bool(style.get('shutter')):
             box(((hx0 + hx1) / 2, 0.02, (y0 + y1) / 2), (hx1 - hx0, 0.05, y1 - y0), MATS['shutter']['mat'])
             for j in range(int((y1 - y0) / 0.11)):
@@ -268,6 +268,10 @@ def pass_materials(mode):
         if mode == 'lit':
             em.inputs['Color'].default_value = lin(d['emit']) if d['emit'] else (0, 0, 0, 1)
             em.inputs['Strength'].default_value = 1.0
+        elif mode == 'mask':
+            v = 1.0 if name == 'wall' else 0.0
+            em.inputs['Color'].default_value = (v, v, v, 1)
+            em.inputs['Strength'].default_value = 1.0
         else:
             r = d['rough']
             em.inputs['Color'].default_value = (r, r, r, 1)
@@ -289,12 +293,12 @@ def build_city(city):
     st = STYLES[city]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MATS.clear()
-    mat('wall', st['wall'], 0.85, noise=0.12)
+    mat('wall', 0xf4f2ee, 0.85, noise=0.12)  # near-white: each building's tint is applied in game
     mat('trim', st['trim'], 0.8, noise=0.05)
     mat('frame', st['frame'], 0.5)
     mat('glass', 0x2a3a4e, 0.08, 0.3)
     mat('glass_lit', 0x6a5a40, 0.1, 0.1, emit=0xffc27a)
-    mat('shutter', st['shutter'], 0.6)
+    mat('shutter', st['shutter'] or 0x808080, 0.6)
     mat('iron', 0x1d2226, 0.4, 0.6)
     mat('shade', 0x1a1612, 0.9)
     mat('shop', 0x3a3530, 0.2, 0.2)
@@ -304,15 +308,16 @@ def build_city(city):
     mat('awning_b', 0xf4f2ec, 0.7)
     mat('door', 0x5a3a24, 0.6)
     cam = setup_scene()
-    tmp = os.path.join(OUT, '_tiles')
+    tmp = os.path.join(os.path.dirname(__file__), 'cache', 'tiles')  # intermediate renders, not shipped
     os.makedirs(tmp, exist_ok=True)
-    for mode in ('color', 'lit', 'rough'):
+    for mode in ('color', 'lit', 'rough', 'mask'):
         sky(mode)
         pass_materials(mode)
         for (col, row), (kind, lit) in FACADE_TILES.items():
             h = module(kind, st, lit)
-            bpy.context.scene.cycles.samples = 48 if mode == 'color' else 4
-            render_tile(cam, h, os.path.join(tmp, f'{city}-{mode}-{col}-{row}.png'), TILE_PX * 2)
+            bpy.context.scene.cycles.samples = 20 if mode == 'color' else 2
+            bpy.context.scene.cycles.use_denoising = mode == 'color'
+            render_tile(cam, h, os.path.join(tmp, f'{city}-{mode}-{col}-{row}.png'), TILE_PX)
     # Blender's Python has no PIL: the system Python assembles the atlases.
     import subprocess
     subprocess.run(['python3', os.path.join(os.path.dirname(__file__), 'compose_atlas.py'), OUT, city], check=True)

@@ -19,18 +19,12 @@ from mathutils import Vector
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(__file__))
-from kit import ATLAS_COLS, ATLAS_ROWS, BAY, FACADE_TILES, GROUND, STOREY  # noqa: E402
+from kit import ATLAS_COLS, ATLAS_ROWS, BAY, FACADE_TILES, GROUND, LANDMARK_CLEAR, STOREY, STYLES  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 argv = sys.argv[sys.argv.index('--') + 1:]
 RUNOFF = 6.5
 TILE = {v: k for k, v in FACADE_TILES.items()}
-
-# Wall tints per city (multiplied with the white-ish atlas).
-TINTS = {
-    'algiers': [0xffffff, 0xfbf8f0, 0xf6f1e4, 0xf2f4f8, 0xfff6e8, 0xf0ece0],
-}
-
 
 def lin3(hexv):
     out = []
@@ -78,7 +72,8 @@ def build(tid):
     kd.balance()
     dem = dem_sampler(m)
     rnd = random.Random(7)
-    tints = TINTS.get(tid, TINTS['algiers'])
+    tints = STYLES[tid]['tints']
+    arcades = STYLES[tid]['arcades']
 
     def near(x, z):
         _, i, d = kd.find((x, z, 0))
@@ -99,8 +94,9 @@ def build(tid):
 
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new('UVMap')
+    uvt = bm.loops.layers.uv.new('UVTile')
     col = bm.loops.layers.color.new('Col')
-    facade_i, roof_i, cornice_i = 0, 1, 2
+    facade_i, roof_i, cornice_i, rep_i = 0, 1, 2, 3
     tw, th = 1 / ATLAS_COLS, 1 / ATLAS_ROWS
 
     def tile_uv(kind, lit):
@@ -109,18 +105,25 @@ def build(tid):
         u0, v0 = c * tw, 1 - (r + 1) * th
         return u0, v0
 
-    def quad(p, uvs, mi, color):
+    def quad(p, uvs, mi, color, tile=(0.0, 0.0)):
         vs = [bm.verts.new(q) for q in p]
         f = bm.faces.new(vs)
         f.material_index = mi
         for lp, t in zip(f.loops, uvs):
             lp[uv].uv = t
+            lp[uvt].uv = tile
             lp[col] = (*color, 1)
         return f
 
+    clears = [(x, z, LANDMARK_CLEAR[n]) for n, x, z, _ in m['landmarks'] if n in LANDMARK_CLEAR]
     kept = dropped = hero_n = 0
     for bi, (ring, h, minh, kind) in enumerate(m['buildings']):
         if len(ring) < 3:
+            continue
+        cx0 = sum(p[0] for p in ring) / len(ring)
+        cz0 = sum(p[1] for p in ring) / len(ring)
+        if any(math.hypot(cx0 - x, cz0 - z) < r for x, z, r in clears):
+            dropped += 1
             continue
         # Off the barriers (with margin for corners the game rounds off).
         dmin = min(near(x, z)[1] - (tr['half'][near(x, z)[0]] + RUNOFF) for x, z in ring)
@@ -171,7 +174,28 @@ def build(tid):
             facing = hero and to_track.length < 70 and (nx * to_track.x + ny * to_track.y) / max(to_track.length, 1e-6) > 0.35
             bays = max(1, round(L / BAY))
             short = L < 2.6
-            for li, (lv, y0, y1) in enumerate(levels):
+            if not facing and not short:
+                # Away from the circuit: ground floor, all upper storeys and the top storey are one quad each;
+                # the tile repeats along and up them (shader wraps UV0 inside the atlas tile given by UV1).
+                ups = [l for l in levels if l[0] == 'upper']
+                runs = [l for l in levels if l[0] != 'upper'] + ([('upper', ups[0][1], ups[-1][2])] if ups else [])
+                for lv, y0, y1 in runs:
+                    r = rnd.random()
+                    if lv == 'ground':
+                        k_ = 'shop' if r < 0.5 else 'window_small'
+                    elif lv == 'top':
+                        k_ = 'window_top'
+                    else:
+                        k_ = 'window_closed' if r < 0.3 and STYLES[tid]['shutter'] else ('window_small' if r < 0.4 else 'window')
+                    lit = rnd.random() < 0.3
+                    u0, v0 = tile_uv(k_, lit)
+                    reps = len(ups) if lv == 'upper' else 1
+                    quad([(ax, ay, y0), (bx, by, y0), (bx, by, y1), (ax, ay, y1)],
+                         [(0, 0), (bays, 0), (bays, reps), (0, reps)], rep_i, tint, (u0, v0))
+                levels_here = []
+            else:
+                levels_here = levels
+            for li, (lv, y0, y1) in enumerate(levels_here):
                 for b in range(bays):
                     t0, t1 = b / bays, (b + 1) / bays
                     x0, y0_ = ax + (bx - ax) * t0, ay + (by - ay) * t0
@@ -181,7 +205,7 @@ def build(tid):
                         k_, lit = 'blank', False
                     elif lv == 'ground':
                         if facing:
-                            k_ = 'arcade' if (bi % 3 == 0) else ('shop_awning' if r < 0.55 else 'shop')
+                            k_ = 'arcade' if (arcades and bi % 3 == 0) else ('shop_awning' if r < 0.55 else 'shop')
                         else:
                             k_ = 'door' if r < 0.12 else ('shop' if r < 0.4 else 'window_small')
                         lit = rnd.random() < 0.6
@@ -189,9 +213,9 @@ def build(tid):
                         k_, lit = 'window_top', rnd.random() < 0.3
                     else:
                         if facing or hero:
-                            k_ = 'window_balcony' if r < 0.4 else ('window_closed' if r < 0.58 else 'window')
+                            k_ = 'window_balcony' if r < 0.4 and STYLES[tid]['iron'] else ('window_closed' if r < 0.58 and STYLES[tid]['shutter'] else 'window')
                         else:
-                            k_ = 'window_closed' if r < 0.3 else ('window_small' if r < 0.45 else 'window')
+                            k_ = 'window_closed' if r < 0.3 and STYLES[tid]['shutter'] else ('window_small' if r < 0.45 else 'window')
                         lit = rnd.random() < 0.32
                     u0, v0 = tile_uv(k_, lit)
                     quad([(x0, y0_, y0), (x1, y1_, y0), (x1, y1_, y1), (x0, y0_, y1)],
@@ -231,7 +255,7 @@ def build(tid):
     me = bpy.data.meshes.new(f'{tid}_buildings')
     bm.to_mesh(me)
     bm.free()
-    for name in ('facade', 'roof', 'cornice'):
+    for name in ('facade', 'roof', 'cornice', 'facade_rep'):
         mt = bpy.data.materials.new(name)
         mt.use_nodes = True
         vc = mt.node_tree.nodes.new('ShaderNodeVertexColor')

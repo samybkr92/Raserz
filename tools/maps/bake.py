@@ -59,7 +59,9 @@ CITIES: dict[str, dict] = {
     'simien': dict(center=(12.6075, 37.4690), terrain=14000, landmarks=[('fasil-ghebbi', 12.6077, 37.4692)]),
     'fiesta': dict(center=(17.0615, -96.7255), terrain=9000, landmarks=[('zocalo', 17.0606, -96.7253), ('santo-domingo', 17.0657, -96.7232)]),
     'rio': dict(center=(-22.9700, -43.1830), coast=True, terrain=12000, landmarks=[('sugarloaf', -22.9486, -43.1566), ('corcovado', -22.9519, -43.2105)]),
-    'great-wall': dict(center=(40.3570, 116.0150), terrain=10000, wall=True, landmarks=[('great-wall', 40.3597, 116.0200)]),
+    # Shanhaiguan: the Great Wall comes down from the Jiaoshan ridge through the old walled town
+    # ("First Pass Under Heaven") to the sea; Badaling itself has no streets to race on.
+    'great-wall': dict(center=(40.0070, 119.7480), terrain=12000, wall=True, landmarks=[('first-pass', 40.0090, 119.7553), ('jiaoshan', 40.0300, 119.7520)]),
     'riviera': dict(center=(48.8580, 2.2930), river=True, landmarks=[('eiffel-tower', 48.8584, 2.2945), ('trocadero', 48.8616, 2.2893)]),
     'dubai': dict(center=(25.1960, 55.2750), landmarks=[('burj-khalifa', 25.1972, 55.2744)]),
     'grand-canyon': dict(center=(35.2500, -112.1900), terrain=12000, landmarks=[('route-66', 35.2500, -112.1900)]),
@@ -766,7 +768,8 @@ def compact(out: dict) -> dict:
     blds = []
     for ring, h, mh, kind in out['buildings']:
         poly = Polygon(ring).simplify(0.5, preserve_topology=True)
-        if poly.geom_type == 'Polygon' and poly.area >= 12:
+        # Whole districts mis-tagged as one building (e.g. a walled old town) are not buildings.
+        if poly.geom_type == 'Polygon' and 12 <= poly.area <= 120000:
             ext = list(poly.exterior.coords)[:-1]
             blds.append([pts(ext), h, mh, kind])
     out['buildings'] = blds

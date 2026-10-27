@@ -706,6 +706,8 @@ export function cityLandmark(name: string, rand: Rand): { obj: THREE.Object3D; c
     case 'eiffel-tower': return { obj: fit(tower(80, 0x7a6450, 4), 330), clear: 70 };
     case 'burj-khalifa': return { obj: burjKhalifa(), clear: 70 };
     case 'route-66': return { obj: route66(), clear: 0 };
+    case 'siegestor': return { obj: fit(arc(), 21), clear: 20 };
+    case 'first-pass': { const g = new THREE.Group(); const base = mesh(new THREE.BoxGeometry(36, 12, 22), mat(0x8f8a80, { rough: 0.95 }), 0, 6, 0); g.add(base); const t = fit(pagoda(), 16); t.position.y = 12; g.add(t); return { obj: g, clear: 25 }; }
     case 'colosseum': return { obj: fit(colosseum(), 48), clear: 110 };
     case 'great-pyramid': return { obj: fit(pyramid(100), 139), clear: 140 };
     case 'sphinx': return { obj: sphinx(), clear: 40 };

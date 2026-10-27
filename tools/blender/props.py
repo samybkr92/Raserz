@@ -25,57 +25,11 @@ ONLY = [a for a in argv[2 if PREVIEW else 1:]]
 # ---------------------------------------------------------------- helpers
 sys.path.insert(0, os.path.dirname(__file__))
 from bmeshkit import Mesh, lin, material, reset  # noqa: E402,F401
+from bmeshkit import export as _export  # noqa: E402
 
 
 def export(name: str) -> None:
-    os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, f'{name}.glb')
-    bpy.ops.object.select_all(action='SELECT')
-    try:
-        bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
-                                  export_vertex_color='ACTIVE', export_all_vertex_colors=False)
-    except TypeError:
-        bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_colors=True)
-    tris = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == 'MESH')
-    print(f'EXPORT {name}: {os.path.getsize(path) // 1024} KB, ~{tris} faces')
-    if PREVIEW:
-        preview(name)
-
-
-def preview(name: str) -> None:
-    """Quick Cycles render of the model on a neutral ground under warm sunset light."""
-    sc = bpy.context.scene
-    objs = [o for o in sc.objects if o.type == 'MESH']
-    lo = Vector((min(v[0] for o in objs for v in o.bound_box), min(v[1] for o in objs for v in o.bound_box), min(v[2] for o in objs for v in o.bound_box)))
-    hi = Vector((max(v[0] for o in objs for v in o.bound_box), max(v[1] for o in objs for v in o.bound_box), max(v[2] for o in objs for v in o.bound_box)))
-    ctr = (lo + hi) / 2
-    size = max((hi - lo).length, 1)
-    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
-    sc.collection.objects.link(cam)
-    cam.data.lens = 50
-    d = Vector((1.0, -1.3, 0.55)).normalized() * size * 1.35
-    cam.location = ctr + d
-    cam.rotation_euler = (ctr - cam.location).to_track_quat('-Z', 'Y').to_euler()
-    sc.camera = cam
-    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
-    sun.data.energy = 3.5
-    sun.data.color = (1.0, 0.82, 0.62)
-    sun.rotation_euler = (math.radians(55), 0, math.radians(35))
-    sc.collection.objects.link(sun)
-    w = bpy.data.worlds.new('w')
-    w.use_nodes = True
-    w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.55, 0.42, 0.5, 1)
-    w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.8
-    sc.world = w
-    bpy.ops.mesh.primitive_plane_add(size=size * 6, location=(ctr.x, ctr.y, lo.z))
-    bpy.context.active_object.data.materials.append(material('ground', 0x8a8478, 0.9))
-    sc.render.engine = 'CYCLES'
-    sc.cycles.samples = 24
-    sc.cycles.use_denoising = False
-    sc.render.resolution_x, sc.render.resolution_y = 640, 480
-    sc.view_settings.view_transform = 'AgX'
-    sc.render.filepath = os.path.join(PREVIEW, f'{name}.png')
-    bpy.ops.render.render(write_still=True)
+    _export(name, OUT, PREVIEW)
 
 
 def wanted(name: str) -> bool:
@@ -145,6 +99,97 @@ def palm(name: str, height: float, seed: int, fronds: int = 17) -> None:
         side_v = Vector((-math.sin(az), math.cos(az), 0)) * 0.35
         M.face([top + side_v, top - side_v, tip], frond_m, (0.62, 0.48, 0.28, 1))
     M.build(smooth_angle=60)
+    export(name)
+
+
+# ---------------------------------------------------------------- other trees
+def blob(M, c, r, m, rnd, color, squash=1.0, detail=2):
+    """Lumpy foliage clump: an icosphere with jittered vertices."""
+    import bmesh as _bm
+    tmp = _bm.new()
+    _bm.ops.create_icosphere(tmp, subdivisions=detail, radius=r)
+    for v in tmp.verts:
+        n = v.co.normalized()
+        v.co = Vector(c) + Vector((v.co.x, v.co.y, v.co.z * squash)) * (1 + rnd.uniform(-0.12, 0.12))
+    for f in tmp.faces:
+        M.face([v.co.copy() for v in f.verts], m, (color[0] * rnd.uniform(0.85, 1.1), color[1] * rnd.uniform(0.85, 1.1), color[2] * rnd.uniform(0.85, 1.05), 1))
+    tmp.free()
+
+
+def broad_tree(name: str, height: float, seed: int, leaf=(0.3, 0.52, 0.18)) -> None:
+    reset()
+    rnd = random.Random(seed)
+    bark = material('bark', 0x7a6a58, 0.9, vcol=True)
+    leaves = material('leaves', 0x5a8a3a, 0.8, vcol=True)
+    M = Mesh(name)
+    trunk_h = height * 0.42
+    M.cyl((0, 0, 0), (0, 0, trunk_h), 0.32, 0.22, bark, seg=9, color=(0.55, 0.48, 0.4, 1))
+    for k in range(3):
+        a = math.tau * k / 3 + rnd.uniform(-0.3, 0.3)
+        end = Vector((math.cos(a) * height * 0.18, math.sin(a) * height * 0.18, trunk_h + height * 0.22))
+        M.cyl((0, 0, trunk_h * 0.9), end, 0.16, 0.08, bark, seg=7, color=(0.55, 0.48, 0.4, 1))
+    for k in range(9):
+        a = rnd.uniform(0, math.tau)
+        rr = rnd.uniform(0, height * 0.2)
+        c = (math.cos(a) * rr, math.sin(a) * rr, trunk_h + height * rnd.uniform(0.2, 0.45))
+        blob(M, c, height * rnd.uniform(0.17, 0.24), leaves, rnd, leaf, squash=0.8)
+    M.build(smooth_angle=70)
+    export(name)
+
+
+def pine_tree(name: str, height: float, seed: int) -> None:
+    reset()
+    rnd = random.Random(seed)
+    bark = material('bark', 0x5a4434, 0.9, vcol=True)
+    needles = material('needles', 0x2f5a34, 0.85, vcol=True)
+    M = Mesh(name)
+    M.cyl((0, 0, 0), (0, 0, height * 0.95), 0.25, 0.05, bark, seg=8, color=(0.4, 0.3, 0.22, 1))
+    tiers = 6
+    for k in range(tiers):
+        t = k / tiers
+        z0 = height * (0.2 + 0.75 * t)
+        r = height * 0.26 * (1 - t) + 0.4
+        seg = 10
+        ring = [Vector((math.cos(math.tau * i / seg) * r * rnd.uniform(0.85, 1.1), math.sin(math.tau * i / seg) * r * rnd.uniform(0.85, 1.1), z0 - 0.3)) for i in range(seg)]
+        tip = Vector((0, 0, z0 + height * 0.2))
+        g = (0.17 + 0.04 * t, 0.36 + 0.06 * t, 0.2, 1)
+        for i in range(seg):
+            M.face([ring[i], ring[(i + 1) % seg], tip], needles, g)
+        M.face(ring[::-1], needles, (0.1, 0.22, 0.12, 1))
+    M.build(smooth_angle=50)
+    export(name)
+
+
+def cypress(name: str, height: float, seed: int) -> None:
+    reset()
+    rnd = random.Random(seed)
+    leaves = material('leaves', 0x2f5a30, 0.85, vcol=True)
+    bark = material('bark', 0x5a4434, 0.9, vcol=True)
+    M = Mesh(name)
+    M.cyl((0, 0, 0), (0, 0, 1.2), 0.18, 0.16, bark, seg=7, color=(0.4, 0.3, 0.22, 1))
+    for k in range(5):
+        z = 1.0 + k * height * 0.17
+        r = 0.95 * math.sin(math.pi * (0.25 + 0.7 * (k + 0.5) / 5)) + 0.15
+        blob(M, (rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1), z + height * 0.08), r, leaves, rnd, (0.17, 0.34, 0.16), squash=2.0, detail=2)
+    M.build(smooth_angle=70)
+    export(name)
+
+
+def acacia(name: str, height: float, seed: int) -> None:
+    reset()
+    rnd = random.Random(seed)
+    bark = material('bark', 0x6a5040, 0.9, vcol=True)
+    leaves = material('leaves', 0x7a8a3a, 0.85, vcol=True)
+    M = Mesh(name)
+    M.cyl((0, 0, 0), (0.3, 0, height * 0.5), 0.22, 0.15, bark, seg=8, color=(0.45, 0.34, 0.26, 1))
+    for k in range(4):
+        a = math.tau * k / 4 + rnd.uniform(-0.3, 0.3)
+        M.cyl((0.3, 0, height * 0.5), (math.cos(a) * height * 0.3, math.sin(a) * height * 0.3, height * 0.82), 0.12, 0.06, bark, seg=6, color=(0.45, 0.34, 0.26, 1))
+    for k in range(7):
+        a = rnd.uniform(0, math.tau)
+        rr = rnd.uniform(0, height * 0.32)
+        blob(M, (math.cos(a) * rr, math.sin(a) * rr, height * 0.88), height * 0.2, leaves, rnd, (0.45, 0.52, 0.2), squash=0.35)
+    M.build(smooth_angle=70)
     export(name)
 
 
@@ -466,6 +511,12 @@ JOBS = {
     'spectator_cheer': lambda: spectator('spectator_cheer', True),
     'spectator_stand': lambda: spectator('spectator_stand', False),
     'maqam_echahid': lambda: maqam_echahid('maqam_echahid'),
+    'tree_broad': lambda: broad_tree('tree_broad', 11.0, 5),
+    'tree_broad_b': lambda: broad_tree('tree_broad_b', 8.0, 9, leaf=(0.36, 0.56, 0.2)),
+    'tree_tropical': lambda: broad_tree('tree_tropical', 13.0, 21, leaf=(0.18, 0.5, 0.16)),
+    'tree_pine': lambda: pine_tree('tree_pine', 14.0, 4),
+    'tree_cypress': lambda: cypress('tree_cypress', 10.0, 6),
+    'tree_acacia': lambda: acacia('tree_acacia', 7.0, 8),
 }
 for nm, job in JOBS.items():
     if wanted(nm):

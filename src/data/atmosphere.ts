@@ -178,13 +178,30 @@ export const ATMOS: Record<string, Atmosphere> = {
   },
 };
 
-/** Real-map cities open up the view: hills, skyline and landmarks kilometres away stay visible. */
+/** Painted skies for real-city vistas: zenith, mid band, horizon, and cloud lit/shade colours per time of day. */
+export const PAINT: Record<TimeOfDay, { top: number; mid: number; horizon: number; lit: number; shade: number }> = {
+  sunset: { top: 0x2a2468, mid: 0xe0708e, horizon: 0xffa04e, lit: 0xffb27a, shade: 0x6a4a8a },
+  golden: { top: 0x3f6fc8, mid: 0x9fb0e0, horizon: 0xffd29a, lit: 0xffe2b8, shade: 0x8a8aa8 },
+  sunrise: { top: 0x5a7ad0, mid: 0xc4a8d8, horizon: 0xffcfae, lit: 0xffdcc8, shade: 0x8a88b0 },
+  midday: { top: 0x1f6ef0, mid: 0x6aa8f2, horizon: 0xd2eaff, lit: 0xffffff, shade: 0xb4c4dc },
+  afternoon: { top: 0x2466e0, mid: 0x74aaf0, horizon: 0xd8eaff, lit: 0xfff8ee, shade: 0xb0bed8 },
+  morning: { top: 0x3f86e0, mid: 0x8cc0ec, horizon: 0xe0f2ea, lit: 0xfffaf0, shade: 0xb8c8d8 },
+  snowday: { top: 0x3a80ea, mid: 0x9ac0f0, horizon: 0xe6f2ff, lit: 0xffffff, shade: 0xc0cce0 },
+  dusk: { top: 0x161c4c, mid: 0x5a4a8a, horizon: 0xd08a8a, lit: 0xd89a9a, shade: 0x3a3a6a },
+  night: { top: 0x060a24, mid: 0x161a4a, horizon: 0x3a2a6a, lit: 0x4a4a7a, shade: 0x14142e },
+};
+
+/** Real-map cities open up the view (hills, skyline, landmarks kilometres away) under a painted sky. */
 const VISTA = new Map<string, Atmosphere>();
 export const atmosphereFor = (id: string): Atmosphere => {
   const a = ATMOS[id] ?? ATMOS.dubai;
   if (!REAL_TRACKS[id]) return a;
   let v = VISTA.get(id);
-  if (!v) VISTA.set(id, (v = { ...a, fogFar: Math.max(a.fogFar * 3.6, 4200) }));
+  if (!v) {
+    const pt = PAINT[a.time];
+    v = { ...a, fogFar: Math.max(a.fogFar * 3.6, 4200), procSky: true, skyTop: a.skyTop ?? pt.top, skyMid: a.skyMid ?? pt.mid, skyHorizon: a.skyHorizon ?? pt.horizon };
+    VISTA.set(id, v);
+  }
   return v;
 };
 export const skyFor = (id: string): SkyKey => atmosphereFor(id).sky;

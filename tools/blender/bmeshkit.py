@@ -1,5 +1,6 @@
 """bmesh modelling helpers shared by the Blender asset scripts (props.py, buggy.py)."""
 import math
+import os
 
 import bmesh
 import bpy
@@ -153,5 +154,58 @@ class Mesh:
             bv.harden_normals = True
         ob.select_set(False)
         return ob
+
+
+
+
+def export(name: str, OUT: str, PREVIEW: str | None = None) -> None:
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, f'{name}.glb')
+    bpy.ops.object.select_all(action='SELECT')
+    try:
+        bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
+                                  export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+    except TypeError:
+        bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_colors=True)
+    tris = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == 'MESH')
+    print(f'EXPORT {name}: {os.path.getsize(path) // 1024} KB, ~{tris} faces')
+    if PREVIEW:
+        preview(name, PREVIEW)
+
+
+def preview(name: str, PREVIEW: str) -> None:
+    """Quick Cycles render of the model on a neutral ground under warm sunset light."""
+    sc = bpy.context.scene
+    objs = [o for o in sc.objects if o.type == 'MESH']
+    lo = Vector((min(v[0] for o in objs for v in o.bound_box), min(v[1] for o in objs for v in o.bound_box), min(v[2] for o in objs for v in o.bound_box)))
+    hi = Vector((max(v[0] for o in objs for v in o.bound_box), max(v[1] for o in objs for v in o.bound_box), max(v[2] for o in objs for v in o.bound_box)))
+    ctr = (lo + hi) / 2
+    size = max((hi - lo).length, 1)
+    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
+    sc.collection.objects.link(cam)
+    cam.data.lens = 50
+    d = Vector((1.0, -1.3, 0.55)).normalized() * size * 1.35
+    cam.location = ctr + d
+    cam.rotation_euler = (ctr - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    sc.camera = cam
+    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN'))
+    sun.data.energy = 3.5
+    sun.data.color = (1.0, 0.82, 0.62)
+    sun.rotation_euler = (math.radians(55), 0, math.radians(35))
+    sc.collection.objects.link(sun)
+    w = bpy.data.worlds.new('w')
+    w.use_nodes = True
+    w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.55, 0.42, 0.5, 1)
+    w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.8
+    sc.world = w
+    bpy.ops.mesh.primitive_plane_add(size=size * 6, location=(ctr.x, ctr.y, lo.z))
+    bpy.context.active_object.data.materials.append(material('ground', 0x8a8478, 0.9))
+    sc.render.engine = 'CYCLES'
+    sc.cycles.samples = 24
+    sc.cycles.use_denoising = False
+    sc.render.resolution_x, sc.render.resolution_y = 640, 480
+    sc.view_settings.view_transform = 'AgX'
+    sc.render.filepath = os.path.join(PREVIEW, f'{name}.png')
+    bpy.ops.render.render(write_still=True)
 
 

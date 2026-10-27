@@ -39,7 +39,7 @@ export function cloneScene(g: GLTF): THREE.Object3D {
   return SkeletonUtils.clone(g.scene);
 }
 
-export const CAR_BODIES = ['buggy'];
+export const CAR_BODIES = ['buggy', 'buggy_open', 'buggy_trophy', 'buggy_rally'];
 export const CHARACTERS = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((x) => [`character-male-${x}`, `character-female-${x}`]);
 
 export async function preloadCore(onProgress?: (f: number) => void): Promise<void> {

@@ -169,7 +169,7 @@ export const TRACKS: TrackDef[] = [
       shoulder: 0xf0d89a, road: 0x454a56, line: 0xffd23f, curbA: 0x1fbf6a, curbB: 0xffd23f, wall: 0x1f3fd9, water: 0x1fb8e0, ambient: 0xc8f0ff }),
   },
   {
-    id: 'great-wall', name: 'Great Wall Ridge Run', country: 'China', flag: '🇨🇳', city: 'Badaling',
+    id: 'great-wall', name: 'Great Wall Ridge Run', country: 'China', flag: '🇨🇳', city: 'Shanhaiguan',
     radius: 300, lobes: [[3, 0.2, 0.6], [2, 0.08, 1.8]], hills: { amp: 15, count: 3, phase: 0.2 }, jumps: [0.42], halfWidth: 8.5, surface: 'cobble',
     sectors: [{ at: 0, name: 'Watchtower Gate' }, { at: 0.5, name: 'Ridge Run', halfWidth: 7.5 }],
     scenery: 'pines', landmarks: ['great-wall', 'pagoda'], water: false,
