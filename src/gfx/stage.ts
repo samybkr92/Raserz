@@ -355,9 +355,10 @@ export class Stage {
     while (dy < -Math.PI) dy += Math.PI * 2;
     this.camYaw += dy * (snap ? 1 : 1 - Math.exp(-4.5 * dt));
     const yaw = this.camYaw + intro * Math.PI * 0.85;
-    const dist = 8.2 + Math.min(Math.max(speed, 0), 46) * 0.04 + intro * 3;
-    const target = new THREE.Vector3(pos.x - Math.sin(yaw) * dist, pos.y + 3.1 + intro, pos.z - Math.cos(yaw) * dist);
-    const look = new THREE.Vector3(pos.x + Math.sin(this.camYaw) * 5, pos.y + 1.3, pos.z + Math.cos(this.camYaw) * 5);
+    // Low and close behind the car (the buggy fills the frame like a broadcast chase shot).
+    const dist = 6.4 + Math.min(Math.max(speed, 0), 46) * 0.035 + intro * 3;
+    const target = new THREE.Vector3(pos.x - Math.sin(yaw) * dist, pos.y + 2.25 + intro, pos.z - Math.cos(yaw) * dist);
+    const look = new THREE.Vector3(pos.x + Math.sin(this.camYaw) * 6, pos.y + 1.15, pos.z + Math.cos(this.camYaw) * 6);
     if (snap) { this.camPos.copy(target); this.camLook.copy(look); }
     this.camPos.lerp(target, snap ? 1 : 1 - Math.exp(-8 * dt));
     this.camPos.y += (target.y - this.camPos.y) * (1 - Math.exp(-4 * dt));
@@ -403,6 +404,22 @@ export class Stage {
     }
     this.camera.lookAt(look);
     this.camera.fov = 46;
+    this.camera.updateProjectionMatrix();
+    this.place(c, 0.016);
+  }
+
+  /** Paddock camera: a gentle handheld drift in front of the framed plot (driver left, car right). */
+  paddockCam(time: number, c: THREE.Vector3, shift: number): void {
+    this.setBlur(0);
+    const sway = Math.sin(time * 0.23), bob = Math.sin(time * 0.31 + 1);
+    this.camera.position.set(c.x + sway * 0.7, 2.5 + bob * 0.15, c.z + 9.6 + Math.sin(time * 0.17) * 0.4);
+    const look = new THREE.Vector3(c.x, c.y, c.z);
+    if (shift && this.camera.aspect > 1.2) {
+      const right = new THREE.Vector3().subVectors(look, this.camera.position).cross(new THREE.Vector3(0, 1, 0)).normalize();
+      look.addScaledVector(right, -8 * shift);
+    }
+    this.camera.lookAt(look);
+    this.camera.fov = 42;
     this.camera.updateProjectionMatrix();
     this.place(c, 0.016);
   }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Kart } from '../game/kart';
 import type { KartSetup } from '../game/kart';
 import { KartView } from './kartView';
-import { loadGLB, cloneScene, racerPath, paintRacer } from './assets';
+import { loadGLB, cloneScene } from './assets';
 import type { Profile } from '../core/profile';
 import type { Palette } from '../data/tracks';
 import { Track } from '../game/track';
@@ -11,8 +11,8 @@ import { trackById } from '../data/tracks';
 import { buildTrackView } from './trackView';
 import { SECTIONS } from '../data/campaign';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
-import { cosmeticById } from '../data/economy';
 import { flagSvg } from '../ui/icons';
+import { DRIVERS } from '../data/roster';
 
 export const STUDIO: Palette = {
   skyTop: 0x2a3550, skyHorizon: 0x1a2030, fog: 0x1a2030, sun: 0xffd2a0, sunIntensity: 0.9, ground: 0x6a6c70, ground2: 0x4a4c50,
@@ -153,12 +153,21 @@ function outsideTex(): THREE.CanvasTexture {
   });
 }
 
+// Paddock plots: 16 m country sets spaced along the promenade (tools/blender/paddock.py).
+const PLOT_W = 18;
+interface Plot { id: string; group: THREE.Group; state: 'empty' | 'loading' | 'ready'; mixer: THREE.AnimationMixer | null; car: KartView | null; carKey: string }
+
+/** Outdoor golden-hour light for the paddock. */
+export const PADDOCK: Palette = {
+  skyTop: 0x2a2468, skyHorizon: 0xffa04e, fog: 0xd89a8a, sun: 0xffe0c0, sunIntensity: 2.4, ground: 0x9a8a72, ground2: 0x8a7a62,
+  shoulder: 0x9a8a72, road: 0x2a2a3a, line: 0xffffff, curbA: 0xffffff, curbB: 0xffffff, wall: 0xffffff, water: 0x2a6a9a, ambient: 0xdce0ec, hemi: 1.0, exposure: 1.0,
+};
+
 export class Showroom {
   readonly group = new THREE.Group();
-  mode: 'garage' | 'archive' | 'track' | 'none' = 'none';
+  mode: 'paddock' | 'archive' | 'track' | 'none' = 'none';
   focus = new THREE.Vector3(0, 0.8, 0);
   private car: KartView | null = null;
-  private turntable = new THREE.Group();
   private mixers: THREE.AnimationMixer[] = [];
   private exhaust: { points: THREE.Points; life: Float32Array; origin: THREE.Vector3 } | null = null;
   private underLight: THREE.PointLight | null = null;
@@ -180,7 +189,6 @@ export class Showroom {
     this.glowRing = null;
     this.group.traverse((o) => { if (o instanceof Reflector) o.dispose(); });
     this.group.clear();
-    this.turntable = new THREE.Group();
   }
 
   /** Race workshop: polished concrete, block walls, steel roof, Blender-modelled props, sunset street through the door. */
@@ -273,64 +281,111 @@ export class Showroom {
     this.group.add(props);
   }
 
-  /** Underglow pool under the car (the cosmetic's colour), pulsing gently. */
-  private underglow(glow: number): void {
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(1.7, 48), new THREE.MeshBasicMaterial({ map: glowTex(), color: glow, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
-    pool.rotation.x = -Math.PI / 2;
-    pool.scale.set(0.9, 1.4, 1);
-    pool.position.y = 0.02;
-    this.turntable.add(pool);
-    this.glowRing = pool;
-    this.underLight = new THREE.PointLight(glow, 6, 4, 2);
-    this.underLight.position.set(0, 0.25, 0);
-    this.turntable.add(this.underLight);
-    this.group.add(this.turntable);
+  // ---------- driver paddock: every driver in their country plot, their car parked beside them ----------
+
+  private plots: Plot[] = [];
+  private paddockRoot: THREE.Group | null = null;
+  private focusTarget = new THREE.Vector3();
+  private focusIdx = 0;
+  private setupFor: ((id: string) => KartSetup) | null = null;
+  private selected: KartSetup | null = null;
+
+  /** The garage and hub backdrop: drivers line the promenade; `focusId` is framed, `selected` is the player's car. */
+  async garage(setup: KartSetup, hq = true, setupFor?: (id: string) => KartSetup, focusId = setup.driver.id): Promise<void> {
+    ++this.token;
+    this.lastHq = hq;
+    this.clear();
+    this.mode = 'paddock';
+    this.palette = PADDOCK;
+    if (setupFor) this.setupFor = setupFor;
+    const changed = !this.selected || this.selected.driver.id !== setup.driver.id || this.selected.car.id !== setup.car.id || JSON.stringify(this.selected.cosmetics) !== JSON.stringify(setup.cosmetics);
+    const prev = this.selected;
+    this.selected = setup;
+    if (!this.paddockRoot) this.buildPaddock();
+    this.group.add(this.paddockRoot!);
+    // The player's own car (with its cosmetics) parks at their driver's plot; refresh the plots it left and joined.
+    if (changed) for (const pl of this.plots) if (pl.id === setup.driver.id || pl.id === prev?.driver.id) this.dropCar(pl);
+    const first = this.focus.lengthSq() === 0 || this.focus.y < 0.5;
+    this.focusDriver(focusId, first);
+    await this.streamPlots();
   }
 
-  async garage(setup: KartSetup, hq = true): Promise<void> {
-    this.lastHq = hq;
-    const tk = ++this.token;
-    this.clear();
-    this.mode = 'garage';
-    this.palette = STUDIO;
-    const glowC = setup.cosmetics.underglow ? cosmeticById(setup.cosmetics.underglow) : null;
-    this.rgb = glowC?.look.mode === 'rgb';
-    await this.workshop(hq, setup.driver.flag);
-    if (tk !== this.token) return;
-    this.underglow(Number(glowC?.look.color ?? setup.driver.colors.glow));
-    const kart = new Kart(0, { ...setup, isPlayer: true });
-    kart.pos.set(0, 0.25, 0);
-    const view = new KartView(kart, this.group);
-    await view.load();
-    if (tk !== this.token) return;
-    view.update(0.016, 0.25);
-    this.turntable.add(view.root);
-    view.root.position.set(0, 0.02, 0);
-    view.root.rotation.y = 0.35;
-    this.car = view;
-    // Idle exhaust: a few soft puffs drifting up from behind the car.
-    const box = new THREE.Box3().setFromObject(view.root);
-    const n = 28;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowTex(), color: 0xcfd6ff, size: 0.32, transparent: true, opacity: 0.22, depthWrite: false }));
-    pts.frustumCulled = false;
-    this.turntable.add(pts);
-    this.exhaust = { points: pts, life: new Float32Array(n).map(() => Math.random()), origin: new THREE.Vector3(0.35, box.min.y + 0.55, box.min.z + 0.1) };
-    // Driver standing beside the car, idling.
-    const g = await loadGLB(racerPath(setup.driver.model, false));
-    if (tk !== this.token) return;
-    const ch = cloneScene(g);
-    paintRacer(ch, setup.driver.colors.paint, setup.driver.colors.accent);
-    ch.scale.setScalar(1.15);
-    ch.position.set(-2.3, 0, 1.0);
-    ch.rotation.y = 0.75;
-    this.turntable.add(ch);
-    const mixer = new THREE.AnimationMixer(ch);
-    const idle = g.animations.find((a) => a.name === 'idle');
-    if (idle) mixer.clipAction(idle).play();
-    this.mixers.push(mixer);
-    this.focus.set(0, 0.75, 0);
+  /** Glide the camera to a driver's plot. */
+  focusDriver(id: string, snap = false): void {
+    const i = Math.max(0, DRIVERS.findIndex((d) => d.id === id));
+    this.focusIdx = i;
+    this.focusTarget.set(i * PLOT_W + 1.1, 0.35, 0);
+    if (snap) this.focus.copy(this.focusTarget);
+    void this.streamPlots();
+  }
+
+  private buildPaddock(): void {
+    const root = new THREE.Group();
+    root.name = 'paddock';
+    // Promenade between the plots and a strip of sea beyond.
+    const len = DRIVERS.length * PLOT_W + 200;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(len, 220), new THREE.MeshStandardMaterial({ color: 0x9a8a72, roughness: 0.95 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(len / 2 - 100, -0.12, -60);
+    ground.receiveShadow = true;
+    const walk = new THREE.Mesh(new THREE.PlaneGeometry(len, 5), new THREE.MeshStandardMaterial({ color: 0xd8cfc0, roughness: 0.8 }));
+    walk.rotation.x = -Math.PI / 2;
+    walk.position.set(len / 2 - 100, -0.08, 8.6);
+    walk.receiveShadow = true;
+    root.add(ground, walk);
+    this.plots = DRIVERS.map((d, i) => {
+      const g = new THREE.Group();
+      g.position.set(i * PLOT_W, 0, 0);
+      g.visible = false;
+      root.add(g);
+      return { id: d.id, group: g, state: 'empty', mixer: null, car: null, carKey: '' };
+    });
+    this.paddockRoot = root;
+  }
+
+  private dropCar(pl: Plot): void {
+    if (!pl.car) return;
+    pl.group.remove(pl.car.root);
+    pl.car.dispose();
+    pl.car = null;
+    pl.carKey = '';
+  }
+
+  /** Load the plots around the focus (scenery + animated driver + parked car); hide the far ones. */
+  private async streamPlots(): Promise<void> {
+    const near = this.plots.filter((_, i) => Math.abs(i - this.focusIdx) <= 2);
+    await Promise.all(near.map(async (pl) => {
+      if (pl.state === 'empty') {
+        pl.state = 'loading';
+        const g = await loadGLB(`paddock/${pl.id}.glb`).catch(() => null);
+        if (!g) { pl.state = 'empty'; return; }
+        const scene = cloneScene(g);
+        scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        pl.group.add(scene);
+        if (g.animations.length) {
+          pl.mixer = new THREE.AnimationMixer(scene);
+          pl.mixer.clipAction(g.animations[0]).play();
+          pl.mixer.update(Math.random() * 4);
+        }
+        pl.state = 'ready';
+      }
+      const setup = this.selected && this.selected.driver.id === pl.id ? this.selected : this.setupFor?.(pl.id);
+      if (!setup) return;
+      const key = `${setup.car.id}|${JSON.stringify(setup.cosmetics)}`;
+      if (pl.car && pl.carKey === key) return;
+      this.dropCar(pl);
+      pl.carKey = key;
+      const kart = new Kart(0, { ...setup, isPlayer: false });
+      kart.pos.set(4.1, 0.02, 1.1);
+      kart.heading = -0.4;
+      const view = new KartView(kart, pl.group);
+      await view.load();
+      if (pl.carKey !== key) { view.dispose(); return; }
+      view.park();
+      view.update(0.016, 0.02);
+      pl.group.add(view.root);
+      pl.car = view;
+    }));
   }
 
   async archive(p: Profile, flagEmoji: string): Promise<void> {
@@ -415,6 +470,14 @@ export class Showroom {
   update(dt: number): void {
     this.time += dt;
     for (const m of this.mixers) m.update(dt);
+    if (this.mode === 'paddock') {
+      this.focus.lerp(this.focusTarget, 1 - Math.exp(-3.2 * dt));
+      const at = this.focus.x / PLOT_W;
+      this.plots.forEach((pl, i) => {
+        pl.group.visible = pl.state === 'ready' && Math.abs(i - at) < 1.6;
+        if (pl.group.visible) { pl.mixer?.update(dt); pl.car?.update(dt, 0.02); }
+      });
+    }
     if (this.underLight) this.underLight.intensity = 5 + Math.sin(this.time * 2.4) * 1.5;
     if (this.rgb && this.glowRing && this.underLight) {
       const c = new THREE.Color().setHSL((this.time * 0.15) % 1, 1, 0.55);
@@ -437,15 +500,3 @@ export class Showroom {
   }
 }
 
-let glowTexCache: THREE.CanvasTexture | null = null;
-function glowTex(): THREE.CanvasTexture {
-  if (glowTexCache) return glowTexCache;
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  glowTexCache = new THREE.CanvasTexture(c);
-  return glowTexCache;
-}

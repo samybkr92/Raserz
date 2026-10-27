@@ -27,6 +27,7 @@ export interface GameApi {
   tournamentRace(): void;
   dropTournament(): void;
   showroom(mode: 'title' | 'garage' | 'archive' | 'track', arg?: string): void;
+  focusDriver(id: string): void;
   setQuality(q: Profile['settings']['quality']): void;
   setMuted(m: boolean): void;
   install(): void;
@@ -48,6 +49,7 @@ type ScreenId = 'title' | 'main' | 'campaign' | 'section' | 'quick' | 'cups' | '
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const money = (n: number) => n.toLocaleString('en-US');
+const BASE = import.meta.env.BASE_URL ?? './';
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const FORMAT_LABEL: Record<string, string> = { standard: `${icon('flag')} Standard`, elimination: `${icon('elimination')} Elimination`, chrono: `${icon('chrono')} Chronometer`, boss: `${icon('boss')} Boss 1v1` };
 const coins = (n: number) => `${icon('coin')} ${money(n)}`;
@@ -123,13 +125,36 @@ export class Menus {
         if (this.state.hubMode === v) { this.play(); break; }
         this.state.hubMode = v; this.api.sfx('nav'); this.render(true); break;
       case 'play': ok(); this.play(); break;
-      case 'qg': ok(); this.state.garageTab = v === 'drivers' ? 'drivers' : 'style'; this.state.styleSlot = v === 'drivers' ? '' : v; this.open('garage'); break;
+      case 'hub-driver': {
+        const own = DRIVERS.filter((x) => p.drivers.includes(x.id));
+        const i = own.findIndex((x) => x.id === p.selected.driver);
+        const next = own[(i + Number(v) + own.length) % own.length];
+        p.selected.driver = next.id;
+        if (p.cars[next.carId]) p.selected.car = next.carId;
+        this.api.sfx('nav'); this.api.save(); this.render(true); this.api.showroom('garage');
+        break;
+      }
+      case 'browse': {
+        const i = (Number(this.state.browse) + Number(v) + DRIVERS.length) % DRIVERS.length;
+        this.state.browse = i;
+        this.api.sfx('nav'); this.render(true); this.api.focusDriver(DRIVERS[i].id);
+        break;
+      }
+      case 'qg': ok(); this.state.garageTab = v === 'drivers' ? 'drivers' : 'style'; this.state.styleSlot = v === 'drivers' ? '' : v; this.state.browse = ''; this.open('garage'); break;
       case 'back': this.back(); break;
       case 'start': ok(); this.open('main'); break;
       case 'section': ok(); this.state.section = Number(v); this.open('section'); break;
       case 'race': ok(); this.api.campaignRace(Number(this.state.section), Number(v)); break;
       case 'samy': ok(); this.api.samyEarly(); break;
-      case 'set': { const [k, val] = v.split('='); this.state[k] = isNaN(Number(val)) ? val : Number(val); ok(); this.render(true); if (k === 'quickTrack') this.api.showroom('track', val); break; }
+      case 'set': {
+        const [k, val] = v.split('=');
+        this.state[k] = isNaN(Number(val)) ? val : Number(val);
+        if (k === 'garageTab') this.state.browse = '';
+        ok(); this.render(true);
+        if (k === 'quickTrack') this.api.showroom('track', val);
+        if (k === 'garageTab') this.api.focusDriver(val === 'drivers' ? DRIVERS[this.browseIndex()].id : p.selected.driver);
+        break;
+      }
       case 'quick-go': ok(); this.api.quickRace({ track: String(this.state.quickTrack), format: this.state.quickFormat as Format, reverse: !!this.state.quickReverse, cls: Number(this.state.quickClass) as PowerClass }); break;
       case 'cup': ok(); this.api.newTournament('continental', { continent: v }); break;
       case 'inter': ok(); this.api.newTournament('intercontinental', {}); break;
@@ -187,13 +212,14 @@ export class Menus {
     const bar = this.screen === 'title' || this.screen === 'main' ? '' : `<header class="topbar">
         ${this.stack.length ? `<button class="back" data-nav data-act="back">${icon('back')} BACK</button>` : '<span></span>'}
         <div class="wallet"><span class="chip coin">${coins(p.coins)}</span><span class="chip gold">${gems(p.gold)}</span></div></header>`;
-    this.root.innerHTML = `<section class="screen s-${this.screen}">${bar}${body}</section>`;
+    const browsing = this.screen === 'garage' && this.state.garageTab === 'drivers';
+    this.root.innerHTML = `<section class="screen s-${this.screen}${browsing ? ' browsing' : ''}">${bar}${body}</section>`;
     const slot = this.screen === 'garage' && this.state.styleSlot ? this.root.querySelector<HTMLElement>(`.cos[data-slot="${this.state.styleSlot}"] [data-nav]`) : null;
     this.state.styleSlot = '';
     const want = slot ?? (focusKey ? this.root.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`) : null);
     if (want) this.focus.set(want); else this.focus.reset();
     const mode = this.screen === 'garage' ? 'garage' : this.screen === 'archive' ? 'archive' : this.screen === 'quick' ? 'track' : 'title';
-    if (!keepFocus) this.api.showroom(mode, mode === 'track' ? String(this.state.quickTrack) : undefined);
+    if (!keepFocus) this.api.showroom(mode, mode === 'track' ? String(this.state.quickTrack) : browsing ? DRIVERS[this.browseIndex()].id : undefined);
   }
 
   private screenHtml(): string {
@@ -239,20 +265,19 @@ export class Menus {
     const next = Math.min(sectionCleared(p, sec) + 1, s.races);
     const resume = `${icon('play')} Continue:`;
     const modes: [string, string, string, string][] = [
-      ['campaign', 'campaign', 'CLASSIC CAMPAIGN', `Section ${sec}: ${s.name} · race ${next}/${s.races}`],
-      ['continental', 'cup', 'CONTINENTAL CUPS', live?.kind === 'continental' ? `${resume} ${live.title}` : `${CONTINENTS[d.continent].name} Cup with ${d.name}`],
-      ['intercontinental', 'globe', 'INTERCONTINENTAL CUP', live?.kind === 'intercontinental' ? `${resume} ${live.title}` : p.trophies.cups.length ? 'Cup of Champions' : `${icon('lock')} Win a continental cup first`],
+      ['campaign', 'campaign', 'CAMPAIGN', `Section ${sec}: ${s.name} · race ${next}/${s.races}`],
+      ['continental', 'cup', 'CONTINENTAL', live?.kind === 'continental' ? `${resume} ${live.title}` : `${CONTINENTS[d.continent].name} Cup with ${d.name}`],
+      ['intercontinental', 'globe', 'CHAMPIONS', live?.kind === 'intercontinental' ? `${resume} ${live.title}` : p.trophies.cups.length ? 'Cup of Champions' : `${icon('lock')} Win a continental cup first`],
       ['worldcup', 'trophy', 'WORLD CUP', live?.kind === 'worldcup' ? `${resume} ${live.title}` : '16 drivers · knockout to the final'],
-      ['leagues', 'league', 'APEX HP LEAGUES', live?.kind === 'league' ? `${resume} ${live.title}` : '250 · 500 · 750 · 1000 HP'],
+      ['leagues', 'league', 'LEAGUES', live?.kind === 'league' ? `${resume} ${live.title}` : '250 · 500 · 750 · 1000 HP'],
       ['quick', 'flag', 'QUICK RACE', 'Any track · any mode'],
       ['online', 'online', 'ONLINE', `Free rooms · up to ${MAX_PLAYERS} players`],
     ];
     const sel = String(this.state.hubMode);
-    const cur = modes.find((m) => m[0] === sel) ?? modes[0];
-    const quick: [string, string, string][] = [['finish', 'paint', 'PAINT'], ['rims', 'rims', 'RIMS'], ['livery', 'livery', 'LIVERY'], ['underglow', 'underglow', 'GLOW'], ['drivers', 'drivers', 'DRIVERS']];
+    modes.push(['garage', 'tuning', 'GARAGE', 'Tune · paint · drivers']);
+    const owned = p.drivers.length;
     return `<header class="hub-top">
-        <button class="pilot" data-nav data-act="qg" data-v="drivers" data-key="hub:pilot"><span class="avatar" style="--c:${hex(d.colors.paint)}">${flag(d.flag)}</span>
-          <span class="tag"><b>${esc(p.settings.name || d.name)}</b><small>${d.name} · ${carById(p.selected.car).name} · ${carHP(car)} HP</small></span></button>
+        <div class="brand">WORLD BUGGY RACING</div>
         <div class="hub-right">
           <span class="chip coin">${coins(p.coins)}</span><span class="chip gold">${gems(p.gold)}</span>
           <button class="iconbtn" data-nav data-act="go" data-v="archive" data-key="hub:archive" title="Trophy Archive">${icon('trophy')}<i>${this.trophyCount()}</i></button>
@@ -261,10 +286,14 @@ export class Menus {
           <button class="iconbtn" data-nav data-act="go" data-v="settings" data-key="hub:settings" title="Settings">${icon('settings')}</button>
         </div>
       </header>
-      <nav class="modes">${modes.map(([id, ic, name, sub]) => `<button class="mode ${id === sel ? 'on' : ''}" data-nav data-act="hub-mode" data-v="${id}" data-key="mode:${id}">
-        <span class="mi">${icon(ic)}</span><b>${name}</b><small>${sub}</small></button>`).join('')}</nav>
-      <div class="quickbar">${quick.map(([id, ic, name]) => `<button class="qg" data-nav data-act="qg" data-v="${id}" data-key="qg:${id}">${icon(ic)}<small>${name}</small></button>`).join('')}</div>
-      <button class="play" data-nav data-act="play" data-key="hub:play"><span>PLAY ${icon('next')}</span><small>${icon(cur[1])} ${cur[2]}</small></button>`;
+      <div class="hub-driver">
+        <small>${flag(d.flag)} ${d.country.toUpperCase()}</small>
+        <b>${esc(p.settings.name || d.name)}</b>
+        <span>${carById(p.selected.car).name} · ${carHP(car)} HP · ${d.ultimateName}</span>
+        ${owned > 1 ? `<div class="hub-swap">${this.btn(icon('back'), 'hub-driver', '-1', 'circle', 'hub:prev')}${this.btn(icon('next'), 'hub-driver', '1', 'circle', 'hub:next')}<em>Change driver</em></div>` : ''}
+      </div>
+      <nav class="tiles-row">${modes.map(([id, ic, name, sub]) => `<button class="mtile ${id === sel ? 'on' : ''}" data-nav data-act="hub-mode" data-v="${id}" data-key="mode:${id}" style="--img:url(${BASE}ui/tiles/${id}.webp)">
+        <span class="mt-ic">${icon(ic)}</span><b>${name}</b><small>${sub}</small></button>`).join('')}</nav>`;
   }
 
   /** PLAY: jump straight into the selected mode (or the screen that needs a choice first). */
@@ -300,6 +329,7 @@ export class Menus {
       case 'leagues': this.open('leagues'); return;
       case 'quick': this.open('quick'); return;
       case 'online': this.open('online'); return;
+      case 'garage': this.state.garageTab = 'tune'; this.state.browse = ''; this.open('garage'); return;
     }
   }
 
@@ -318,7 +348,7 @@ export class Menus {
         const done = p.campaign.bosses.includes(s.index);
         const boss = driverById(s.boss);
         const prog = sectionCleared(p, s.index);
-        return `<button class="sec ${locked ? 'locked' : ''} ${done ? 'done' : ''}" data-nav data-act="${locked ? '' : 'section'}" data-v="${s.index}" data-key="sec:${s.index}">
+        return `<button class="sec pic ${locked ? 'locked' : ''} ${done ? 'done' : ''}" data-nav data-act="${locked ? '' : 'section'}" data-v="${s.index}" data-key="sec:${s.index}" style="--img:url(${BASE}ui/tracks/${s.track}.webp)">
           <span class="num">${s.index}</span><b>${s.name}</b><small>${flag(trackById(s.track).flag)} Boss: ${boss.name}</small>
           <div class="bar"><i style="width:${(prog / s.races) * 100}%"></i></div><small>${locked ? `${icon('lock')} Locked` : done ? `${icon('check')} Boss beaten` : `${prog}/${s.races} races`}</small></button>`;
       }).join('')}</div></div>`;
@@ -346,7 +376,7 @@ export class Menus {
         const locked = r.index > cleared + 1 || !hasClass || finaleLock;
         const done = r.index <= cleared;
         const t = trackById(r.track);
-        return `<button class="race ${locked ? 'locked' : ''} ${done ? 'done' : ''} ${r.format}" data-nav data-act="${locked ? '' : 'race'}" data-v="${r.index}" data-key="race:${r.index}">
+        return `<button class="race pic ${locked ? 'locked' : ''} ${done ? 'done' : ''} ${r.format}" data-nav data-act="${locked ? '' : 'race'}" data-v="${r.index}" data-key="race:${r.index}" style="--img:url(${BASE}ui/tracks/${r.track}.webp)">
           <span class="num">${r.index}</span><b>${FORMAT_LABEL[r.format]}</b><small>${flag(t.flag)} ${t.name}${r.reverse ? ' (Reverse)' : ''}</small>
           <small>${done ? `${icon('check')} Cleared` : locked ? icon('lock') : r.format === 'boss' ? 'Win 1st' : r.format === 'chrono' ? 'Beat the clock' : 'Top 3 to clear'}</small></button>`;
       }).join('')}</div>`;
@@ -358,18 +388,17 @@ export class Menus {
     const classes = ownedClasses(car);
     if (!classes.includes(Number(this.state.quickClass) as PowerClass)) this.state.quickClass = classes[classes.length - 1];
     const tr = trackById(String(this.state.quickTrack));
-    return `<h2>QUICK RACE</h2>
-      <div class="quick">
-        <div class="tracks">${TRACKS.map((t) => `<button class="trk ${t.id === tr.id ? 'on' : ''}" data-nav data-act="set" data-v="quickTrack=${t.id}" data-key="trk:${t.id}" style="--a:${hex(t.palette.skyTop)};--b:${hex(t.palette.ground)}">${flag(t.flag)}<b>${t.name}</b></button>`).join('')}</div>
-        <div class="opts">
-          <h3>${flag(tr.flag)} ${tr.name}</h3><p class="sub">${tr.city} · ${tr.sectors.map((s) => s.name).join(' → ')}</p>
-          <div class="row">${(['standard', 'elimination', 'chrono'] as const).map((f) => this.btn(FORMAT_LABEL[f], 'set', `quickFormat=${f}`, this.state.quickFormat === f ? 'on' : '')).join('')}</div>
-          <div class="row">${this.btn(`${icon('forward')} Forward`, 'set', 'quickReverse=0', !this.state.quickReverse ? 'on' : '')}${this.btn(`${icon('reverse')} Reverse`, 'set', 'quickReverse=1', this.state.quickReverse ? 'on' : '')}</div>
-          <div class="row">${classes.map((c) => this.btn(`${c} HP`, 'set', `quickClass=${c}`, Number(this.state.quickClass) === c ? 'on' : '')).join('')}</div>
-          ${this.harmonyNote(tr.id)}
-          ${this.btn(`RACE ${icon('next')}`, 'quick-go', '', 'primary big')}
-        </div>
-      </div>`;
+    // The selected circuit flies by behind; the filmstrip of real track shots runs along the bottom.
+    return `<div class="qr-info">
+        <small>${flag(tr.flag)} ${tr.country.toUpperCase()} · ${tr.city.toUpperCase()}</small>
+        <b>${tr.name}</b>
+        <p>${tr.sectors.map((x) => x.name).join(' · ')}</p>
+        <div class="seg">${(['standard', 'elimination', 'chrono'] as const).map((f) => this.btn(FORMAT_LABEL[f], 'set', `quickFormat=${f}`, this.state.quickFormat === f ? 'on' : '')).join('')}</div>
+        <div class="seg">${this.btn(`${icon('forward')} Forward`, 'set', 'quickReverse=0', !this.state.quickReverse ? 'on' : '')}${this.btn(`${icon('reverse')} Reverse`, 'set', 'quickReverse=1', this.state.quickReverse ? 'on' : '')}${classes.map((c) => this.btn(`${c} HP`, 'set', `quickClass=${c}`, Number(this.state.quickClass) === c ? 'on' : '')).join('')}</div>
+        ${this.harmonyNote(tr.id)}
+        ${this.btn(`RACE ${icon('next')}`, 'quick-go', '', 'primary big')}
+      </div>
+      <div class="filmstrip">${TRACKS.map((t) => `<button class="shot ${t.id === tr.id ? 'on' : ''}" data-nav data-act="set" data-v="quickTrack=${t.id}" data-key="trk:${t.id}" style="--img:url(${BASE}ui/tracks/${t.id}.webp)">${flag(t.flag)}<b>${t.name}</b></button>`).join('')}</div>`;
   }
 
   private harmonyNote(trackId: string): string {
@@ -425,6 +454,11 @@ export class Menus {
       ${car.levels[Number(this.state.leagueClass)] ? this.btn('START LEAGUE', 'league', '', 'primary big') : `<p class="sub">Your car needs the ${this.state.leagueClass} HP engine (Garage).</p>`}`;
   }
 
+  private browseIndex(): number {
+    if (this.state.browse === undefined || this.state.browse === '') this.state.browse = Math.max(0, DRIVERS.findIndex((x) => x.id === this.api.profile.selected.driver));
+    return Number(this.state.browse);
+  }
+
   private garage(): string {
     const p = this.api.profile;
     const tab = String(this.state.garageTab);
@@ -450,13 +484,27 @@ export class Menus {
         }).join('')}
         <p class="sub">Each class: base → +200 HP max (4 stats × 5 levels). Unlock bigger engines by reaching that class group in the campaign.</p></div>`;
     } else if (tab === 'drivers') {
-      content = `<div class="cards">${DRIVERS.map((x) => {
-        const own = p.drivers.includes(x.id);
-        return `<button class="dcard ${own ? '' : 'locked'} ${x.id === d.id ? 'on' : ''}" data-nav data-act="${own ? 'pick-driver' : ''}" data-v="${x.id}" data-key="dr:${x.id}" style="--c:${hex(x.colors.paint)}">
-          ${flag(x.flag)}<b>${x.name}</b><small>${x.tier} · ${x.stat}</small><small>${x.ultimateName}</small>${own ? '' : `<small>${icon('lock')} Locked</small>`}</button>`;
-      }).join('')}</div>
-      <div class="detail"><b>${flag(d.flag)} ${d.name}</b> — ${d.country}, ${CONTINENTS[d.continent].name} · Stat ${d.stat}<br>${icon('bolt')} <b>${d.ultimateName}</b>: ${d.ultimateDesc} <small>(5 s, once per lap)</small><br>
-      Signature car: <b>${carById(d.carId).name}</b> · Home track: <b>${trackById(d.homeTrack).name}</b></div>`;
+      // Browse the paddock: the camera glides to each driver's plot.
+      const i = this.browseIndex();
+      const x = DRIVERS[i];
+      const own = p.drivers.includes(x.id);
+      const sel = x.id === d.id;
+      const a = x.acquire as { kind: string; coins?: number; gold?: number; unlockSection?: number };
+      const action = sel ? `<span class="tagline">${icon('check')} Your driver</span>`
+        : own ? this.btn(`SELECT ${x.name.toUpperCase()}`, 'pick-driver', x.id, 'primary big', 'br:pick')
+        : a.kind === 'shop' && driverPurchasable(p, x) ? `${this.btn(coins(a.coins!), 'buy-driver', `${x.id}:coins`, p.coins >= a.coins! ? 'primary' : 'poor', 'br:bc')}${this.btn(gems(a.gold!), 'buy-driver', `${x.id}:gold`, p.gold >= a.gold! ? '' : 'poor', 'br:bg')}`
+        : `<span class="tagline">${icon('lock')} ${a.kind === 'shop' ? `Beat Section ${a.unlockSection}` : a.kind === 'boss' ? 'Beat him 1v1 in Algiers' : 'Locked'}</span>`;
+      content = `<div class="browse">
+        ${this.btn(icon('back'), 'browse', '-1', 'circle nav-l', 'br:prev')}${this.btn(icon('next'), 'browse', '1', 'circle nav-r', 'br:next')}
+        <div class="dinfo">
+          <small>${flag(x.flag)} ${x.country.toUpperCase()} · ${x.tier.toUpperCase()} · ${x.stat}</small>
+          <b>${x.name}</b>
+          <p>${icon('bolt')} <strong>${x.ultimateName}</strong> — ${x.ultimateDesc}</p>
+          <p class="muted">${carById(x.carId).name} · Home: ${trackById(x.homeTrack).name}</p>
+          <div class="row">${action}</div>
+        </div>
+        <div class="dcount">${String(i + 1).padStart(2, '0')} / ${DRIVERS.length}</div>
+      </div>`;
     } else if (tab === 'cars') {
       const owned = CARS.filter((c) => p.cars[c.id]);
       content = `<div class="cards">${owned.map((c) => `<button class="dcard ${c.id === car.id ? 'on' : ''}" data-nav data-act="pick-car" data-v="${c.id}" data-key="car:${c.id}">

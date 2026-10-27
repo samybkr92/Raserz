@@ -142,6 +142,12 @@ class Game implements GameApi {
     const p = this.profile;
     const done = () => {
       const sm = this.showroomView;
+      if (sm.mode === 'paddock') {
+        // Golden hour over the paddock: painted sunset sky, no HDRI.
+        this.stage.setEnvironment(sm.palette, atmosphereFor('algiers'));
+        this.stage.setContent(sm.group);
+        return;
+      }
       const trackId = sm.mode === 'track' ? sm.trackId : undefined;
       this.stage.setEnvironment(sm.palette, trackId ? atmosphereFor(trackId) : undefined);
       // Studio scenes keep their backdrop but use a real sky for reflections.
@@ -152,7 +158,15 @@ class Game implements GameApi {
     };
     if (mode === 'archive') void this.showroomView.archive(p, driverById(p.selected.driver).flag).then(done);
     else if (mode === 'track' && arg && this.stage.quality !== 'low') void this.showroomView.track(arg).then(done);
-    else void this.showroomView.garage(playerSetup(p, driverById(p.selected.driver).homeTrack), this.stage.quality !== 'low').then(done);
+    else {
+      const others = (id: string) => aiSetup(id, 250, driverById(id).homeTrack, 0);
+      void this.showroomView.garage(playerSetup(p, driverById(p.selected.driver).homeTrack), this.stage.quality !== 'low', others, arg ?? p.selected.driver).then(done);
+    }
+  }
+
+  /** Garage browsing: glide the paddock camera to a driver's plot. */
+  focusDriver(id: string): void {
+    if (this.showroomView.mode === 'paddock') this.showroomView.focusDriver(id);
   }
 
   quickRace(o: { track: string; format: Format; reverse: boolean; cls: PowerClass }): void {
@@ -603,6 +617,7 @@ class Game implements GameApi {
       this.showroomView.update(dt);
       const f = this.showroomView.focus;
       if (this.showroomView.mode === 'track') this.stage.orbit(this.time * 0.4, f, 90, 45);
+      else if (this.showroomView.mode === 'paddock') this.stage.paddockCam(this.time, f, this.menus.current === 'title' ? 0 : this.menus.current === 'main' ? 0.12 : 0.24);
       else this.stage.workshopCam(this.time, f, this.menus.current === 'title' ? 0 : this.menus.current === 'main' ? 0.22 : 0.3, this.showroomView.mode === 'archive');
     }
     this.stage.render();

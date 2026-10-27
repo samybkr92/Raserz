@@ -333,7 +333,7 @@ export class KartView {
     } else {
       this.body.rotation.y *= Math.exp(-12 * dt);
       if (this.flyer) this.flyer.visible = false;
-      if (this.extras.seated) this.extras.seated.visible = true;
+      if (this.extras.seated) this.extras.seated.visible = !this.parked;
     }
     const shrink = k.has('shrink') ? 0.5 : 1;
     this.tilt.scale.lerp(new THREE.Vector3(shrink, shrink, shrink), 1 - Math.exp(-8 * dt));
@@ -445,6 +445,15 @@ export class KartView {
       pos.setXYZ(i * 2 + 1, a.x - side.x, a.y, a.z - side.z);
     }
     pos.needsUpdate = true;
+  }
+
+  /** Parked in the paddock: nobody in the seat. */
+  private parked = false;
+
+  park(): void {
+    this.parked = true;
+    if (this.extras.seated) this.extras.seated.visible = false;
+    if (this.extras.halo) this.extras.halo.visible = false;
   }
 
   dispose(): void {

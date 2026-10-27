@@ -28,7 +28,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,glb}'],
         // Real cities (buildings, map data, facade kits) download when first raced, not at install.
-        globIgnores: ['**/models/city/**', '**/maps/**'],
+        globIgnores: ['**/models/city/**', '**/models/paddock/**', '**/maps/**'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Cache the display fonts so the installed app looks right offline.
         runtimeCaching: [
@@ -39,7 +39,7 @@ export default defineConfig({
             options: { cacheName: 'env', expiration: { maxEntries: 80 } },
           },
           {
-            urlPattern: /\/(models\/city|maps|draco)\/.*\.(glb|json|webp|wasm|js)$/i,
+            urlPattern: /\/(models\/city|models\/paddock|maps|draco)\/.*\.(glb|json|webp|wasm|js)$/i,
             handler: 'CacheFirst',
             options: { cacheName: 'cities', expiration: { maxEntries: 120 } },
           },
