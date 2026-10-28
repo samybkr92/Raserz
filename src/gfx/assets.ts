@@ -39,7 +39,7 @@ export function cloneScene(g: GLTF): THREE.Object3D {
   return SkeletonUtils.clone(g.scene);
 }
 
-export const CAR_BODIES = ['buggy', 'buggy_open', 'buggy_trophy', 'buggy_rally'];
+export const CAR_BODIES = ['buggy', 'buggy_open', 'buggy_trophy', 'buggy_rally', 'kit_scifi', 'kit_cage', 'kit_scrap', 'kit_bug', 'kit_blade', 'kit_cicada', 'kit_toon', 'real_m3'];
 export const CHARACTERS = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((x) => [`racer-male-${x}`, `racer-female-${x}`, `racer-male-${x}-helmet`, `racer-female-${x}-helmet`]);
 
 /** Blender racer for a roster look ("character-male-b" -> chars/racer-male-b.glb), helmet on or under the arm. */

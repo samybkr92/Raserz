@@ -20,7 +20,10 @@ const shadowTex = (() => {
 
 /** Soft toon rim light in the driver's accent colour — makes the gloss paint pop against any sky. */
 function addRim(mat: THREE.MeshPhysicalMaterial, color: THREE.Color, strength: number): void {
-  mat.onBeforeCompile = (shader) => {
+  const before = mat.onBeforeCompile;
+  const key = mat.userData.paintMode ? `paint-${mat.userData.paintMode}|` : '';
+  mat.onBeforeCompile = (shader, renderer) => {
+    before.call(mat, shader, renderer);
     shader.uniforms.rimColor = { value: color };
     shader.uniforms.rimStrength = { value: strength };
     shader.fragmentShader = shader.fragmentShader
@@ -29,7 +32,45 @@ function addRim(mat: THREE.MeshPhysicalMaterial, color: THREE.Color, strength: n
         float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
         totalEmissiveRadiance += rimColor * rimF * rimStrength;`);
   };
-  mat.customProgramCacheKey = () => 'toon-rim';
+  mat.customProgramCacheKey = () => `${key}toon-rim`;
+}
+
+/**
+ * Imported cars (tools/blender/import_car.py) keep their paint texture and take the driver's colour (mat.color) on
+ * top: 'all' tints every texel by its brightness, 'key' only texels close to the paint's own colour, so decals,
+ * lights and trim keep theirs. ref is the paint texels' average linear colour.
+ */
+function tintPaint(mat: THREE.MeshPhysicalMaterial, mode: string, ref: number[]): void {
+  mat.userData.paintMode = mode;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.paintRef = { value: new THREE.Vector3().fromArray(ref) };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 paintRef;')
+      .replace('#include <map_fragment>', `#ifdef USE_MAP
+        vec4 texel = texture2D(map, vMapUv);
+        const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
+        float lumT = dot(texel.rgb, LUM), lumR = max(dot(paintRef, LUM), 1e-3);
+        vec3 tinted = diffuse * min(lumT / lumR, 2.5);
+        ${mode === 'key' ? `float w = 1.0 - smoothstep(0.35, 0.8, distance(texel.rgb / max(lumT, 1e-3), paintRef / lumR));
+        w *= smoothstep(0.08, 0.35, lumT / lumR);
+        diffuseColor.rgb = mix(texel.rgb, tinted, w);` : 'diffuseColor.rgb = tinted;'}
+        diffuseColor.a *= texel.a;
+      #endif`);
+  };
+}
+
+/** A clear-coated copy of an imported car's paint material that keeps all its texture maps. */
+function kitPaint(src: THREE.MeshStandardMaterial, color: number): THREE.MeshPhysicalMaterial {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color, map: src.map, normalMap: src.normalMap, normalScale: src.normalScale, roughnessMap: src.roughnessMap,
+    metalnessMap: src.metalnessMap, aoMap: src.aoMap, aoMapIntensity: src.aoMapIntensity, emissiveMap: src.emissiveMap,
+    emissive: src.emissive, emissiveIntensity: src.emissiveIntensity, roughness: Math.min(src.roughness, 0.35),
+    metalness: Math.max(src.metalness, 0.45), side: src.side, vertexColors: src.vertexColors, clearcoat: 1, clearcoatRoughness: 0.06,
+    envMapIntensity: 1.3,
+  });
+  mat.name = src.name;
+  if (src.map) tintPaint(mat, String(src.userData.wbr_paint), src.userData.wbr_ref as number[]);
+  return mat;
 }
 
 const TRAIL = 22;
@@ -73,7 +114,7 @@ export class KartView {
     const gltf = await loadGLB(`cars/${car.body}.glb`);
     const model = cloneScene(gltf);
     const finish = cosmetics.finish ? cosmeticById(cosmetics.finish) : null;
-    const paint = finish?.look.paint !== undefined ? Number(finish.look.paint) : driver.colors.paint;
+    const paint = finish?.look.paint !== undefined ? Number(finish.look.paint) : car.paint ?? driver.colors.paint;
     // Blender-built buggies carry named materials (paint, accent, helmet, suit) for the driver's colours.
     let named = false;
     model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'paint') named = true; });
@@ -87,7 +128,8 @@ export class KartView {
     model.position.y = -box.min.y * scale;
     this.body.add(model);
     // Race number on the side roundels of the Blender buggies (one number per driver, Samy is #1).
-    if (named) {
+    const kit = car.body.startsWith('kit_');
+    if (named && !kit) {
       const num = String(DRIVERS.findIndex((d) => d.id === driver.id) + 1);
       const c = document.createElement('canvas');
       c.width = c.height = 128;
@@ -106,6 +148,7 @@ export class KartView {
       }
     }
 
+    const kitMats = new Map<THREE.Material, THREE.MeshPhysicalMaterial>();
     model.traverse((o) => {
       if (/^wheel/.test(o.name)) { o.rotation.order = 'YXZ'; this.wheels.push({ node: o, front: /front/.test(o.name) }); }
       if (o.name === 'character') { this.driverSeat = o; o.visible = false; }
@@ -115,7 +158,23 @@ export class KartView {
         // The buggy's own seated driver (suit, gloves, helmet, visor, skin) — hidden when the car is parked.
         if (['suit', 'helmet', 'visor', 'skin', 'glove'].includes(src.name)) m.userData.driver = true;
         const tone: Record<string, number> = { paint, accent: driver.colors.accent, helmet: driver.colors.accent };
-        if (src.name in tone) {
+        if (src.userData.wbr_paint) {
+          // Imported car body: its own texture, re-tinted (one material per source, shared by its meshes).
+          let mat = kitMats.get(src);
+          if (!mat) {
+            mat = kitPaint(src, paint);
+            if (finish) {
+              mat.roughness = Number(finish.look.roughness ?? mat.roughness);
+              mat.metalness = Number(finish.look.metalness ?? mat.metalness);
+              if (mat.roughness > 0.6) { mat.clearcoat = 0.15; mat.clearcoatRoughness = 0.5; }
+              if (finish.look.emissive) { mat.emissive = new THREE.Color(driver.colors.glow); mat.emissiveIntensity = Number(finish.look.emissive) * 0.5; mat.userData.keepEmissive = true; }
+            }
+            addRim(mat, new THREE.Color(driver.colors.accent).lerp(new THREE.Color(0xffffff), 0.5), 0.3);
+            kitMats.set(src, mat);
+            this.bodyMats.push(mat);
+          }
+          m.material = mat;
+        } else if (src.name in tone) {
           // Candy paint under a mirror clear-coat.
           const mat = new THREE.MeshPhysicalMaterial({ color: tone[src.name], roughness: 0.28, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.35, vertexColors: src.vertexColors });
           if (finish && src.name === 'paint') {

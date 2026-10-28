@@ -77,7 +77,7 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
 | `src/ui/` | HUD, menus, focus navigation |
 | `src/net/` | Online rooms (PeerJS) and the race snapshot/control wire format |
 | `tools/maps/bake.py` | Real-world circuits: finds (or routes through chosen waypoints) a loop of real streets per city and bakes city data (`public/maps/`, `src/data/realTracks.ts`) |
-| `tools/blender/` | Headless Blender: hero props (`props.py`), the buggy + driver (`buggy.py`, `racer.py`), per-city facade kits rendered to atlases (`facades.py`), the real buildings rebuilt with them (`city.py`), the menu workshop (`garage.py`), the 22 animated driver plots (`paddock.py`, `paddock_kit.py`) and the people: a MakeHuman importer (`human.py`, data via `tools/fetch_makehuman.sh`), the 22 drivers' looks (`people.py`), trackside fans (`crowd.py`), the seated buggy driver (`driver.py`) and motion-capture clips from Quaternius' CC0 Universal Animation Library retargeted onto them (`mocap.py`, data in `UAL_DIR`); the scenes' surfaces use Poly Haven CC0 textures (`surfaces.py`, `tools/fetch_polyhaven.sh`) |
+| `tools/blender/` | Headless Blender: hero props (`props.py`), the buggy + driver (`buggy.py`, `racer.py`), per-city facade kits rendered to atlases (`facades.py`), the real buildings rebuilt with them (`city.py`), the menu workshop (`garage.py`), the 22 animated driver plots (`paddock.py`, `paddock_kit.py`) and the people: a MakeHuman importer (`human.py`, data via `tools/fetch_makehuman.sh`), the 22 drivers' looks (`people.py`), trackside fans (`crowd.py`), the seated buggy driver (`driver.py`) and motion-capture clips from Quaternius' CC0 Universal Animation Library retargeted onto them (`mocap.py`, data in `UAL_DIR`); the scenes' surfaces use Poly Haven CC0 textures (`surfaces.py`, `tools/fetch_polyhaven.sh`); imported Sketchfab cars (`import_car.py`) |
 | `tests/` | Logic, every pod/ultimate, every track and mode simulated |
 
 ## Assets & licences
@@ -86,6 +86,8 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
   Foundation release 2026-10-21.0; elevation from AWS Terrain Tiles (Mapzen terrarium). Baked by `tools/maps/bake.py`.
 - Buggy, driver, palms, boats, lamps, port cranes, containers, spectators, Maqam Echahid and the facade kits:
   modelled for this game in Blender (`tools/blender/`).
+- Cars `kit_*` / `real_*`: Sketchfab models (CC-BY 4.0), credited in `public/models/cars/CREDITS.txt`; imported with
+  `tools/blender/import_car.py` (sources via `tools/fetch_sketchfab.py`, needs `SKETCHFAB_API_TOKEN`).
 - Remaining 3D props: Kenney (CC0) — `public/models/LICENSES.txt`.
 - Textures & HDRI skies: Poly Haven (CC0) — `public/env/LICENSE.txt`.
 

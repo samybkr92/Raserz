@@ -1,0 +1,17 @@
+Cars (public/models/cars/kit_*.glb)
+
+These cars are made from models published on Sketchfab under the Creative Commons Attribution 4.0 licence
+(https://creativecommons.org/licenses/by/4.0/). Changes by World Buggy Racing (tools/blender/import_car.py):
+re-oriented and re-scaled, wheels split for animation, geometry reduced, textures resized and re-encoded,
+body paint re-coloured per driver in game, and a helmeted driver added.
+
+  kit_scifi.glb: "Sci - Fi Buggy" by TiyaMakes - https://sketchfab.com/3d-models/sci-fi-buggy-085bd97876a64eacbc041299ac945e9c - CC Attribution
+  kit_cage.glb: "Buggy_2" by Rzyas - https://sketchfab.com/3d-models/buggy-2-983dc960e4c34a2688456b3c31821cd9 - CC Attribution
+  kit_scrap.glb: "Buggy car" by Trimatric - https://sketchfab.com/3d-models/buggy-car-9aa226467cc44702a3e36bf9e87efbc4 - CC Attribution
+  kit_bug.glb: "Green Bug Stylized Scifi Car Free" by ferofluid - https://sketchfab.com/3d-models/green-bug-stylized-scifi-car-free-34f1a7734d474b34a8291f613a581ccb - CC Attribution
+  kit_blade.glb: "Blade Air Stylized Scifi Car Free" by ferofluid - https://sketchfab.com/3d-models/blade-air-stylized-scifi-car-free-8444b0a772624900a68049e270a01c29 - CC Attribution
+  kit_cicada.glb: "Cicada - Retro Cartoon Car" by RCC Design - https://sketchfab.com/3d-models/cicada-retro-cartoon-car-135b16b4f77249d8ad13185270f94251 - CC Attribution
+  kit_toon.glb: "Toon Car" by varin - https://sketchfab.com/3d-models/toon-car-b029e415d99e431698c69786ee4cefaf - CC Attribution
+  real_m3.glb: "BMW M3 (G80)" by Cherk - https://sketchfab.com/3d-models/bmw-m3-g80-e7d8be35e2f34b7f84e0543fff7fda27 - CC Attribution (published without manufacturer logos)
+
+buggy*.glb are original to World Buggy Racing (tools/blender/buggy.py).
