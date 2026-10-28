@@ -23,7 +23,7 @@ HUMANS = {
     'leo': P(1.0, LAT, 'young_caucasian_male', 0xd8a882, 'short04', 0x2a1810,
              [('male_worksuit01', 0x1f4fd8), 'toigo_ankle_boots_male'], age=0.46, muscle=0.6, height=0.6),
     'eva': P(0.0, NA, 'young_caucasian_female', 0xd8a882, 'ponytail01', 0x2a1810,
-             [('toigo_basic_tucked_t-shirt', 0xf2f2f2), ('punkduck_female_tight_jeans', 0x2a2d36), 'culturalibre_heroine_boots_1'], age=0.46),
+             [('toigo_basic_tucked_t-shirt', 0xf2f2f2), ('punkduck_female_tight_jeans', 0x2a2d36), 'toigo_ankle_boots_female'], age=0.46),
     # The boss, arms folded beside his M3.
     'samy': P(1.0, NA, 'young_caucasian_male', 0xc89068, 'short02', 0x1a1210,
               [('elvs_crude_t-shirt_male', 0x141416), ('punkduck_male_classic_jeans', 0x1a1c22), M_SHOES], muscle=0.6),
@@ -41,7 +41,7 @@ HUMANS = {
             [('elvs_male_athletic_tank1', 0x5a5e66), ('cortu_jeans_shorts', 0x1a1a1a), 'shoes05'], eyes='blue', muscle=0.95, weight=0.65, height=0.75),
     # Checking tyre pressures.
     'gena': P(0.0, LAT, 'young_caucasian_female', 0xb07850, 'braid01', 0x2a1810,
-              [('toigo_keyhole_tank_top', 0x2fa84f), ('cortu_cargo_pants', 0x3a3a30), 'culturalibre_heroine_boots_2'], age=0.5),
+              [('toigo_keyhole_tank_top', 0x2fa84f), ('cortu_cargo_pants', 0x3a3a30), 'toigo_ankle_boots_female'], age=0.5),
     # Chatting with the crew from a stool.
     'amine': P(1.0, NA, 'young_caucasian_male', 0xc08a62, 'afro01', 0x1a1210,
                [('namuhekam_male_polo_shirt', 0xc8442b), ('punkduck_male_classic_jeans', 0x2a3a5a), M_SHOES], age=0.55),
@@ -50,7 +50,7 @@ HUMANS = {
                [('elvs_male_muscle_shirt1', 0x1a1a1a), ('cortu_jeans_shorts', 0x4a4a52), 'shoes03'], muscle=0.9, height=0.65),
     # Unpacking a crate of new parts.
     'vera': P(0.0, {'asian': 1.0}, 'young_asian_female', 0xe0b890, 'elvs_double_mh_braid', 0x141414,
-              [('female_sportsuit01', 0x2a5ab8), 'culturalibre_heroine_boots_1']),
+              [('female_sportsuit01', 0x2a5ab8), 'toigo_ankle_boots_female']),
     # Briefing the mechanics.
     'ramzi': P(1.0, NA, 'young_caucasian_male', 0xb88058, 'short02', 0x141010,
                [('namuhekam_male_polo_shirt', 0xe8c07a), ('mindfront_male_trousers_1', 0x2a2a30), M_SHOES], age=0.6, weight=0.6),
@@ -83,7 +83,7 @@ HUMANS = {
               [('toigo_basic_tucked_t-shirt', 0x3f7fff), ('punkduck_female_tight_jeans', 0xf6f6f2), F_SHOES]),
     # Holding a work lamp over an engine.
     'nyx': P(0.0, {'caucasian': 1.0}, 'young_caucasian_female', 0xe8bc94, 'rehmanpolanski_hair_bun_brown', 0x141010,
-             [('female_sportsuit01', 0xb01f3a), 'culturalibre_heroine_boots_2']),
+             [('female_sportsuit01', 0xb01f3a), 'toigo_ankle_boots_female']),
     # On the phone with a sponsor.
     'sol': P(1.0, {'caucasian': 0.6, 'african': 0.4}, 'young_caucasian_male', 0xa87048, 'short02', 0x141010,
              [('toigo_male_suit_tie_and_jacket', 0x1f3a8a), M_SHOES]),
