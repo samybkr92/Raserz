@@ -113,6 +113,15 @@ def cockpit_driver(mats, seat, wheel_hands, pedals, lean=-12.0):
     for poly in me.polygons:
         gl = sum(main[i] in GLOVES for i in poly.vertices)
         poly.material_index = 1 if gl * 2 > len(poly.vertices) else 0
+    # The helmet covers the head: drop it so it can't poke through.
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    gone = [bm.verts[i] for i, b in enumerate(main) if b in ('head',)]
+    bmesh.ops.delete(bm, geom=gone, context='VERTS')
+    bm.to_mesh(me)
+    bm.free()
     for uvl in list(me.uv_layers):
         me.uv_layers.remove(uvl)
     drv = bpy.data.objects.new('driver', me)

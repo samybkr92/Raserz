@@ -100,7 +100,7 @@ export class KartView {
       const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
       for (const sx of [-1, 1]) {
         const d = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), mat);
-        d.position.set(sx * 0.935, 0.56, 0.15);
+        d.position.set(sx * 0.962, 0.56, 0.15);
         d.rotation.y = sx * Math.PI / 2;
         model.add(d);
       }
@@ -117,7 +117,7 @@ export class KartView {
         const tone: Record<string, number> = { paint, accent: driver.colors.accent, helmet: driver.colors.accent };
         if (src.name in tone) {
           // Candy paint under a mirror clear-coat.
-          const mat = new THREE.MeshPhysicalMaterial({ color: tone[src.name], roughness: 0.28, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.35 });
+          const mat = new THREE.MeshPhysicalMaterial({ color: tone[src.name], roughness: 0.28, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.35, vertexColors: src.vertexColors });
           if (finish && src.name === 'paint') {
             mat.roughness = Number(finish.look.roughness ?? mat.roughness);
             mat.metalness = Number(finish.look.metalness ?? mat.metalness);
@@ -128,7 +128,7 @@ export class KartView {
           m.material = mat;
           this.bodyMats.push(mat);
         } else if (src.name === 'suit') {
-          m.material = new THREE.MeshStandardMaterial({ color: paint, roughness: 0.7 });
+          m.material = new THREE.MeshStandardMaterial({ color: paint, roughness: 0.7, vertexColors: src.vertexColors });
         } else {
           src.envMapIntensity = 1.2;
         }
