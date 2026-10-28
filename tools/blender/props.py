@@ -5,7 +5,7 @@ Run headless:
 
 Models (Y-up GLB, metres, origin at the base):
   palm, palm_b, fishing_boat_{blue,green,red,white}, rowboat, ferry, lamp_ornate, container,
-  port_crane, spectator_cheer, spectator_stand, maqam_echahid
+  port_crane, maqam_echahid  (trackside fans: tools/blender/crowd.py)
 """
 import math
 import os
@@ -405,36 +405,6 @@ def port_crane(name: str) -> None:
     export(name)
 
 
-# ---------------------------------------------------------------- people
-def spectator(name: str, cheer: bool) -> None:
-    """Shirt is pure white (tinted per instance in game); skin, hair and trousers keep their colours."""
-    reset()
-    m = material('body', 0xffffff, 0.8, vcol=True)
-    M = Mesh(name)
-    SHIRT, SKIN, PANTS, HAIR, SHOE = (1, 1, 1, 1), (0.85, 0.62, 0.45, 1), (0.16, 0.2, 0.32, 1), (0.12, 0.08, 0.06, 1), (0.1, 0.1, 0.12, 1)
-    for y in (0.11, -0.11):
-        M.cyl((0, y, 0.05), (0, y, 0.85), 0.085, 0.1, m, seg=7, color=PANTS)
-        M.box((0.05, y, 0.04), (0.26, 0.11, 0.08), m, SHOE)
-    M.cyl((0, 0, 0.85), (0, 0, 1.42), 0.2, 0.23, m, seg=9, color=SHIRT)
-    M.cyl((0, 0, 1.42), (0, 0, 1.5), 0.23, 0.08, m, seg=9, color=SHIRT)
-    M.cyl((0, 0, 1.48), (0, 0, 1.56), 0.05, 0.05, m, seg=6, color=SKIN)
-    M.sphere((0.01, 0, 1.66), 0.115, m, seg=7, rings=5, color=SKIN, scale=(1, 0.9, 1.08))
-    M.sphere((-0.01, 0, 1.71), 0.118, m, seg=7, rings=4, color=HAIR, scale=(1, 0.95, 0.75), half=True)
-    for y in (0.27, -0.27):
-        sh = Vector((0, y * 0.85, 1.4))
-        if cheer:
-            el = sh + Vector((0.05, y * 0.35, 0.3))
-            hand = el + Vector((0.02, y * 0.1, 0.32))
-        else:
-            el = sh + Vector((0.02, y * 0.15, -0.3))
-            hand = el + Vector((0.1, 0, -0.26))
-        M.cyl(sh, el, 0.065, 0.055, m, seg=6, color=SHIRT)
-        M.cyl(el, hand, 0.05, 0.045, m, seg=6, color=SKIN)
-        M.sphere(hand, 0.055, m, seg=6, rings=4, color=SKIN)
-    M.build(smooth_angle=60)
-    export(name)
-
-
 # ---------------------------------------------------------------- Maqam Echahid (Martyrs' Memorial, Algiers)
 def maqam_echahid(name: str) -> None:
     """Three concrete palm fronds 92 m tall, joined by a turret two thirds up; eternal flame at the foot."""
@@ -509,8 +479,6 @@ JOBS = {
     'lamp_ornate': lambda: lamp_ornate('lamp_ornate'),
     'container': lambda: container('container'),
     'port_crane': lambda: port_crane('port_crane'),
-    'spectator_cheer': lambda: spectator('spectator_cheer', True),
-    'spectator_stand': lambda: spectator('spectator_stand', False),
     'maqam_echahid': lambda: maqam_echahid('maqam_echahid'),
     'palm_lo': lambda: palm('palm_lo', 11.0, 3, fronds=11, n_seg=10, leaf_every=1),
     'tree_broad_lo': lambda: broad_tree('tree_broad_lo', 10.0, 5, blobs=3, detail=1),

@@ -1027,7 +1027,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       group.add(st);
     }
     if (people.length) {
-      // Blender spectators: the white shirt takes each fan's colour, skin and hair stay; arms and heads bob.
+      // Fans: the white shirt takes each fan's colour, skin and hair stay; arms and heads bob.
       const timeU = { value: 0 };
       const cheer = (m: THREE.MeshStandardMaterial) => {
         const c = m.clone();
@@ -1044,10 +1044,11 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
         c.customProgramCacheKey = () => 'fan';
         return c;
       };
-      const kinds = ['hero/spectator_cheer.glb', 'hero/spectator_stand.glb'];
-      const which = people.map(() => (rand() < 0.6 ? 0 : 1));
+      // MakeHuman fans (tools/blender/crowd.py): three looks, each cheering or clapping.
+      const kinds = ['', '_b', '_c'].flatMap((v) => [`hero/spectator_cheer${v}.glb`, `hero/spectator_stand${v}.glb`]);
+      const which = people.map(() => Math.floor(rand() * 3) * 2 + (rand() < 0.6 ? 0 : 1));
       const sets = await Promise.all(kinds.map((k, ki) => glbInstances(k, which.filter((w) => w === ki).length, undefined, 60)));
-      const seen = [0, 0];
+      const seen = kinds.map(() => 0);
       people.forEach((m, i) => { const w = which[i]; sets[w].set(seen[w], m); sets[w].color(seen[w], pcol[i]); seen[w]++; });
       for (const st of sets) {
         st.commit();

@@ -18,6 +18,12 @@ from bmeshkit import Mesh, reset  # noqa: E402
 from paddock_kit import (M, Rig, arch_opening, bake, box, chair, cone, flags_string, ground, import_glb, lantern, lathe,  # noqa: E402
                          mountain, osc, palm, piece, pine, plant_pot, reset_mats, round_tree, sn, stool, table, window)
 
+import human  # noqa: E402
+if os.path.isdir(human.DATA):
+    # MakeHuman people (CC0 data, see tools/fetch_makehuman.sh); without the data the blocky Rig is used.
+    from paddock_kit import HumanRig as Rig  # noqa: E402,F811
+from paddock_kit import LOOP, STEP  # noqa: E402
+
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = argv[0] if argv else 'public/models/paddock'
 PREVIEW = argv[1] if len(argv) > 1 and not argv[1].isidentifier() else None
@@ -669,7 +675,7 @@ def v_vali(S, rig_args):
 
     def anim(p):
         flap = max(0.0, sn(p, 6)) * window(p, 0.4, 0.45) * (1 - window(p, 0.75, 0.8))
-        R.pose(stand(head=(-6, 0, 20), shL=(-70 - 15 * flap, -10, 0), elL=(-75, 0, 0), shR=(-10, 12, 0), elR=(-30, 0, 0)))
+        R.pose(stand(head=(-4, 0, 28), shL=(-48 - 12 * flap, -38, 0), elL=(-70, 0, 0), shR=(-10, 12, 0), elR=(-30, 0, 0)))
         for sx, w in wings:
             w.rotation_euler = (0, math.radians(sx * (75 - 140 * flap)), 0)
     return R, [falcon] + [w for _, w in wings], anim
@@ -913,7 +919,8 @@ def export_glb(name):
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
                               export_animations=True, export_animation_mode='SCENE', export_force_sampling=True,
-                              export_frame_range=True, export_vertex_color='ACTIVE')
+                              export_frame_range=True, export_vertex_color='ACTIVE',
+                              export_image_format='WEBP', export_image_quality=82)
     tris = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == 'MESH')
     print(f'PADDOCK {name}: {os.path.getsize(path) // 1024} KB, ~{tris} faces')
 
@@ -961,6 +968,8 @@ def build(did):
     R, props, anim = V[did](S, (look, paint, accent))
     S.build(smooth_angle=40)
     bake(anim, list(R.parts.values()) + props)
+    if hasattr(R, 'bake_bones'):
+        R.bake_bones((0, LOOP, STEP))
     export_glb(did)
     if PREVIEW:
         preview(did, R.base)

@@ -77,7 +77,7 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
 | `src/ui/` | HUD, menus, focus navigation |
 | `src/net/` | Online rooms (PeerJS) and the race snapshot/control wire format |
 | `tools/maps/bake.py` | Real-world circuits: finds (or routes through chosen waypoints) a loop of real streets per city and bakes city data (`public/maps/`, `src/data/realTracks.ts`) |
-| `tools/blender/` | Headless Blender: hero props (`props.py`), the buggy + driver (`buggy.py`, `racer.py`), per-city facade kits rendered to atlases (`facades.py`), the real buildings rebuilt with them (`city.py`), the menu workshop (`garage.py`) and the 22 animated driver plots (`paddock.py`, `paddock_kit.py`) |
+| `tools/blender/` | Headless Blender: hero props (`props.py`), the buggy + driver (`buggy.py`, `racer.py`), per-city facade kits rendered to atlases (`facades.py`), the real buildings rebuilt with them (`city.py`), the menu workshop (`garage.py`), the 22 animated driver plots (`paddock.py`, `paddock_kit.py`) and the people: a MakeHuman importer (`human.py`, data via `tools/fetch_makehuman.sh`), the 22 drivers' looks (`people.py`), trackside fans (`crowd.py`) and the seated buggy driver (`driver.py`) |
 | `tests/` | Logic, every pod/ultimate, every track and mode simulated |
 
 ## Assets & licences

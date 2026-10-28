@@ -306,6 +306,117 @@ class Rig:
                 ob.rotation_euler = tuple(math.radians(v) for v in r)
 
 
+class HumanRig(Rig):
+    """A MakeHuman person (human.py / people.py) driven by the same joint pivots and poses as Rig.
+
+    The vignettes still pose the eleven joint empties in `parts` (identical hierarchy and pose convention);
+    the person's game-engine skeleton copies them through helper empties, and bake_bones() turns that into
+    keyframes on the skeleton before export."""
+
+    # bone, joint part, how much of the part's motion it takes (spine and neck share the bend)
+    FOLLOW = [('pelvis', 'hips', 1.0), ('spine_01', 'torso', 0.35), ('spine_02', 'torso', 0.7), ('spine_03', 'torso', 1.0),
+              ('neck_01', 'head', 0.5), ('head', 'head', 1.0)] + [
+        (f'{b}_{s.lower()}', f'{p}{s}', 1.0) for s in 'RL' for b, p in (('upperarm', 'sh'), ('lowerarm', 'el'), ('thigh', 'th'), ('calf', 'kn'))]
+
+    def __init__(self, cid, look, paint, accent, at=(0, 0, 0), yaw=0.0, outfit=None, clothes=None):
+        import human
+        import people
+        self.base = Vector(at)
+        self.yaw = yaw
+        arm, self.meshes = human.make_human(cid, people.HUMANS[cid])
+        self.arm = arm
+        vl = bpy.context.view_layer
+        # MakeHuman stands in an A-pose; Rig's rest has the arms hanging straight down.
+        for s in 'lr':
+            sx = 1 if s == 'l' else -1
+            ua, la = arm.pose.bones[f'upperarm_{s}'], arm.pose.bones[f'lowerarm_{s}']
+            B1 = ua.bone.matrix_local.to_3x3()
+            r1 = (ua.bone.tail_local - ua.bone.head_local).rotation_difference(Vector((0.04 * sx, 0.02, -1))).to_matrix()
+            ua.rotation_mode = la.rotation_mode = 'QUATERNION'
+            ua.rotation_quaternion = (B1.inverted() @ r1 @ B1).to_quaternion()
+            B2 = la.bone.matrix_local.to_3x3()
+            u = r1 @ (la.bone.tail_local - la.bone.head_local)
+            r2 = u.rotation_difference(Vector((0.02 * sx, -0.06, -1))).to_matrix()
+            la.rotation_quaternion = (B2.inverted() @ r1.inverted() @ r2 @ r1 @ B2).to_quaternion()
+            # Relaxed fingers.
+            for f in ('index', 'middle', 'ring', 'pinky'):
+                for k in (1, 2, 3):
+                    pb = arm.pose.bones[f'{f}_0{k}_{s}']
+                    pb.rotation_mode = 'XYZ'
+                    pb.rotation_euler = (0, 0, math.radians(18 + 6 * k) * (1 if s == 'l' else -1))
+        vl.update()
+        P = arm.pose.bones
+        head = lambda b: Vector(P[b].head)
+        j = {'hips': head('pelvis'), 'torso': head('spine_01'), 'head': head('neck_01')}
+        for s, b in (('R', 'r'), ('L', 'l')):
+            j['sh' + s], j['el' + s] = head(f'upperarm_{b}'), head(f'lowerarm_{b}')
+            j['th' + s], j['kn' + s] = head(f'thigh_{b}'), head(f'calf_{b}')
+        self.J = {k: tuple(v) for k, v in j.items()}
+        # Palm centre relative to the elbow, for props held in the hand.
+        self.palm = {}
+        for s, b in (('R', 'r'), ('L', 'l')):
+            fore = (Vector(P[f'hand_{b}'].head) - j['el' + s]).normalized()
+            self.palm[s] = Vector(P[f'hand_{b}'].head) + fore * 0.075 - j['el' + s]
+        self.parts = {}
+        for name in ('hips', 'torso', 'head', 'shR', 'elR', 'thR', 'knR', 'shL', 'elL', 'thL', 'knL'):
+            e = bpy.data.objects.new(f'{cid}_{name}', None)
+            e.empty_display_size = 0.05
+            bpy.context.scene.collection.objects.link(e)
+            p = PARENT.get(name)
+            if p:
+                e.parent = self.parts[p]
+                e.location = Vector(self.J[name]) - Vector(self.J[p])
+            else:
+                e.location = self.base + Vector(self.J['hips'])
+                e.rotation_euler = (0, 0, yaw)
+            if name.startswith('sh'):
+                e.rotation_mode = 'ZXY'
+            self.parts[name] = e
+        # The skeleton stands where the parts are: rotate about the hips pivot like Rig does.
+        from mathutils import Matrix
+        hip = Vector(self.J['hips'])
+        arm.matrix_world = Matrix.Translation(self.base + hip) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Translation(-hip)
+        vl.update()
+        self.helpers = []
+        for bone, part, infl in self.FOLLOW:
+            h = bpy.data.objects.new(f'{cid}_{bone}_follow', None)
+            h.empty_display_size = 0.02
+            bpy.context.scene.collection.objects.link(h)
+            h.parent = self.parts[part]
+            h.matrix_world = arm.matrix_world @ P[bone].matrix
+            c = P[bone].constraints.new('COPY_TRANSFORMS')
+            c.target = h
+            c.influence = infl
+            self.helpers.append(h)
+        vl.update()
+
+    def hand(self, side='R'):
+        return self.parts['el' + side], self.palm[side].copy()
+
+    def pose(self, d):
+        # Poses that drop the hips (sitting, crouching) were tuned for Rig's 0.92 m hip joints: keep the same seat height.
+        loc, rot = d.get('root', ((0, 0, 0), (0, 0, 0)))
+        if loc[2] < -0.1:
+            d = dict(d, root=((loc[0], loc[1], loc[2] + J['thR'][2] - self.J['thR'][2]), rot))
+        Rig.pose(self, d)
+
+    def bake_bones(self, frames):
+        """Bake the constrained skeleton to keyframes (visual transforms) and drop the helper empties."""
+        vl = bpy.context.view_layer
+        for o in vl.objects:
+            o.select_set(False)
+        self.arm.select_set(True)
+        vl.objects.active = self.arm
+        bpy.ops.object.mode_set(mode='POSE')
+        bpy.ops.pose.select_all(action='SELECT')
+        bpy.ops.nla.bake(frame_start=frames[0], frame_end=frames[1], step=frames[2], only_selected=True, visual_keying=True,
+                         clear_constraints=True, use_current_action=True, bake_types={'POSE'})
+        bpy.ops.object.mode_set(mode='OBJECT')
+        for h in self.helpers:
+            bpy.data.objects.remove(h)
+        self.helpers = []
+
+
 def hair_mesh(Mh, hair, head, style):
     top = head + Vector((0, 0.01, 0.03))
     if style in ('short', 'quiff', 'slick', 'spiky', 'buzz', 'bob', 'long', 'ponytail', 'bun', 'braids', 'locs'):

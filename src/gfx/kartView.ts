@@ -112,8 +112,8 @@ export class KartView {
       const m = o as THREE.Mesh;
       if (named && m.isMesh) {
         const src = m.material as THREE.MeshStandardMaterial;
-        // The buggy's own seated driver (suit, helmet, visor, skin) — hidden when the car is parked.
-        if (['suit', 'helmet', 'visor', 'skin'].includes(src.name)) m.userData.driver = true;
+        // The buggy's own seated driver (suit, gloves, helmet, visor, skin) — hidden when the car is parked.
+        if (['suit', 'helmet', 'visor', 'skin', 'glove'].includes(src.name)) m.userData.driver = true;
         const tone: Record<string, number> = { paint, accent: driver.colors.accent, helmet: driver.colors.accent };
         if (src.name in tone) {
           // Candy paint under a mirror clear-coat.

@@ -15,6 +15,12 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(__file__))
 from bmeshkit import Mesh, material, reset  # noqa: E402
+import human  # noqa: E402
+
+# The seated driver is a MakeHuman person when its CC0 data is installed (tools/fetch_makehuman.sh).
+HUMAN = os.path.isdir(human.DATA)
+if HUMAN:
+    from driver import cockpit_driver  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = argv[0] if argv else 'public/models/cars'
@@ -124,6 +130,7 @@ def build(name='buggy', v=VARIANTS['buggy']):
         accent=material('accent', 0xff8a1f, 0.3),
         helmet=material('helmet', 0xff8a1f, 0.2),
         suit=material('suit', 0x2a62e8, 0.7),
+        glove=material('glove', 0x1a1c20, 0.6),
         visor=material('visor', 0x101820, 0.05, 0.6),
         dark=material('carbon', 0x16181c, 0.45, 0.3),
         chrome=material('chrome', 0xd8dde4, 0.12, 1.0),
@@ -262,14 +269,21 @@ def build(name='buggy', v=VARIANTS['buggy']):
         p0 = sw_c + Vector((math.cos(a0) * 0.17, math.sin(a0) * 0.17 * 0.5, math.sin(a0) * 0.17 * 0.86))
         p1 = sw_c + Vector((math.cos(a1) * 0.17, math.sin(a1) * 0.17 * 0.5, math.sin(a1) * 0.17 * 0.86))
         M.cyl(p0, p1, 0.022, 0.022, P['dark'], seg=5, caps=False)
-    # Driver in a race suit and helmet, hands on the wheel.
-    M.cyl((0, 0.2, 0.55), (0, 0.1, 1.2), 0.22, 0.2, P['suit'], seg=12)
-    M.sphere((0, 0.08, 1.24), 0.2, P['suit'], seg=12, rings=6, scale=(1.2, 0.9, 0.5))
+    # Driver in a race suit and helmet, hands on the wheel: a MakeHuman person when the data is there.
     helmet_c = Vector((0, 0.06, 1.46))
-    M.sphere(helmet_c, 0.19, P['helmet'], seg=18, rings=12, scale=(0.95, 1.05, 1.0))
-    M.sphere(helmet_c + Vector((0, -0.09, 0.0)), 0.165, P['visor'], seg=16, rings=10, scale=(0.9, 0.75, 0.55))
-    M.box(helmet_c + Vector((0, 0.08, 0.18)), (0.08, 0.2, 0.04), P['accent'])
-    for sx in (-1, 1):
+    if HUMAN:
+        _, head = cockpit_driver({'suit': P['suit'], 'glove': P['glove']}, seat=(0, 0.17, 0.6),
+                                 wheel_hands=((0.15, -0.3, 1.05), (-0.15, -0.3, 1.05)),
+                                 pedals=((0.14, -0.78, 0.5), (-0.14, -0.78, 0.5)))
+        helmet_c = head + Vector((0, 0.0, 0.03))
+    else:
+        M.cyl((0, 0.2, 0.55), (0, 0.1, 1.2), 0.22, 0.2, P['suit'], seg=12)
+        M.sphere((0, 0.08, 1.24), 0.2, P['suit'], seg=12, rings=6, scale=(1.2, 0.9, 0.5))
+    hk = 0.8 if HUMAN else 1.0   # a real-sized helmet on the MakeHuman driver
+    M.sphere(helmet_c, 0.19 * hk, P['helmet'], seg=18, rings=12, scale=(0.95, 1.05, 1.0))
+    M.sphere(helmet_c + Vector((0, -0.09, 0.0)) * hk, 0.165 * hk, P['visor'], seg=16, rings=10, scale=(0.9, 0.75, 0.55))
+    M.box(helmet_c + Vector((0, 0.08, 0.18)) * hk, (0.08 * hk, 0.2 * hk, 0.04 * hk), P['accent'])
+    for sx in (-1, 1) if not HUMAN else ():
         sh = Vector((sx * 0.22, 0.12, 1.18))
         el = Vector((sx * 0.27, -0.12, 0.98))
         hd = Vector((sx * 0.15, -0.3, 1.05))
