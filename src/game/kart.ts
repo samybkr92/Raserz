@@ -81,6 +81,8 @@ export class Kart {
 
   nitro = 0.34; // 0..1, three bars
   boostTime = 0;
+  /** Throttle applied this step (the view pops a backfire when it's lifted at speed). */
+  throttleIn = 0;
   boostMul = 1;
 
   ult = 0; // charge 0..1
@@ -238,6 +240,7 @@ export class Kart {
     const glide = this.has('glide');
     let steer = busted || this.finished && !this.isPlayer ? 0 : c.steer;
     const throttle = busted ? 0 : c.throttle;
+    this.throttleIn = throttle;
     if (this.has('wobble')) steer += Math.sin(raceTime * 9 + this.id) * this.fxv('wobble');
     steer = THREE.MathUtils.clamp(steer, -1, 1);
 

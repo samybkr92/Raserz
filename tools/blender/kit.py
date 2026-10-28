@@ -106,6 +106,8 @@ LANDMARK_CLEAR = {
     'eiffel-tower': 70, 'colosseum': 110, 'big-ben': 14, 'tokyo-tower': 55, 'siegestor': 20, 'kingdom-centre': 50,
     'al-faisaliah': 40, 'burj-khalifa': 70, 'koutoubia': 12, 'fasil-ghebbi': 45, 'great-pyramid': 140, 'sphinx': 40,
     'maqam-echahid': 45, 'first-pass': 25, 'london-eye': 30, 'olympic-tower': 20,
+    'empire-state': 40, 'casino': 30, 'hagia-sophia': 45, 'blue-mosque': 45, 'gateway-of-india': 20, 'gyeongbokgung': 30,
+    'namsan-tower': 20, 'marina-bay-sands': 70, 'obelisco': 15,
 }
 
 # Dome colour on churches, mosques and temples (None: no domes); minarets on mosques where True.

@@ -711,8 +711,95 @@ export function cityLandmark(name: string, rand: Rand): { obj: THREE.Object3D; c
     case 'colosseum': return { obj: fit(colosseum(), 48), clear: 110 };
     case 'great-pyramid': return { obj: fit(pyramid(100), 139), clear: 140 };
     case 'sphinx': return { obj: sphinx(), clear: 40 };
+    case 'cap-carbon': return { obj: capLighthouse(), clear: 0 };
+    case 'yemma-gouraya': return { obj: fit(castle(), 16), clear: 0 };
+    case 'port-bejaia': return { obj: portCranes(4), clear: 0 };
+    case 'empire-state': return { obj: empireState(), clear: 40 };
+    case 'casino': return { obj: casino(), clear: 30 };
+    case 'hagia-sophia': return { obj: domedMosque(4, 0x8a9096), clear: 45 };
+    case 'blue-mosque': return { obj: domedMosque(6, 0x6a7e9a), clear: 45 };
+    case 'gateway-of-india': return { obj: fit(arc(), 26), clear: 20 };
+    case 'gyeongbokgung': return { obj: fit(pagoda(), 20), clear: 30 };
+    case 'namsan-tower': return { obj: fit(needleTower(), 236), clear: 20 };
+    case 'marina-bay-sands': return { obj: marinaBaySands(), clear: 70 };
+    case 'obelisco': return { obj: obelisco(), clear: 15 };
     default: return null;
   }
+}
+
+/** Cap Carbon (Bejaia): white stone lighthouse with its keeper's house, lamp lit day and night. */
+function capLighthouse(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xf2efe8, { rough: 0.85 });
+  g.add(mesh(new THREE.BoxGeometry(14, 6, 9), stone, -9, 3, 0));
+  g.add(mesh(new THREE.BoxGeometry(14.6, 0.6, 9.6), mat(0xb8603e, { rough: 0.8 }), -9, 6.3, 0));
+  g.add(mesh(new THREE.CylinderGeometry(2.4, 3.0, 20, 8), stone, 0, 10, 0));
+  g.add(mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.6, 12), mat(0x2a2c30, { metal: 0.6, rough: 0.4 }), 0, 20.3, 0));
+  g.add(mesh(new THREE.CylinderGeometry(1.9, 1.9, 2.8, 12), mat(0xfff6dc, { emissive: 0xfff2c8, ei: 3.5 }), 0, 22, 0));
+  g.add(mesh(new THREE.ConeGeometry(2.3, 2.2, 12), mat(0x2a2c30, { metal: 0.6, rough: 0.4 }), 0, 24.5, 0));
+  return g;
+}
+
+/** Empire State Building: limestone setbacks, the lit crown and the mast. */
+function empireState(): THREE.Group {
+  const g = new THREE.Group();
+  const lime = mat(0xcfc6b4, { rough: 0.75 });
+  const tiers: [number, number, number][] = [[58, 0, 26], [44, 26, 230], [36, 230, 300], [26, 300, 330], [16, 330, 352]];
+  for (const [w, y0, y1] of tiers) g.add(mesh(new THREE.BoxGeometry(w, y1 - y0, w * 0.8), lime, 0, (y0 + y1) / 2, 0));
+  for (const x of [-15, 15]) g.add(mesh(new THREE.BoxGeometry(6, 200, 36), mat(0xb8b0a0, { rough: 0.8 }), x, 128, 0));
+  g.add(mesh(new THREE.BoxGeometry(12, 26, 10), mat(0xfff4dc, { emissive: 0xffe8c0, ei: 1.2 }), 0, 365, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.6, 2.4, 70, 8), mat(0xd8d8d8, { metal: 0.8, rough: 0.3 }), 0, 413, 0));
+  return g;
+}
+
+/** A great dome over a square hall, half-domes and semi-domes stepping down, minarets at the corners. */
+function domedMosque(minarets: number, dome: number): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xd8c8a8, { rough: 0.85 });
+  const lead = mat(dome, { rough: 0.5, metal: 0.3 });
+  g.add(mesh(new THREE.BoxGeometry(64, 26, 64), stone, 0, 13, 0));
+  g.add(mesh(new THREE.CylinderGeometry(15, 16, 8, 24), stone, 0, 30, 0));
+  g.add(mesh(new THREE.SphereGeometry(16, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), lead, 0, 34, 0));
+  for (const [x, z] of [[-24, 0], [24, 0], [0, -24], [0, 24]]) g.add(mesh(new THREE.SphereGeometry(9, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), lead, x, 26, z));
+  const spots: [number, number][] = minarets === 6 ? [[-40, -40], [40, -40], [-40, 40], [40, 40], [-52, 0], [52, 0]] : [[-40, -40], [40, -40], [-40, 40], [40, 40]];
+  for (const [x, z] of spots) { const m = minaret(58, 0xe8dcc8, dome); m.position.set(x, 0, z); g.add(m); }
+  return g;
+}
+
+/** Marina Bay Sands: three towers carrying the long SkyPark across the top. */
+function marinaBaySands(): THREE.Group {
+  const g = new THREE.Group();
+  const glass = mat(0xb8cad8, { rough: 0.15, metal: 0.8 });
+  for (const x of [-60, 0, 60]) {
+    g.add(mesh(new THREE.BoxGeometry(26, 194, 14), glass, x, 97, -6));
+    g.add(mesh(new THREE.BoxGeometry(26, 194, 14), glass, x, 97, 8).rotateY(0.12));
+  }
+  g.add(mesh(new THREE.BoxGeometry(340, 8, 38), mat(0xe8ecf0, { rough: 0.4, metal: 0.4 }), 20, 198, 0));
+  return g;
+}
+
+/** The Obelisco of Buenos Aires: a white obelisk on the avenue. */
+function obelisco(): THREE.Group {
+  const g = new THREE.Group();
+  const white = mat(0xf0ede6, { rough: 0.6 });
+  g.add(mesh(new THREE.CylinderGeometry(3.4 / Math.SQRT2, 6.8 / Math.SQRT2, 63, 4).rotateY(Math.PI / 4), white, 0, 31.5, 0));
+  g.add(mesh(new THREE.ConeGeometry(3.4 / Math.SQRT2, 4.5, 4).rotateY(Math.PI / 4), white, 0, 65.2, 0));
+  return g;
+}
+
+/** Monte-Carlo casino: Beaux-Arts front, two corner towers and a copper-green dome. */
+function casino(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xe8dcc4, { rough: 0.7 });
+  const copper = mat(0x5a9a82, { rough: 0.5, metal: 0.4 });
+  g.add(mesh(new THREE.BoxGeometry(60, 18, 30), stone, 0, 9, 0));
+  for (const x of [-26, 26]) {
+    g.add(mesh(new THREE.BoxGeometry(9, 30, 9), stone, x, 15, -12));
+    g.add(mesh(new THREE.ConeGeometry(6, 9, 4).rotateY(Math.PI / 4), copper, x, 34.5, -12));
+  }
+  g.add(mesh(new THREE.SphereGeometry(9, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), copper, 0, 18, 2));
+  g.add(mesh(new THREE.BoxGeometry(60, 1.2, 1), mat(0xfff0d0, { emissive: 0xffe8c0, ei: 1.5 }), 0, 17.5, -15.2));
+  return g;
 }
 
 /** Port dressing: a row of gantry cranes and stacked shipping containers. */

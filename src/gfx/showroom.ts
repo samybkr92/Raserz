@@ -10,6 +10,7 @@ import { Track } from '../game/track';
 import { trackById } from '../data/tracks';
 import { buildTrackView } from './trackView';
 import { CHAPTERS } from '../data/campaign';
+import { dressOutfit } from './outfit';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { DRIVERS } from '../data/roster';
 
@@ -154,7 +155,7 @@ function outsideTex(): THREE.CanvasTexture {
 
 // Paddock plots: 16 m country sets spaced along the promenade (tools/blender/paddock.py).
 const PLOT_W = 18;
-interface Plot { id: string; group: THREE.Group; state: 'empty' | 'loading' | 'ready'; mixer: THREE.AnimationMixer | null; car: KartView | null; carKey: string }
+interface Plot { id: string; group: THREE.Group; state: 'empty' | 'loading' | 'ready'; mixer: THREE.AnimationMixer | null; car: KartView | null; carKey: string; skin: number }
 
 /** Outdoor golden-hour light for the paddock. */
 export const PADDOCK: Palette = {
@@ -340,7 +341,7 @@ export class Showroom {
       g.position.set(i * PLOT_W, 0, 0);
       g.visible = false;
       root.add(g);
-      return { id: d.id, group: g, state: 'empty', mixer: null, car: null, carKey: '' };
+      return { id: d.id, group: g, state: 'empty', mixer: null, car: null, carKey: '', skin: 0 };
     });
     this.paddockRoot = root;
   }
@@ -373,6 +374,9 @@ export class Showroom {
       }
       const setup = this.selected && this.selected.driver.id === pl.id ? this.selected : this.setupFor?.(pl.id);
       if (!setup) return;
+      // The outfit the driver wears (garage skins).
+      const skin = setup.skin ?? 0;
+      if (pl.state === 'ready' && pl.skin !== skin) { dressOutfit(pl.group, skin, setup.driver.colors.paint); pl.skin = skin; }
       const key = `${setup.car.id}|${JSON.stringify(setup.cosmetics)}`;
       if (pl.car && pl.carKey === key) return;
       this.dropCar(pl);

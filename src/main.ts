@@ -176,7 +176,7 @@ class Game implements GameApi {
 
   quickRace(o: { track: string; format: Format; reverse: boolean; cls: PowerClass }): void {
     const p = this.profile;
-    const field = o.format === 'chrono' ? [] : rivals(p.selected.driver, 7);
+    const field = o.format === 'chrono' ? [] : rivals(p.selected.driver, 11);
     this.start({
       track: trackById(o.track), reverse: o.reverse, laps: 2, format: o.format, pods: true,
       entrants: [playerSetup(p, o.cls), ...field.map((id, i) => aiSetup(id, o.cls, 0.35 + i * 0.05))],
@@ -395,6 +395,7 @@ class Game implements GameApi {
     loading.querySelector('p')!.innerHTML = `${flag(cfg.track.flag)} ${cfg.track.name}${cfg.reverse ? ' (Reverse)' : ''}`;
     await new Promise((r) => setTimeout(r, 30));
     this.view?.dispose();
+    this.stage.mirror = null;
     const race = new Race(cfg);
     const view = new RaceView(race);
     try {
@@ -408,6 +409,7 @@ class Game implements GameApi {
     }
     this.race = race;
     this.view = view;
+    this.stage.mirror = view.mirror;
     this.stage.setEnvironment(cfg.track.palette, atmosphereFor(cfg.track.id));
     this.stage.setHaze(true);
     const atmo = atmosphereFor(cfg.track.id);
@@ -496,6 +498,7 @@ class Game implements GameApi {
     this.audio.music(false);
     this.view?.dispose();
     this.view = null;
+    this.stage.mirror = null;
     this.race = null;
     this.menus.open(screen, true);
   }

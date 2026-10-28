@@ -1,8 +1,9 @@
 # Raserz
 
-Arcade buggy racing around the world: 22 drivers from 22 countries, signature cars and home
-circuits, 25 Power-Up Pods, 22 Signature Ultimates, a 313-race campaign, cups, a World Cup and
-Horsepower Leagues. Runs in the browser on PC, tablet and phone and installs like an app (PWA).
+Arcade street racing in 31 real places on six continents. Leo or Eva wants to be the greatest driver:
+beat 20 rivals one by one (each joins your crew), then face Samy in Algiers and in Bejaia. 19 real cars
+(no logos, their own names), 25 Power-Up Pods, Signature Ultimates, cups, a World Cup and Horsepower
+Leagues. Runs in the browser on PC, tablet and phone and installs like an app (PWA).
 
 ## Play / develop
 
@@ -32,23 +33,27 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
 
 ## Game systems (per the design document)
 
-- **Race formats:** Standard (8 drivers, 2 laps), Elimination (last place out every 15 s),
+- **Race formats:** Standard (12 cars, 2 laps), Elimination (last place out every 15 s),
   Chronometer (solo lap, checkpoint gates add time), Boss 1v1, tournament heats.
 - **Power-Up Pods (25):** `src/data/powerups.ts`, behaviour in `src/game/pods.ts`.
 - **Signature Ultimates (22):** 5 s, once per lap, re-arm on the line — `src/game/ultimates.ts`.
-- **Harmony:** signature car or home track (Lv1), both (Lv2: halo + golden rims).
+- **Story:** Leo and Eva share one career. 29 chapters, one per place, in four power classes: 20 end
+  in a 1v1 with a rival who then joins the crew (and can be driven), 9 in an elimination showdown.
+  Then Samy: Algiers (medium-hard) and the final test in Bejaia (very hard, the only race ever run
+  there) — `src/data/campaign.ts`. Beating him gives his Phantom Stage 3 (one headlight lit).
+- **Cars:** 19 real cars, independent of the drivers, bought as the story reaches each class —
+  `src/data/roster.ts`, models from `tools/blender/import_car.py` (credits in
+  `public/models/cars/CREDITS.txt`). Drivers have four outfits each (1 free, 2 coins, 1 diamonds).
 - **Samy:** Time Stop (rivals, traps and missiles frozen 5 s; monochrome-cyan screen with a ticking clock) on a decision tree (missile intercept, apex freeze, final-lap clutch), 0.5 s
   ticking/cyan-headlight warning — a shield raised in that window blocks the freeze.
-  Unlock early from Section 16 or in Section 20 with a fully upgraded 1000 HP car (1200 HP).
-- **Campaign:** 20 sections, 4 power classes, 313 races — `src/data/campaign.ts`.
-- **Tournaments:** continental cups (incl. Africa's 5-car wildcard heat), Intercontinental Cup of
+  He only races a fully upgraded 1000 HP car (1200 HP).
+- **Tournaments:** five continental cups over each continent's places, Intercontinental Cup of
   Champions, 16-player World Cup, Apex HP Leagues (4/6/8/10 tracks, 10-8-6-5-4-3-2-1).
 - **Economy:** classes 250/500/750/1000 HP, 4 upgrades × 5 levels, shop, cosmetics, Chrono Glow.
 - **Trophy Archive:** 3D hall with badges, cups, crowns, league cups and career stats.
-- **Driver paddock & hub:** every driver has a plot in their country's setting doing a local
-  tradition on a loop (mint tea in Marrakech, kendo in Tokyo, chaabi on the mandole in Algiers, a
-  pub bar in London, Naadam archery, a Bedouin coffee majlis, flamenco, pizza tossing, ...) with
-  their car parked beside them; the camera glides along the promenade as you browse drivers
+- **Driver paddock & hub:** every driver has a pit-garage bay and is busy with their own thing in
+  motion capture (sim rig, heavy bag, DJ set, tyre pressures, fencing, an interview, hoops, coffee...)
+  with a car parked beside them; the camera glides along the bays as you browse drivers
   (`tools/blender/paddock.py`, `src/gfx/showroom.ts`). The hub sits on top of it: black rounded
   cards, a row of picture tiles for the modes, the driver's name large, no emoji. Settings include
   touch steering: drag or tilt (motion sensors).
@@ -58,7 +63,11 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
   lamps, lantern strings, neon billboards, diner signs, tunnel gantries, torches or papel-picado garlands,
   with glow pools and wet-road light streaks; high-gloss clear-coat car paint, head/tail lights and
   tail-light streaks; lens flare, heat haze and god rays where the spec calls for them —
-  `src/data/atmosphere.ts`, `src/gfx/trackLights.ts`, `src/gfx/weather.ts`.
+  `src/data/atmosphere.ts`, `src/gfx/trackLights.ts`, `src/gfx/weather.ts`. On wet tracks at high quality the road
+  mirrors the cars, lamps and neon (`src/gfx/wetMirror.ts`); cars spit twin tailpipe flames under boost (and pop on
+  lift-off) and throw sparks; the barriers carry black "<PLACE> GP" boards.
+- **HUD:** LAP and RANK boxes top-left, minimap bottom-left, a round speedometer with a turbo arc bottom-right, the
+  nitro button (three charges) and the ultimate top-right, pods top-centre (`src/ui/hud.ts`).
 - **Online (free):** host a room, friends join with a 5-digit code (keypad works on gamepad and
   touch). Up to 8 humans plus AI fill, Standard or Elimination, any track and HP class. Peer-to-peer
   WebRTC via the free public PeerJS signalling server — no game server, no accounts, no cost. The host
@@ -71,13 +80,13 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
 | Path | Role |
 |---|---|
 | `src/data/` | Roster, tracks, pods, economy, campaign (all data-driven) |
-| `src/core/` | Profile/save, unlocks, harmony, tournament engine (pure logic) |
+| `src/core/` | Profile/save, story progress, crew, shop, tournament engine (pure logic) |
 | `src/game/` | Track geometry, kart physics, race controller, pods, ultimates, AI |
 | `src/gfx/` | Renderer, track/terrain/landmarks, karts, effects, menu showrooms |
 | `src/ui/` | HUD, menus, focus navigation |
 | `src/net/` | Online rooms (PeerJS) and the race snapshot/control wire format |
 | `tools/maps/bake.py` | Real-world circuits: finds (or routes through chosen waypoints) a loop of real streets per city and bakes city data (`public/maps/`, `src/data/realTracks.ts`) |
-| `tools/blender/` | Headless Blender: hero props (`props.py`), the buggy + driver (`buggy.py`, `racer.py`), per-city facade kits rendered to atlases (`facades.py`), the real buildings rebuilt with them (`city.py`), the menu workshop (`garage.py`), the 22 animated driver plots (`paddock.py`, `paddock_kit.py`) and the people: a MakeHuman importer (`human.py`, data via `tools/fetch_makehuman.sh`), the 22 drivers' looks (`people.py`), trackside fans (`crowd.py`), the seated buggy driver (`driver.py`) and motion-capture clips from Quaternius' CC0 Universal Animation Library retargeted onto them (`mocap.py`, data in `UAL_DIR`); the scenes' surfaces use Poly Haven CC0 textures (`surfaces.py`, `tools/fetch_polyhaven.sh`); imported Sketchfab cars (`import_car.py`) |
+| `tools/blender/` | Headless Blender: hero props (`props.py`), the buggy + driver (`buggy.py`, `racer.py`), per-city facade kits rendered to atlases (`facades.py`), the real buildings rebuilt with them (`city.py`), the menu workshop (`garage.py`), the animated pit-garage bays (`paddock.py`, `paddock_kit.py`) and the people: a MakeHuman importer (`human.py`, data via `tools/fetch_makehuman.sh`), the drivers' looks (`people.py`), hero portraits (`portrait.py`), trackside fans (`crowd.py`), the seated buggy driver (`driver.py`) and motion-capture clips from Quaternius' CC0 Universal Animation Library retargeted onto them (`mocap.py`, data in `UAL_DIR`); the scenes' surfaces use Poly Haven CC0 textures (`surfaces.py`, `tools/fetch_polyhaven.sh`); imported Sketchfab cars (`import_car.py`) |
 | `tests/` | Logic, every pod/ultimate, every track and mode simulated |
 
 ## Assets & licences

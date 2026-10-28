@@ -10,6 +10,7 @@ import type { Palette, SkyKey } from '../data/tracks';
 import { TIME, PAINT, type Atmosphere } from '../data/atmosphere';
 import { loadSky, sunDirection, horizonColor } from './pbr';
 import { WeatherFx } from './weather';
+import type { WetMirror } from './wetMirror';
 
 /** Final colour grade (display space): speed blur, vibrance, filmic contrast, split toning (cool indigo shadows,
  * warm golden highlights), white balance, vignette and heat shimmer. */
@@ -492,8 +493,12 @@ export class Stage {
     if (this.grade) this.grade.uniforms.haze.value = on ? this.gradeU.haze : 0;
   }
 
+  /** Wet-road reflection of the current race (rendered before the frame). */
+  mirror: WetMirror | null = null;
+
   render(): void {
     this.updateFlare();
+    this.mirror?.update(this.renderer, this.scene, this.camera);
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
   }

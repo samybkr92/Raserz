@@ -176,7 +176,7 @@ export class Menus {
       case 'skin': {
         const [id, n] = v.split(':');
         const done = ownsSkin(p, id, Number(n)) ? wearSkin(p, id, Number(n)) : buySkin(p, id, Number(n));
-        buy(done); if (done) this.api.focusDriver(id);
+        buy(done); if (done) this.api.showroom('garage', id);
         break;
       }
       case 'quality': this.api.setQuality(v as Profile['settings']['quality']); ok(); this.render(true); break;
@@ -528,7 +528,7 @@ export class Menus {
       </div>`;
     } else if (tab === 'cars') {
       const owned = CARS.filter((c) => p.cars[c.id]);
-      content = `<div class="cards">${owned.map((c) => `<button class="dcard ${c.id === car.id ? 'on' : ''}" data-nav data-act="pick-car" data-v="${c.id}" data-key="car:${c.id}">
+      content = `<div class="cards">${owned.map((c) => `<button class="dcard carcard ${c.id === car.id ? 'on' : ''}" data-nav data-act="pick-car" data-v="${c.id}" data-key="car:${c.id}" style="--img:url(${art(`ui/cars/${c.id}.webp`)})">
           <b>${c.name}</b><small>${carHP(p.cars[c.id])} HP · ${p.cars[c.id].cls} class</small>${c.boss ? `<small>${icon('relic')} Samy's car</small>` : ''}</button>`).join('')}</div>
         <p class="sub">Any driver races any car. More cars in the ${this.btn(`${icon('shop')} SHOP`, 'go', 'shop', 'small')}</p>`;
     } else {

@@ -20,15 +20,21 @@ export class Hud {
   private last: Record<string, string> = {};
 
   constructor() {
+    // Layout after the key art: LAP and RANK boxes top-left, minimap bottom-left, speedometer with its turbo arc
+    // bottom-right, the nitro button top-right (the ultimate under it), pods top-centre.
+    const arc = (cls: string, r: number) => `<circle class="${cls}" cx="60" cy="60" r="${r}" pathLength="100" />`;
     this.root.innerHTML = `
-      <div class="h-pos"></div>
+      <div class="h-tl"><div class="h-box"><small>LAP</small><div class="h-lap"></div></div><div class="h-box"><small>RANK</small><div class="h-pos"></div></div></div>
+      <div class="h-time"></div>
       <div class="h-board"></div>
       <div class="h-slots"><div class="slot s0"><span></span><i></i></div><div class="slot s1"><span></span><i></i></div><b class="slot-key"></b></div>
-      <div class="h-right"><div class="h-lap"></div><div class="h-time"></div><div class="h-mode"></div></div>
-      <div class="h-ult"><div class="ult-ring"><span></span></div><div class="ult-text"><b></b><small></small></div></div>
-      <div class="h-nitro"><i></i><i></i><i></i><small>NITRO</small></div>
+      <div class="h-mode"></div>
+      <div class="h-tr">
+        <div class="h-nitro"><div class="n-ring"><span>${icon('nitro')}</span></div><small>NITRO</small></div>
+        <div class="h-ult"><div class="ult-ring"><span></span></div><div class="ult-text"><b></b><small></small></div></div>
+      </div>
+      <div class="h-speed"><svg viewBox="0 0 120 120">${arc('sp-bg', 50)}${arc('sp-val', 50)}${arc('sp-tbg', 57)}${arc('sp-turbo', 57)}</svg><b>0</b><small>KM/H</small><em>TURBO</em></div>
       <div class="h-armor"><i></i></div>
-      <div class="h-speed"><b>0</b><small>KM/H</small></div>
       <canvas class="h-map" width="200" height="200"></canvas>
       <div class="h-msg"></div>
       <div class="h-count"></div>
@@ -86,16 +92,23 @@ export class Hud {
     const n = race.cfg.format === 'elimination' ? race.active.length : race.karts.length;
     const L = race.track.length;
     this.set('pos', this.els.pos, `<b>${p.place}</b><sup>${ord(p.place)}</sup><small>/${n}</small>`);
+    void ord;
     const top = [...race.active].sort((a, b) => a.place - b.place).slice(0, 4);
     this.set('board', this.els.board, race.cfg.format === 'chrono' ? '' : top.map((k) => `<div class="${k.isPlayer ? 'me' : ''}"><i style="background:${hex(k.driver.colors.paint)}"></i>${k.place}. ${k.driver.name}</div>`).join(''));
     const lap = Math.min(Math.max(p.lapOf(L), 1), race.laps);
-    this.set('lap', this.els.lap, race.cfg.format === 'elimination' ? `LAP <b>${Math.max(p.lapOf(L), 1)}</b>` : p.finished ? '<b>FINISHED</b>' : `LAP <b>${lap}</b>/${race.laps}`);
+    this.set('lap', this.els.lap, race.cfg.format === 'elimination' ? `<b>${Math.max(p.lapOf(L), 1)}</b>` : p.finished ? '<b>FIN</b>' : `<b>${lap}</b><small>/${race.laps}</small>`);
     this.els.time.textContent = fmtTime(p.finished ? p.finishTime : race.time);
     if (race.cfg.format === 'elimination') this.set('mode', this.els.mode, `<span class="elim">ELIMINATION IN <b>${Math.ceil(race.eliminationIn)}</b></span>`);
     else if (race.cfg.format === 'chrono') this.set('mode', this.els.mode, `<span class="chrono ${race.chronoLeft < 5 ? 'low' : ''}">${icon('chrono')} <b>${race.chronoLeft.toFixed(1)}</b>s</span>`);
     else if (race.cfg.format === 'boss') { const boss = race.karts.find((k) => !k.isPlayer)!; this.set('mode', this.els.mode, `<span class="boss">${icon('boss')} ${boss.driver.id === 'samy' ? 'BOSS' : 'RIVAL'} <b>${boss.driver.name}</b></span>`); }
     else this.set('mode', this.els.mode, '');
-    this.els.speed.firstElementChild!.textContent = String(Math.round(Math.max(0, p.speed) * 3.6));
+    // Speedometer: the needle arc against the car's top speed (boost pushes past it), turbo arc for drift charge and boost.
+    const sp = this.els.speed;
+    sp.querySelector('b')!.textContent = String(Math.round(Math.max(0, p.speed) * 3.6));
+    sp.style.setProperty('--v', String(Math.min(1, Math.max(0, p.speed) / (p.topSpeed * 1.3))));
+    const turbo = p.boostTime > 0 ? 1 : p.drifting ? Math.min(1, p.driftLevel / 3 + 0.08) : 0;
+    sp.style.setProperty('--t', turbo.toFixed(3));
+    sp.classList.toggle('boost', p.boostTime > 0);
 
     // Pod slots.
     const keys = { keyboard: ['E', 'Q', 'SHIFT'], gamepad: ['X', 'Y', 'LB'], touch: ['', '', ''] }[mode];
@@ -126,11 +139,11 @@ export class Hud {
     this.set('ultText', ultEl.querySelector('.ult-text') as HTMLElement,
       `<b>${p.driver.ultimateName}</b><small>${p.ultTime > 0 ? 'ACTIVE ' + p.ultTime.toFixed(1) + 's' : usedThisLap ? 'Used — re-arms next lap' : ready ? `READY! ${keys[1] ? '[' + keys[1] + ']' : ''}` : 'Charging…'}</small>`);
 
-    // Nitro bars.
-    const bars = this.els.nitro.querySelectorAll('i');
-    bars.forEach((b, i) => (b as HTMLElement).style.setProperty('--f', String(Math.max(0, Math.min(1, (p.nitro - i * 0.333) / 0.333)))));
+    // Nitro button: the ring fills in three charges.
+    this.els.nitro.style.setProperty('--n', Math.max(0, Math.min(1, p.nitro)).toFixed(3));
+    this.els.nitro.classList.toggle('ready', p.nitro >= 0.333 && !p.has('nonitro'));
     this.els.nitro.classList.toggle('blocked', p.has('nonitro'));
-    this.els.nitro.dataset.key = keys[2];
+    (this.els.nitro.querySelector('small') as HTMLElement).dataset.key = keys[2];
     (this.els.armor.firstElementChild as HTMLElement).style.width = `${Math.max(0, 100 - p.damage)}%`;
 
     // Warnings and screen effects.

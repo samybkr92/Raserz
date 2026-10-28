@@ -16,6 +16,8 @@ const CURB = 1.3;
 
 export interface TrackView {
   group: THREE.Group;
+  /** Wet road materials and how wet (for the wet-road mirror), and the ground-level meshes it leaves out. */
+  wet: { mats: { mat: THREE.MeshStandardMaterial; wet: number }[]; flat: THREE.Object3D[] };
   update(dt: number, time: number, cam: THREE.Vector3): void;
 }
 
@@ -24,6 +26,8 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
   const pal = track.def.palette;
   const atmo = atmosphereFor(track.def.id);
   const water: THREE.Mesh[] = [];
+  const wetMats: { mat: THREE.MeshStandardMaterial; wet: number }[] = [];
+  const flat: THREE.Object3D[] = [];
 
   // ---------- road (one mesh per surface run) ----------
   const runs: { surface: Surface; from: number; to: number }[] = [];
@@ -54,13 +58,17 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     group.add(mesh);
+    flat.push(mesh);
+    if (wet >= 0.45) wetMats.push({ mat, wet });
   }
   // Painted markings as decals over the photo surface (asphalt/cobble/wet only).
   const lineMat = new THREE.MeshStandardMaterial({ color: pal.line, roughness: 0.6, emissive: pal.night ? pal.line : 0x000000, emissiveIntensity: pal.night ? 0.8 : 0, polygonOffset: true, polygonOffsetFactor: -2 });
   const painted = (i: number) => ['asphalt', 'wet', 'cobble'].includes(track.surfaces[i]);
   for (const side of [-1, 1]) {
     const edge = ribbon(track, 0, SAMPLES, (i) => side * (track.width[i] - 0.45) - (painted(i) ? 0.14 : 0), (i) => side * (track.width[i] - 0.45) + (painted(i) ? 0.14 : 0), 0.045, 16);
-    group.add(new THREE.Mesh(edge, lineMat));
+    const m = new THREE.Mesh(edge, lineMat);
+    group.add(m);
+    flat.push(m);
   }
   const dash = document.createElement('canvas');
   dash.width = 4; dash.height = 64;
@@ -69,7 +77,9 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
   const dashTex = new THREE.CanvasTexture(dash);
   dashTex.wrapT = THREE.RepeatWrapping;
   const center = ribbon(track, 0, SAMPLES, (i) => (painted(i) ? -0.12 : 0), (i) => (painted(i) ? 0.12 : 0), 0.045, 8);
-  group.add(new THREE.Mesh(center, new THREE.MeshStandardMaterial({ color: pal.line, alphaMap: dashTex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, emissive: pal.night ? pal.line : 0, emissiveIntensity: pal.night ? 0.8 : 0 })));
+  const centerLine = new THREE.Mesh(center, new THREE.MeshStandardMaterial({ color: pal.line, alphaMap: dashTex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, emissive: pal.night ? pal.line : 0, emissiveIntensity: pal.night ? 0.8 : 0 }));
+  group.add(centerLine);
+  flat.push(centerLine);
 
   // ---------- curbs + shoulders ----------
   const curbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
@@ -84,10 +94,12 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
     const curb = new THREE.Mesh(curbGeo, curbMat);
     curb.receiveShadow = true;
     group.add(curb);
+    flat.push(curb);
     const sh = ribbon(track, 0, SAMPLES, side < 0 ? (i) => -(track.wallAt(i) + 2) : outer, side < 0 ? outer : (i) => track.wallAt(i) + 2, 0.02, 12);
     const shoulder = new THREE.Mesh(sh, shoulderMat);
     shoulder.receiveShadow = true;
     group.add(shoulder);
+    flat.push(shoulder);
   }
 
   // ---------- barriers: bevelled swept profile with stripes ----------
@@ -178,6 +190,7 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
 
   return {
     group,
+    wet: { mats: wetMats, flat },
     update(dt, time, cam) {
       lights.update(dt, time, cam);
       city?.update(dt, time);

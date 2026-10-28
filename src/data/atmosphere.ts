@@ -158,7 +158,7 @@ export const ATMOS: Record<string, Atmosphere> = {
   },
   // Story finale: a storm breaking over the Gulf of Bejaia, sun rays through the clouds, soaked road.
   bejaia: {
-    time: 'afternoon', sky: 'overcast', wet: 0.95, weather: ['spray', 'mist'], lights: ['lamps'], neon: [0xffe6c0, 0xfff4e0], fogFar: 1400, godRays: true,
+    time: 'afternoon', sky: 'overcast', wet: 0.95, weather: ['rain', 'spray', 'mist'], lights: ['lamps'], neon: [0xffe6c0, 0xfff4e0], fogFar: 1400, godRays: true,
     procSky: true, skyTop: 0x2e3440, skyMid: 0x6c7684, skyHorizon: 0xd0d4d8,
     vibe: 'Bejaia Grand Prix: the final test. Storm clouds over Yemma Gouraya, sun breaking through, Cap Carbon lighthouse on the point.',
     road: 'Rain-soaked asphalt mirroring the broken sky.', grade: G(0.95, 1.2, -0.05, 0.3, 0.45),

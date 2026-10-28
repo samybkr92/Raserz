@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { loadGLB, cloneScene, recolorBody, racerPath, paintRacer } from './assets';
 import { cosmeticById } from '../data/economy';
+import { outfitColours } from './outfit';
 import type { Kart } from '../game/kart';
 
 const shadowTex = (() => {
@@ -86,8 +87,12 @@ export class KartView {
   private bodyMats: THREE.MeshPhysicalMaterial[] = [];
   private trail: { mesh: THREE.Mesh; pts: THREE.Vector3[]; tail: THREE.Vector3 } | null = null;
   private readonly extras: Record<string, THREE.Object3D> = {};
-  private flame!: THREE.Mesh;
+  private flame!: THREE.Group;
+  private flameOuter!: THREE.MeshBasicMaterial;
   private flameColor = 0xffa630;
+  /** Lift-off backfire: a short pop of flame when the throttle is released at speed. */
+  private backfire = 0;
+  private lastThrottle = 0;
   private glow: THREE.Mesh | null = null;
   private glowMode = 'none';
   private glowColor = new THREE.Color();
@@ -213,7 +218,9 @@ export class KartView {
     }
     // Blender buggies eject a helmeted Blender racer in the driver's colours.
     const flyer = named ? cloneScene(await loadGLB(racerPath(driver.model, true))) : cloneScene(charG);
-    if (named) paintRacer(flyer, paint, driver.colors.accent);
+    // The racer wears the driver's outfit (garage skin) — not the car's paint.
+    const outfit = outfitColours(k.setup.skin ?? 0, driver.colors.paint);
+    if (named) paintRacer(flyer, outfit ? outfit[0] : driver.colors.paint, driver.colors.accent);
     flyer.scale.setScalar(named ? 1.1 : 2.4);
     flyer.visible = false;
     this.world.add(flyer);
@@ -284,11 +291,24 @@ export class KartView {
     const ex = cosmetics.exhaust ? cosmeticById(cosmetics.exhaust) : null;
     const flameColor = Number(ex?.look.color ?? 0xffa630);
     this.flameColor = flameColor;
-    this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.8, 10), new THREE.MeshBasicMaterial({ color: flameColor, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-    this.flame.rotation.x = -Math.PI / 2;
-    this.flame.position.set(0, 0.7, -length / 2 - 0.8);
+    // Twin tailpipe flames under the rear bumper: a hot white-blue core inside the coloured outer flame.
+    const bb = new THREE.Box3().setFromObject(this.body);
+    const pipeY = bb.min.y + (bb.max.y - bb.min.y) * 0.22, pipeZ = bb.min.z - 0.05, pipeX = (bb.max.x - bb.min.x) * 0.24;
+    this.flame = new THREE.Group();
+    this.flameOuter = new THREE.MeshBasicMaterial({ color: flameColor, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const core = new THREE.MeshBasicMaterial({ color: 0xdff2ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const outerG = new THREE.ConeGeometry(0.16, 1.1, 10).translate(0, -0.55, 0);
+    const coreG = new THREE.ConeGeometry(0.07, 0.55, 8).translate(0, -0.275, 0);
+    for (const sx of [-1, 1]) {
+      const pipe = new THREE.Group();
+      pipe.position.set(sx * pipeX, pipeY, pipeZ);
+      pipe.rotation.x = Math.PI / 2;
+      pipe.add(new THREE.Mesh(outerG, this.flameOuter), new THREE.Mesh(coreG, core));
+      this.flame.add(pipe);
+    }
     this.flame.visible = false;
     this.tilt.add(this.flame);
+    this.extras.pipes = this.flame;
   }
 
   private buildStatusVisuals(): void {
@@ -397,9 +417,16 @@ export class KartView {
     }
 
     const boosting = k.boostTime > 0;
-    this.flame.visible = boosting;
-    (this.flame.material as THREE.MeshBasicMaterial).color.setHex(k.boostMul >= 1.1 ? 0x3fb6ff : this.flameColor);
-    if (boosting) { const s = 0.8 + Math.random() * 0.5; this.flame.scale.set(s, s * (k.boostMul > 1.2 ? 1.6 : 1.1), s); }
+    const throttle = k.throttleIn;
+    if (!boosting && this.lastThrottle > 0.5 && throttle < 0.2 && k.speed > 22 && Math.random() < 0.6) this.backfire = 0.12 + Math.random() * 0.1;
+    this.lastThrottle = throttle;
+    this.backfire = Math.max(0, this.backfire - dt);
+    this.flame.visible = boosting || this.backfire > 0;
+    this.flameOuter.color.setHex(boosting && k.boostMul >= 1.1 ? 0x3fb6ff : this.flameColor);
+    if (this.flame.visible) {
+      const len = boosting ? (k.boostMul > 1.2 ? 1.7 : 1.2) : 0.6;
+      for (const pipe of this.flame.children) { const s = 0.85 + Math.random() * 0.35; pipe.scale.set(s, len * (0.8 + Math.random() * 0.4), s); }
+    }
 
     // Status visuals.
     const vis = (name: string, on: boolean) => { if (this.extras[name]) this.extras[name].visible = on; };

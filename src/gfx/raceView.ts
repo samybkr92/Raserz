@@ -4,6 +4,7 @@ import type { Race, RaceEvent, Entity } from '../game/race';
 import { DRIFT_COLORS } from '../game/kart';
 import { atmosphereFor } from '../data/atmosphere';
 import { buildTrackView, type TrackView } from './trackView';
+import { WetMirror } from './wetMirror';
 import { KartView } from './kartView';
 import { Effects } from './effects';
 import { makeEntityMesh, updateEntityMesh } from './entityView';
@@ -20,6 +21,8 @@ export class RaceView {
   private time = 0;
 
   private readonly wet: number;
+  /** Wet-road reflection (set on wet tracks at high quality; the stage renders it each frame). */
+  mirror: WetMirror | null = null;
   private reticles: THREE.Sprite[] = [];
   private reticleMat: THREE.SpriteMaterial | null = null;
 
@@ -29,6 +32,13 @@ export class RaceView {
 
   async build(density: number, quality: 'low' | 'medium' | 'high' = 'medium'): Promise<void> {
     this.trackView = await buildTrackView(this.race.track, density, quality);
+    // Wet tracks mirror the cars, lamps and neon in the road (high quality: it renders the scene twice).
+    if (quality === 'high' && this.trackView.wet.mats.length) {
+      const m = new WetMirror(0.5);
+      for (const { mat, wet } of this.trackView.wet.mats) m.attach(mat, wet);
+      for (const o of this.trackView.wet.flat) m.hide(o);
+      this.mirror = m;
+    }
     this.group.add(this.trackView.group, this.effects.group);
     for (const k of this.race.karts) {
       const v = new KartView(k, this.group, !!this.race.track.def.palette.night);
@@ -72,6 +82,7 @@ export class RaceView {
     this.time += dt;
     const race = this.race;
     this.trackView?.update(dt, this.time, this.camera);
+    if (this.mirror) this.mirror.planeY = race.track.heightAt(race.player.hit.s) + 0.03;
     for (const v of this.karts) {
       const k = v.kart;
       const ground = race.track.heightAt(k.hit.s);
@@ -94,6 +105,8 @@ export class RaceView {
       // (Not for the player's own kart: the camera sits right in that spray.)
       if (this.wet >= 0.5 && !k.isPlayer && k.onRoad && Math.abs(k.speed) > 12 && Math.random() < 0.25) this.effects.dust(wheels[Math.random() < 0.5 ? 0 : 1].clone().setY(ground + 0.1), 0xdfe8ff, 1, 0.16);
       if (k.boostTime > 0 && Math.random() < (k.isPlayer ? 0.12 : 0.3)) this.effects.dust(back.clone().setY(k.pos.y + 0.6), 0x9fdcff, 1, k.isPlayer ? 0.22 : 0.35);
+      // Boost: sparks scraping off the under-tray behind the car.
+      if (k.boostTime > 0 && !k.airborne && k.speed > 15 && Math.random() < 0.55) this.effects.spark(back.clone().setY(ground + 0.12), Math.random() < 0.5 ? 0xffe2b0 : 0xff8a3a, 2.2, 2);
       if (k.landImpact > 0.5) this.effects.dust(k.pos.clone().setY(ground), dustC, 4, 1.1);
     }
     for (const e of race.entities) {
@@ -136,6 +149,8 @@ export class RaceView {
 
   /** Free GPU memory for the whole race scene (shared model data simply re-uploads if used again). */
   dispose(): void {
+    this.mirror?.dispose();
+    this.mirror = null;
     for (const v of this.karts) v.dispose();
     const seen = new Set<object>();
     this.group.traverse((o) => {

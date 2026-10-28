@@ -996,18 +996,18 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
 
   // ---------- Grand Prix dressing: sponsor boards on the low barriers (no fences: the city stays in view), crowds ----------
   {
+    // Black boards, white lettering: "<PLACE> GP" alternating with RASERZ, the country's colours as a thin stripe.
     const [bc, bg] = canvas(2048, 128);
     const seg = 2048 / 2;
     const fl = style.flag;
-    bg.fillStyle = '#141024'; bg.fillRect(0, 0, 2048, 128);
-    fl.forEach((c, i) => { bg.fillStyle = c; bg.fillRect((i * seg) / fl.length, 0, seg / fl.length + 1, 128); });
-    bg.fillStyle = 'rgba(0,0,0,0.25)'; bg.fillRect(0, 0, seg, 128);
-    bg.font = '800 66px "Barlow Semi Condensed", system-ui, sans-serif';
+    bg.fillStyle = '#0b0b0d'; bg.fillRect(0, 0, 2048, 128);
+    fl.forEach((c, i) => { bg.fillStyle = c; bg.fillRect((i * 2048) / fl.length, 112, 2048 / fl.length + 1, 16); });
+    bg.fillStyle = '#ffffff'; bg.fillRect(seg - 3, 14, 6, 86);
+    bg.font = '800 74px "Barlow Semi Condensed", system-ui, sans-serif';
     bg.textAlign = 'center'; bg.textBaseline = 'middle';
-    bg.lineWidth = 10; bg.strokeStyle = '#141024';
-    const t1 = `${style.gp} GRAND PRIX`;
-    bg.strokeText(t1, seg / 2, 68); bg.fillStyle = '#ffffff'; bg.fillText(t1, seg / 2, 68);
-    bg.fillStyle = '#ffffff'; bg.fillText('RASERZ', seg * 1.5, 68);
+    bg.fillText(`${style.gp} GP`, seg / 2, 60);
+    bg.font = '800 70px "Barlow Semi Condensed", system-ui, sans-serif';
+    bg.fillText('R A S E R Z', seg * 1.5, 60);
     const banner = tex(bc);
     const bm = new THREE.MeshStandardMaterial({ map: banner, roughness: 0.55, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: lit > 0 ? 0.35 : 0.05, polygonOffset: true, polygonOffsetFactor: -1 });
     for (const side of [-1, 1]) group.add(new THREE.Mesh(wallStrip(track, (i) => side * (track.wallAt(i) - 0.15), 0.1, 0.58, 13, side < 0, side > 0), bm));
