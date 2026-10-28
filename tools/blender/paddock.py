@@ -213,7 +213,8 @@ def v_dread(S, rig_args):
     bag = piece('dread_bag', lambda Mh: (
         Mh.cyl((0, 0, -0.3), (0, 0, -1.25), 0.2, 0.2, M('bag', 0x8a1a1a, 0.6), seg=14),
         Mh.cyl((0, 0, 0), (0, 0, -0.3), 0.01, 0.01, M('chain', 0x8a8a8a, 0.4, 0.9), seg=4)), (-1.0, -0.8, 2.6))
-    R = Rig('dread', *rig_args, clothes=CLOTHES['dread'], at=(-1.75, -0.8, 0), yaw=math.pi / 2)
+    R = Rig('dread', *rig_args, clothes=CLOTHES['dread'], at=(-1.75, -0.8, 0), yaw=math.pi / 2,
+            mocap=[('ual1', 'Punch_Jab', 1), ('ual1', 'Punch_Cross', 1), ('ual2', 'Melee_Hook', 1), ('ual2', 'Melee_Hook_Rec', 1), ('ual1', 'Punch_Jab', 1)])
 
     def anim(p):
         jab = max(0.0, sn(p, 4)) ** 2
@@ -286,7 +287,8 @@ def v_sol(S, rig_args):
         S.cyl((-0.9 + i * 0.14, 0.2, 1.15), (-0.9 + i * 0.14, 0.2, 1.3), 0.035, 0.04, M('juice', 0xf28a1a, 0.15, 0, 0x8a3a0a, 0.2))
     for k in range(6):
         S.cyl((2.8 + k * 0.08, 2.8, 0), (2.9 + k * 0.08, 2.9, 2.2), 0.03, 0.03, M('cane', 0x8ab04a, 0.7), seg=6)
-    R = Rig('sol', *rig_args, clothes=CLOTHES['sol'], at=(-1.6, 1.5, 0), yaw=0.0)
+    R = Rig('sol', *rig_args, clothes=CLOTHES['sol'], at=(-1.6, 1.5, 0), yaw=0.0,
+            mocap=[('ual1', 'Idle_Talking_Loop', 1), ('ual1', 'PickUp_Table', 1)])
     jug = piece('sol_jug', lambda Mh: lathe(Mh, (0, 0, -0.12), [(0.07, 0), (0.09, 0.1), (0.07, 0.2), (0.08, 0.24)], M('jug', 0xd8e8f0, 0.1, 0.2)), parent=None)
     R.attach(jug, 'R', (0, -0.03, 0))
 
@@ -294,7 +296,7 @@ def v_sol(S, rig_args):
         pour = window(p, 0.2, 0.4) * (1 - window(p, 0.7, 0.9))
         R.pose(stand(head=(10, 0, 12 * sn(p, 1)), torso=(6, 0, 0),
                      shR=(-55 - 20 * pour, 18, -10), elR=(-60 + 15 * pour, 0, 0), shL=(-35, -10, 0), elL=(-60, 0, 0)))
-        jug.rotation_euler = (0, math.radians(-70 * pour), 0)
+        jug.rotation_euler = (0, 0, 0) if R.clips else (0, math.radians(-70 * pour), 0)
     return R, [jug], anim
 
 
@@ -321,7 +323,8 @@ def v_mila(S, rig_args):
     box(S, (6.4, 2.6, 2.7), (1.1, 1.1, 0.25), M('phonebox', 0xc8101a, 0.4))
     box(S, (6.4, 2.08, 1.4), (0.75, 0.04, 1.7), M('glass', 0xbcd0d8, 0.1, 0.3))
     import_glb(os.path.join(HERO, 'lm_big_ben.glb'), (-9, 26, 0), 0.25)
-    R = Rig('mila', *rig_args, clothes=CLOTHES['mila'], at=(-1.7, 1.1, 0), yaw=0.0)
+    R = Rig('mila', *rig_args, clothes=CLOTHES['mila'], at=(-1.7, 1.1, 0), yaw=0.0,
+            mocap=[('ual1', 'Idle_Talking_Loop', 1), ('ual2', 'Consume', 1)])
     tap = piece('mila_tap', lambda Mh: Mh.cyl((0, 0, 0), (0, 0, 0.3), 0.025, 0.03, M('taphandle', 0x1a1a1a, 0.4), seg=8), (-1.4, 0.55, 1.5))
     pint = piece('mila_pint', lambda Mh: (
         Mh.cyl((0, 0, -0.08), (0, 0, 0.08), 0.04, 0.048, M('beer', 0xc8801a, 0.1, 0, 0x6a3a0a, 0.3), seg=12),
@@ -494,7 +497,7 @@ def v_nyx(S, rig_args):
     guitar = M('guitar', 0xc8803a, 0.4)
     S.sphere((1.45, 1.4, 0.75), 0.22, guitar, seg=12, rings=8, scale=(0.8, 0.3, 1.1))
     S.cyl((1.45, 1.5, 0.95), (1.45, 1.75, 1.5), 0.03, 0.03, M('guitarneck', 0x3a2414, 0.5))
-    R = Rig('nyx', *rig_args, clothes=CLOTHES['nyx'], at=(-1.6, -0.5, 0), outfit='skirt')
+    R = Rig('nyx', *rig_args, clothes=CLOTHES['nyx'], at=(-1.6, -0.5, 0), outfit='skirt', mocap=[('ual1', 'Dance_Loop', 4)])
 
     def anim(p):
         spin = 360 * window(p, 0.35, 0.65)
@@ -525,7 +528,8 @@ def v_teko(S, rig_args):
     lathe(S, (-7, 0.5, 0), [(0.3, 0), (0.2, 0.3), (0.15, 0.9), (0.4, 1.0), (0.35, 1.3), (0.05, 1.6)], M('stone', 0x8a8a84, 0.95), seg=8)
     lantern(S, 0.8, 3.2, 2.4, 0xfff0e0, 0x1a1a1a)
     import_glb(os.path.join(HERO, 'lm_tokyo_tower.glb'), (14, 70, 0), 0.15)
-    R = Rig('teko', *rig_args, clothes=CLOTHES['teko'], at=(-1.6, -0.6, 0.12), yaw=0.0)
+    R = Rig('teko', *rig_args, clothes=CLOTHES['teko'], at=(-1.6, -0.6, 0.12), yaw=0.0,
+            mocap=[('ual1', 'Sword_Idle', 1), ('ual1', 'Sword_Attack', 1), ('ual2', 'Sword_Regular_A', 1), ('ual2', 'Sword_Regular_A_Rec', 1)])
     shinai = piece('teko_shinai', lambda Mh: (
         Mh.cyl((0, 0, 0.05), (0, -1.1, 0.0), 0.022, 0.02, M('bamboo', 0xd8c890, 0.6), seg=6),
         Mh.cyl((0, 0.15, 0.05), (0, 0.0, 0.05), 0.026, 0.026, M('grip', 0xf2eee4, 0.7), seg=6)), parent=None)
@@ -538,7 +542,7 @@ def v_teko(S, rig_args):
         R.pose(stand(root=((0, -0.18 * strike, 0), (0, 0, 0)), torso=(8 * strike, 0, 0), head=(4, 0, 0),
                      shR=(-90 - 70 * lift, 12, 0), elR=(-30 * lift, 0, 0), shL=(-90 - 70 * lift, -12, 0), elL=(-30 * lift, 0, 0),
                      thR=(-25 * strike, 0, 0), knR=(15 * strike, 0, 0), thL=(10, 0, 0), knL=(20, 0, 0)))
-        shinai.rotation_euler = (math.radians(-60 + 60 * strike), 0, math.radians(-15))
+        shinai.rotation_euler = (0, 0, 0) if R.clips else (math.radians(-60 + 60 * strike), 0, math.radians(-15))
     return R, [shinai], anim
 
 
@@ -731,9 +735,10 @@ def v_rook(S, rig_args):
     for i in range(5):
         for j in range(4):
             S.cyl((5.0, 2.6 - i * 0.3, 0.15 + j * 0.3), (6.6, 2.6 - i * 0.3, 0.15 + j * 0.3), 0.14, 0.14, log, seg=8)
-    S.cyl((-1.2, -1.2, 0), (-1.2, -1.2, 0.5), 0.35, 0.35, M('stump', 0x6a4424, 0.9), seg=12)
-    S.cyl((-1.2, -1.2, 0.5), (-1.2, -1.2, 0.95), 0.16, 0.16, log, seg=10)
-    R = Rig('rook', *rig_args, clothes=CLOTHES['rook'], at=(-1.25, -0.25, 0), yaw=0.0)
+    # A felled-tree trunk standing at chopping height, notched where the axe lands.
+    S.cyl((-0.45, -0.3, 0), (-0.45, -0.3, 1.7), 0.22, 0.2, M('stump', 0x6a4424, 0.9), seg=16)
+    S.cyl((-0.45, -0.3, 1.7), (-0.45, -0.3, 1.74), 0.2, 0.17, M('cut', 0xd8b07a, 0.8), seg=16)
+    R = Rig('rook', *rig_args, clothes=CLOTHES['rook'], at=(-1.3, -0.3, 0), yaw=math.pi / 2, mocap=[('ual2', 'TreeChopping_Loop', 4)])
     axe = piece('rook_axe', lambda Mh: (
         Mh.cyl((0, 0.1, 0), (0, -0.8, 0), 0.025, 0.022, M('handle', 0xc89a5a, 0.6), seg=6),
         Mh.box((0, -0.82, -0.08), (0.03, 0.12, 0.2), M('axehead', 0x8a8e96, 0.3, 0.9))), parent=None)
@@ -746,7 +751,7 @@ def v_rook(S, rig_args):
         R.pose(stand(torso=(35 * down, 0, 0), head=(10 * down, 0, 0),
                      shR=(-170 * up - 60 * down, 10, 0), elR=(-20 * up, 0, 0), shL=(-170 * up - 60 * down, -10, 0), elL=(-20 * up, 0, 0),
                      thR=(-10 * down, 0, 0), knR=(15 * down, 0, 0), thL=(-10 * down, 0, 0), knL=(15 * down, 0, 0)))
-        axe.rotation_euler = (math.radians(-90 + 70 * down), 0, 0)
+        axe.rotation_euler = (math.radians(-20), 0, 0) if R.clips else (math.radians(-90 + 70 * down), 0, 0)
     return R, [axe], anim
 
 
@@ -814,7 +819,9 @@ def v_kayo(S, rig_args):
         Mh.sphere((0, 0, -1.6), 0.25, M('pinata', 0xe8306a, 0.7), seg=12, rings=8),
         [Mh.cyl((0, 0, -1.6), (math.cos(a) * 0.55, 0, -1.6 + math.sin(a) * 0.55), 0.12, 0.02, M('pinata_cone', [0xf2a541, 0x5bc0be, 0x9b5de5][k % 3], 0.7), seg=8)
          for k, a in enumerate([math.tau * i / 5 + 0.3 for i in range(5)])]), (-0.5, -0.9, 3.9))
-    R = Rig('kayo', *rig_args, clothes=CLOTHES['kayo'], at=(-1.7, -0.2, 0), yaw=0.6)
+    R = Rig('kayo', *rig_args, clothes=CLOTHES['kayo'], at=(-1.7, -0.2, 0), yaw=0.6,
+            mocap=[('ual2', 'Sword_Regular_A', 1), ('ual2', 'Sword_Regular_A_Rec', 1), ('ual2', 'Sword_Regular_B', 1),
+                   ('ual2', 'Sword_Regular_B_Rec', 1), ('ual2', 'Sword_Regular_A', 1), ('ual2', 'Sword_Regular_A_Rec', 1)])
     stick = piece('kayo_stick', lambda Mh: Mh.cyl((0, 0.15, 0), (0, -0.9, 0), 0.025, 0.025, M('stick', 0x8a6a3a, 0.7), seg=6), parent=None)
     R.attach(stick, 'R', (0.04, 0, 0))
 
@@ -825,7 +832,7 @@ def v_kayo(S, rig_args):
         R.pose(stand(root=((0, 0, 0), (0, 0, 35 - 70 * sw)), torso=(6, 0, 25 - 50 * sw), head=(-10, 0, 0),
                      shR=(-110, 20 + 25 * (1 - sw), 0), elR=(-40, 0, 0), shL=(-110, -10, 0), elL=(-60, 0, 0),
                      thR=(-10, 0, 0), knR=(15, 0, 0)))
-        stick.rotation_euler = (math.radians(-30), 0, 0)
+        stick.rotation_euler = (0, 0, 0) if R.clips else (math.radians(-30), 0, 0)
         pinata.rotation_euler = (math.radians(10 * hit * sn(p, 2, 0.25)), math.radians(14 * hit * sn(p, 2)), math.tau * p)
     return R, [stick, pinata], anim
 

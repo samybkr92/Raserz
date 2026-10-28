@@ -190,8 +190,9 @@ PARENT = {'torso': 'hips', 'head': 'torso', 'shR': 'torso', 'shL': 'torso', 'elR
 
 
 class Rig:
-    def __init__(self, cid, look, paint, accent, at=(0, 0, 0), yaw=0.0, outfit=None, clothes=None):
+    def __init__(self, cid, look, paint, accent, at=(0, 0, 0), yaw=0.0, outfit=None, clothes=None, mocap=None):
         female, skin_c, hair_style, hair_c = look
+        self.clips = None
         self.base = Vector(at)
         self.yaw = yaw
         skin = M('skin', skin_c, 0.6)
@@ -318,9 +319,12 @@ class HumanRig(Rig):
               ('neck_01', 'head', 0.5), ('head', 'head', 1.0)] + [
         (f'{b}_{s.lower()}', f'{p}{s}', 1.0) for s in 'RL' for b, p in (('upperarm', 'sh'), ('lowerarm', 'el'), ('thigh', 'th'), ('calf', 'kn'))]
 
-    def __init__(self, cid, look, paint, accent, at=(0, 0, 0), yaw=0.0, outfit=None, clothes=None):
+    def __init__(self, cid, look, paint, accent, at=(0, 0, 0), yaw=0.0, outfit=None, clothes=None, mocap=None):
         import human
+        import mocap as _mocap
         import people
+        # Motion capture [(library, clip, repeats)] replaces the joint choreography when the clips are installed.
+        self.clips = mocap if mocap and _mocap.available() else None
         self.base = Vector(at)
         self.yaw = yaw
         arm, self.meshes = human.make_human(cid, people.HUMANS[cid])
@@ -393,6 +397,22 @@ class HumanRig(Rig):
     def hand(self, side='R'):
         return self.parts['el' + side], self.palm[side].copy()
 
+    def attach(self, ob, side='R', offset=(0, 0, 0)):
+        if not self.clips:
+            return Rig.attach(self, ob, side, offset)
+        # Motion capture drives the skeleton directly: carry the prop on the hand bone, same grip as Rig's.
+        from mathutils import Matrix
+        bpy.context.view_layer.update()
+        world = self.parts['el' + side].matrix_world @ Matrix.Translation(self.palm[side] + Vector(offset))
+        bone = 'hand_' + side.lower()
+        pb = self.arm.pose.bones[bone]
+        ob.parent = self.arm
+        ob.parent_type = 'BONE'
+        ob.parent_bone = bone
+        ob.location = (0, 0, 0)
+        bone_world = self.arm.matrix_world @ pb.matrix @ Matrix.Translation((0, pb.bone.length, 0))
+        ob.matrix_parent_inverse = bone_world.inverted() @ world
+
     def pose(self, d):
         # Poses that drop the hips (sitting, crouching) were tuned for Rig's 0.92 m hip joints: keep the same seat height.
         loc, rot = d.get('root', ((0, 0, 0), (0, 0, 0)))
@@ -401,8 +421,19 @@ class HumanRig(Rig):
         Rig.pose(self, d)
 
     def bake_bones(self, frames):
-        """Bake the constrained skeleton to keyframes (visual transforms) and drop the helper empties."""
+        """Bake the constrained skeleton to keyframes (visual transforms) and drop the helper empties.
+        With motion capture, the clips are retargeted onto the skeleton instead."""
         vl = bpy.context.view_layer
+        if self.clips:
+            import mocap
+            for pb in self.arm.pose.bones:
+                for c in list(pb.constraints):
+                    pb.constraints.remove(c)
+            for h in self.helpers:
+                bpy.data.objects.remove(h)
+            self.helpers = []
+            mocap.retarget(self.arm, self.clips, (frames[0], frames[1]), f'{self.arm.name}_mocap')
+            return
         for o in vl.objects:
             o.select_set(False)
         self.arm.select_set(True)
