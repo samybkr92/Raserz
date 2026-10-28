@@ -7,6 +7,8 @@ import { icon } from './icons';
 const ord = (n: number) => (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 export const fmtTime = (t: number): string => { const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(2).padStart(5, '0')}`; };
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+/** Speedometer scale: arcade km/h (1.5x the simulation's metres per second), so street cars read like street cars. */
+const KMH = 3.6 * 1.5;
 
 export class Hud {
   private root = document.getElementById('hud')!;
@@ -26,6 +28,7 @@ export class Hud {
     this.root.innerHTML = `
       <div class="h-tl"><div class="h-box"><small>LAP</small><div class="h-lap"></div></div><div class="h-box"><small>RANK</small><div class="h-pos"></div></div></div>
       <div class="h-time"></div>
+      <div class="h-toasts"></div>
       <div class="h-board"></div>
       <div class="h-slots"><div class="slot s0"><span></span><i></i></div><div class="slot s1"><span></span><i></i></div><b class="slot-key"></b></div>
       <div class="h-mode"></div>
@@ -63,6 +66,16 @@ export class Hud {
     this.message('');
     this.els.warn.textContent = '';
     this.root.dataset.format = race.cfg.format;
+  }
+
+  /** Small side note under the LAP / RANK boxes (slipstream, overtakes); fades after 1.6 s. */
+  toast(text: string): void {
+    const box = this.root.querySelector('.h-toasts')!;
+    const el = document.createElement('div');
+    el.textContent = text;
+    box.prepend(el);
+    while (box.children.length > 3) box.lastElementChild!.remove();
+    setTimeout(() => el.remove(), 1600);
   }
 
   message(text: string, color = '#fff'): void {
@@ -104,7 +117,7 @@ export class Hud {
     else this.set('mode', this.els.mode, '');
     // Speedometer: the needle arc against the car's top speed (boost pushes past it), turbo arc for drift charge and boost.
     const sp = this.els.speed;
-    sp.querySelector('b')!.textContent = String(Math.round(Math.max(0, p.speed) * 3.6));
+    sp.querySelector('b')!.textContent = String(Math.round(Math.max(0, p.speed) * KMH));
     sp.style.setProperty('--v', String(Math.min(1, Math.max(0, p.speed) / (p.topSpeed * 1.3))));
     const turbo = p.boostTime > 0 ? 1 : p.drifting ? Math.min(1, p.driftLevel / 3 + 0.08) : 0;
     sp.style.setProperty('--t', turbo.toFixed(3));

@@ -176,7 +176,10 @@ h4 { margin: 14px 0 8px; font: 700 12px var(--body); letter-spacing: 0.16em; col
 .h-lap small, .h-pos small { font-size: 22px; font-weight: 600; color: #a1a1aa; }
 .h-pos sup { font-size: 18px; font-weight: 700; position: relative; top: -14px; margin-left: 1px; }
 .h-time { position: absolute; left: calc(20px + var(--sl)); top: calc(104px + var(--st)); font: 600 17px var(--head); font-variant-numeric: tabular-nums; color: #e4e4e7; }
-.h-board { position: absolute; left: calc(18px + var(--sl)); top: calc(132px + var(--st)); font: 600 14px var(--body); display: flex; flex-direction: column; gap: 4px; text-shadow: none; }
+.h-toasts { position: absolute; left: calc(18px + var(--sl)); top: calc(128px + var(--st)); display: flex; flex-direction: column; gap: 4px; }
+.h-toasts div { font: 700 13px var(--body); letter-spacing: 0.14em; color: #fff; background: #000; border-left: 3px solid #3fb6ff; padding: 5px 12px; border-radius: 6px; text-shadow: none; animation: toast 1.6s ease-out forwards; }
+@keyframes toast { 0% { opacity: 0; transform: translateX(-12px); } 12% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.h-board { position: absolute; left: calc(18px + var(--sl)); top: calc(232px + var(--st)); font: 600 14px var(--body); display: flex; flex-direction: column; gap: 4px; text-shadow: none; }
 .h-board div { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.72); padding: 4px 12px 4px 8px; border-radius: 8px; }
 .h-board div.me { background: #fff; color: #000; }
 .h-board i { width: 9px; height: 9px; border-radius: 50%; }

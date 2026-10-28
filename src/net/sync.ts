@@ -55,6 +55,7 @@ export type WireEvent =
   | { type: 'ring'; pos: number[]; color: number; size: number }
   | { type: 'beam'; from: number[]; to: number[]; color: number }
   | { type: 'msg'; text: string; color?: string; kart?: number }
+  | { type: 'toast'; text: string; kart: number }
   | { type: 'sfx'; name: string; kart?: number }
   | { type: 'bust' | 'eliminated' | 'ult'; kart: number }
   | { type: 'lap'; kart: number; lap: number }
@@ -81,6 +82,7 @@ export function encodeEvents(events: RaceEvent[]): WireEvent[] {
       case 'beam': out.push({ type: 'beam', from: v3(ev.from), to: v3(ev.to), color: ev.color }); break;
       // Kart-less messages are mostly about the host's own kart; clients derive their own (see applySnapshot).
       case 'msg': if (ev.kart) out.push({ type: 'msg', text: ev.text, color: ev.color, kart: ev.kart.id }); else if (GLOBAL_MSG.test(ev.text)) out.push({ type: 'msg', text: ev.text, color: ev.color }); break;
+      case 'toast': out.push({ type: 'toast', text: ev.text, kart: ev.kart.id }); break;
       case 'sfx': if (ev.kart) out.push({ type: 'sfx', name: ev.name, kart: ev.kart.id }); else if (ev.name === 'tick' || ev.name === 'timestop') out.push({ type: 'sfx', name: ev.name }); break;
       case 'bust': case 'eliminated': case 'ult': out.push({ type: ev.type, kart: ev.kart.id }); break;
       case 'lap': out.push({ type: 'lap', kart: ev.kart.id, lap: ev.lap }); break;
@@ -176,6 +178,7 @@ function decodeEvent(race: Race, ev: WireEvent): RaceEvent {
     case 'ring': return { type: 'ring', pos: V(ev.pos), color: ev.color, size: ev.size };
     case 'beam': return { type: 'beam', from: V(ev.from), to: V(ev.to), color: ev.color };
     case 'msg': return { type: 'msg', text: ev.text, color: ev.color, kart: ev.kart === undefined ? undefined : K(ev.kart) };
+    case 'toast': return { type: 'toast', text: ev.text, kart: K(ev.kart) };
     case 'sfx': return { type: 'sfx', name: ev.name, kart: ev.kart === undefined ? undefined : K(ev.kart) };
     case 'lap': return { type: 'lap', kart: K(ev.kart), lap: ev.lap };
     case 'countdown': return { type: 'countdown', n: ev.n };

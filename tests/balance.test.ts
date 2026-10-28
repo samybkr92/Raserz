@@ -6,7 +6,7 @@ import { trackById } from '../src/data/tracks';
 import { CHAPTERS, chapterRaces, bossRamp, raceDifficulty } from '../src/data/campaign';
 import { aiSetup, playerSetup, rivals, storyField } from '../src/game/setup';
 import { noControls } from '../src/game/kart';
-import { newProfile } from '../src/core/profile';
+import { newProfile, newCarState } from '../src/core/profile';
 import type { StatKey } from '../src/data/economy';
 
 const lv = (n: number): Record<StatKey, number> => ({ speed: n, accel: n, handling: n, armor: n });
@@ -37,6 +37,8 @@ function bossWins(chapter: number, level: number, n: number): number {
   for (let i = 0; i < n; i++) {
     seedRandom(chapter * 100 + i + 1);
     const p = newProfile();
+    // Nobody takes Samy on in the starter car: by then the garage holds a hypercar.
+    if (s.rival === 'samy') { p.cars['vortex-16'] = newCarState(1000); p.selected.car = 'vortex-16'; }
     const me = { ...playerSetup(p, s.cls), levels: lv(level) };
     const boss = aiSetup(s.rival!, s.cls, bossRamp(s), true);
     if (run(s.track, 'boss', [me, boss], 5 + i * 7, false, raceDifficulty(s, final)).playerPlace === 1) wins++;

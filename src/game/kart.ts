@@ -37,7 +37,7 @@ export interface KartSetup {
 export type FxName =
   | 'timestop' | 'shrink' | 'wobble' | 'itemlock' | 'blind' | 'speedcap' | 'grip' | 'nonitro' | 'nodrift'
   | 'ghost' | 'wallghost' | 'invuln' | 'reflect' | 'glide' | 'zerog' | 'burn' | 'tether' | 'tesla' | 'cloak'
-  | 'absorb' | 'drones' | 'decoy' | 'aura' | 'ram' | 'chute' | 'stuck';
+  | 'absorb' | 'drones' | 'decoy' | 'aura' | 'ram' | 'chute' | 'stuck' | 'draft';
 export interface Fx { t: number; v: number; src?: Kart }
 
 export const SURFACE: Record<Surface, { grip: number; speed: number; dust: number }> = {
@@ -81,6 +81,8 @@ export class Kart {
 
   nitro = 0.34; // 0..1, three bars
   boostTime = 0;
+  /** Seconds spent in another car's slipstream (the tow kicks in after 0.6 s). */
+  draftT = 0;
   /** Throttle applied this step (the view pops a backfire when it's lifted at speed). */
   throttleIn = 0;
   boostMul = 1;
@@ -132,7 +134,7 @@ export class Kart {
     const { levels: lv, car, driver, cls } = setup;
     const talent = 1 + (driver.stat - 350) * 0.0015;
     const ai = setup.isPlayer ? 1 : setup.skill;
-    this.topSpeed = (19 + cls * 0.021 + lv.speed * 1.1) * ai;
+    this.topSpeed = (19 + cls * 0.021 + lv.speed * 1.1) * (car.feel.speed ?? 1) * ai;
     this.accel = (14 + cls * 0.012 + lv.accel * 1.4) * car.feel.accel * talent;
     this.turnRate = 2.15 * (1 + lv.handling * 0.04) * car.feel.handling * talent;
     this.grip = 8.5 * (1 + lv.handling * 0.05);
@@ -172,6 +174,7 @@ export class Kart {
     if (this.has('shrink')) m *= 0.7;
     if (this.has('speedcap')) m *= this.fxv('speedcap');
     if (this.has('chute')) m *= 0.62;
+    if (this.has('draft')) m *= 1.06;
     if (!this.isPlayer && this.data.band) m *= this.data.band;
     return m;
   }

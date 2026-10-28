@@ -105,6 +105,8 @@ export class RaceView {
       // (Not for the player's own kart: the camera sits right in that spray.)
       if (this.wet >= 0.5 && !k.isPlayer && k.onRoad && Math.abs(k.speed) > 12 && Math.random() < 0.25) this.effects.dust(wheels[Math.random() < 0.5 ? 0 : 1].clone().setY(ground + 0.1), 0xdfe8ff, 1, 0.16);
       if (k.boostTime > 0 && Math.random() < (k.isPlayer ? 0.12 : 0.3)) this.effects.dust(back.clone().setY(k.pos.y + 0.6), 0x9fdcff, 1, k.isPlayer ? 0.22 : 0.35);
+      // Slipstream: wisps of air streaming past the car in the tow.
+      if (k.has('draft') && Math.random() < (k.isPlayer ? 0.7 : 0.2)) this.effects.dust(k.pos.clone().addScaledVector(right, (Math.random() - 0.5) * 3.2).setY(ground + 0.4 + Math.random() * 1.1), 0xe6efff, 1, 0.1);
       // Boost: sparks scraping off the under-tray behind the car.
       if (k.boostTime > 0 && !k.airborne && k.speed > 15 && Math.random() < 0.55) this.effects.spark(back.clone().setY(ground + 0.12), Math.random() < 0.5 ? 0xffe2b0 : 0xff8a3a, 2.2, 2);
       if (k.landImpact > 0.5) this.effects.dust(k.pos.clone().setY(ground), dustC, 4, 1.1);

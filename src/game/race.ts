@@ -52,6 +52,8 @@ export type RaceEvent =
   | { type: 'ring'; pos: THREE.Vector3; color: number; size: number }
   | { type: 'beam'; from: THREE.Vector3; to: THREE.Vector3; color: number }
   | { type: 'msg'; text: string; color?: string; kart?: Kart }
+  /** Small side note for a driver (slipstream, overtake), under the RANK box. */
+  | { type: 'toast'; text: string; kart: Kart }
   | { type: 'sfx'; name: string; kart?: Kart }
   | { type: 'bust'; kart: Kart }
   | { type: 'eliminated'; kart: Kart }
@@ -299,7 +301,49 @@ export class Race {
     this.collideKarts();
     this.updateEntities(dt);
     this.updateStandings();
+    this.slipstream(dt);
+    this.overtakes();
     this.updateMode(dt);
+  }
+
+  /** Slipstream: tucked in 4–22 m behind another car, inside its lane, for 0.6 s — its tow lifts your top speed
+   *  by 6% and charges nitro. Pulling out to pass is how you use it. */
+  private slipstream(dt: number): void {
+    for (const k of this.active) {
+      if (k.finished || k.airborne || k.speed < 15) { k.draftT = 0; continue; }
+      const f = k.forward;
+      let towed = false;
+      for (const o of this.active) {
+        if (o === k || o.airborne) continue;
+        const dx = o.pos.x - k.pos.x, dz = o.pos.z - k.pos.z;
+        const along = dx * f.x + dz * f.z;
+        if (along < 4 || along > 22) continue;
+        if (Math.abs(dx * f.z - dz * f.x) < 2.2) { towed = true; break; }
+      }
+      const was = k.draftT > 0.6;
+      k.draftT = towed ? k.draftT + dt : Math.max(0, k.draftT - dt * 3);
+      if (k.draftT > 0.6) {
+        k.addFx('draft', 0.3);
+        k.nitro = Math.min(1, k.nitro + 0.05 * dt);
+        if (!was) this.emit({ type: 'toast', text: 'SLIPSTREAM', kart: k });
+      }
+    }
+  }
+
+  /** Every car passed on track is worth a little nitro (eliminations and busts don't count). */
+  private overtakes(): void {
+    if (this.time < 2.5) { for (const k of this.karts) k.data.lastPlace = k.place; return; }
+    for (const k of this.active) {
+      const before = k.data.lastPlace ?? k.place;
+      if (k.place < before && !k.finished && !k.busted) {
+        const passed = this.active.filter((o) => o !== k && o.place > k.place && (o.data.lastPlace ?? o.place) < before && !o.busted).length;
+        if (passed > 0) {
+          k.nitro = Math.min(1, k.nitro + 0.07 * passed);
+          this.emit({ type: 'toast', text: passed > 1 ? `${passed} OVERTAKES  +NITRO` : 'OVERTAKE  +NITRO', kart: k });
+        }
+      }
+      k.data.lastPlace = k.place;
+    }
   }
 
   private autopilot: AIDriver | null = null;

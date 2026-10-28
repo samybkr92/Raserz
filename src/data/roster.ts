@@ -32,8 +32,8 @@ export interface CarDef {
   /** Engine class it comes with (engine swaps can raise it). */
   cls: PowerClass;
   price: { coins: number; gold?: number };
-  /** Handling personality on top of the power class. */
-  feel: { accel: number; handling: number; weight: number };
+  /** Handling personality on top of the power class (speed: top-speed factor, weight: mass in bumps). */
+  feel: { accel: number; handling: number; weight: number; speed?: number };
   /** Factory paint, instead of the model's own colour (a paint finish cosmetic still overrides it). */
   paint?: number;
   /** Factory finish of that paint. */
@@ -120,30 +120,30 @@ export const DRIVERS: DriverDef[] = [
 
 export const CARS: CarDef[] = [
   // 250 HP class
-  { id: 'rotary-kaze', name: 'Rotary Kaze', body: 'real_rx7', cls: 250, price: { coins: 0 }, feel: { accel: 1.04, handling: 1.06, weight: 0.9 } },
-  { id: 'highline-67', name: 'Highline \'67', body: 'real_impala', cls: 250, price: { coins: 18000 }, feel: { accel: 0.98, handling: 0.95, weight: 1.2 } },
-  { id: 'featherlight', name: 'Featherlight S1', body: 'real_elise', cls: 250, price: { coins: 22000 }, feel: { accel: 1.06, handling: 1.1, weight: 0.8 } },
-  { id: 'conquer-pickup', name: 'Conquer Pickup', body: 'real_conquer', cls: 250, price: { coins: 16000 }, feel: { accel: 0.97, handling: 0.96, weight: 1.25 } },
-  { id: 'ridgeback', name: 'Ridgeback Lifted', body: 'real_lifted', cls: 250, price: { coins: 24000 }, feel: { accel: 0.96, handling: 0.95, weight: 1.35 } },
+  { id: 'rotary-kaze', name: 'Rotary Kaze', body: 'real_rx7', cls: 250, price: { coins: 0 }, feel: { accel: 1.04, handling: 1.06, weight: 0.9, speed: 1.0 } },
+  { id: 'highline-67', name: 'Highline \'67', body: 'real_impala', cls: 250, price: { coins: 18000 }, feel: { accel: 0.98, handling: 0.95, weight: 1.2, speed: 0.98 } },
+  { id: 'featherlight', name: 'Featherlight S1', body: 'real_elise', cls: 250, price: { coins: 22000 }, feel: { accel: 1.06, handling: 1.1, weight: 0.8, speed: 0.99 } },
+  { id: 'conquer-pickup', name: 'Conquer Pickup', body: 'real_conquer', cls: 250, price: { coins: 16000 }, feel: { accel: 0.97, handling: 0.96, weight: 1.25, speed: 0.95 } },
+  { id: 'ridgeback', name: 'Ridgeback Lifted', body: 'real_lifted', cls: 250, price: { coins: 24000 }, feel: { accel: 0.96, handling: 0.95, weight: 1.35, speed: 0.94 } },
   // 500 HP class
-  { id: 'shinobi-gt', name: 'Shinobi GT', body: 'real_r34', cls: 500, price: { coins: 70000 }, feel: { accel: 1.04, handling: 1.05, weight: 1.0 } },
-  { id: 'hikari-ns', name: 'Hikari NS', body: 'real_nsx', cls: 500, price: { coins: 75000 }, feel: { accel: 1.03, handling: 1.08, weight: 0.92 } },
-  { id: 'klassik-turbo', name: 'Klassik Turbo', body: 'real_930', cls: 500, price: { coins: 80000 }, feel: { accel: 1.07, handling: 0.98, weight: 0.95 } },
-  { id: 'fluegel-coupe', name: 'Fl\u00fcgel Coup\u00e9', body: 'real_300sl', cls: 500, price: { coins: 65000, gold: 250 }, feel: { accel: 1.0, handling: 1.02, weight: 1.05 } },
-  { id: 'bergwerk', name: 'Bergwerk 4x4', body: 'real_gclass', cls: 500, price: { coins: 85000 }, feel: { accel: 0.97, handling: 0.95, weight: 1.4 } },
+  { id: 'shinobi-gt', name: 'Shinobi GT', body: 'real_r34', cls: 500, price: { coins: 70000 }, feel: { accel: 1.04, handling: 1.05, weight: 1.0, speed: 1.02 } },
+  { id: 'hikari-ns', name: 'Hikari NS', body: 'real_nsx', cls: 500, price: { coins: 75000 }, feel: { accel: 1.03, handling: 1.08, weight: 0.92, speed: 1.01 } },
+  { id: 'klassik-turbo', name: 'Klassik Turbo', body: 'real_930', cls: 500, price: { coins: 80000 }, feel: { accel: 1.07, handling: 0.98, weight: 0.95, speed: 1.03 } },
+  { id: 'fluegel-coupe', name: 'Fl\u00fcgel Coup\u00e9', body: 'real_300sl', cls: 500, price: { coins: 65000, gold: 250 }, feel: { accel: 1.0, handling: 1.02, weight: 1.05, speed: 1.0 } },
+  { id: 'bergwerk', name: 'Bergwerk 4x4', body: 'real_gclass', cls: 500, price: { coins: 85000 }, feel: { accel: 0.97, handling: 0.95, weight: 1.4, speed: 0.95 } },
   // 750 HP class
-  { id: 'kaiser-sedan', name: 'Kaiser Sport Sedan', body: 'real_m3', cls: 750, price: { coins: 220000 }, feel: { accel: 1.05, handling: 1.05, weight: 1.05 } },
-  { id: 'stallion-gt', name: 'Stallion GT', body: 'real_gt500', cls: 750, price: { coins: 240000 }, feel: { accel: 1.08, handling: 1.0, weight: 1.1 } },
-  { id: 'bastion', name: 'Bastion', body: 'real_king', cls: 750, price: { coins: 260000 }, feel: { accel: 0.98, handling: 0.95, weight: 1.5 } },
-  { id: 'ringmeister', name: 'Ringmeister V10', body: 'real_r8', cls: 750, price: { coins: 280000, gold: 700 }, feel: { accel: 1.06, handling: 1.07, weight: 1.0 } },
+  { id: 'kaiser-sedan', name: 'Kaiser Sport Sedan', body: 'real_m3', cls: 750, price: { coins: 220000 }, feel: { accel: 1.05, handling: 1.05, weight: 1.05, speed: 1.02 } },
+  { id: 'stallion-gt', name: 'Stallion GT', body: 'real_gt500', cls: 750, price: { coins: 240000 }, feel: { accel: 1.08, handling: 1.0, weight: 1.1, speed: 1.04 } },
+  { id: 'bastion', name: 'Bastion', body: 'real_king', cls: 750, price: { coins: 260000 }, feel: { accel: 0.98, handling: 0.95, weight: 1.5, speed: 0.94 } },
+  { id: 'ringmeister', name: 'Ringmeister V10', body: 'real_r8', cls: 750, price: { coins: 280000, gold: 700 }, feel: { accel: 1.06, handling: 1.07, weight: 1.0, speed: 1.03 } },
   // 1000 HP class
-  { id: 'vortex-16', name: 'Vortex 16', body: 'real_veyron', cls: 1000, price: { coins: 600000, gold: 1500 }, feel: { accel: 1.08, handling: 1.03, weight: 1.1 } },
-  { id: 'centauro', name: 'Centauro', body: 'real_centenario', cls: 1000, price: { coins: 650000, gold: 1600 }, feel: { accel: 1.07, handling: 1.06, weight: 1.0 } },
-  { id: 'millennium', name: 'Millennium Concept', body: 'real_terzo', cls: 1000, price: { coins: 700000, gold: 1800 }, feel: { accel: 1.06, handling: 1.08, weight: 0.95 } },
-  { id: 'spectre-one', name: 'Spectre One', body: 'real_one1', cls: 1000, price: { coins: 750000, gold: 2000 }, feel: { accel: 1.09, handling: 1.05, weight: 0.98 } },
+  { id: 'vortex-16', name: 'Vortex 16', body: 'real_veyron', cls: 1000, price: { coins: 600000, gold: 1500 }, feel: { accel: 1.08, handling: 1.03, weight: 1.1, speed: 1.06 } },
+  { id: 'centauro', name: 'Centauro', body: 'real_centenario', cls: 1000, price: { coins: 650000, gold: 1600 }, feel: { accel: 1.07, handling: 1.06, weight: 1.0, speed: 1.05 } },
+  { id: 'millennium', name: 'Millennium Concept', body: 'real_terzo', cls: 1000, price: { coins: 700000, gold: 1800 }, feel: { accel: 1.06, handling: 1.08, weight: 0.95, speed: 1.04 } },
+  { id: 'spectre-one', name: 'Spectre One', body: 'real_one1', cls: 1000, price: { coins: 750000, gold: 2000 }, feel: { accel: 1.09, handling: 1.05, weight: 0.98, speed: 1.06 } },
   // The boss's stage 3 M3: one of a kind (it's the prize for beating him in Bejaia).
   { id: 'phantom-s3', name: 'Phantom Stage 3', body: 'real_m3s3', cls: 1000, price: { coins: 0 }, boss: true, paint: 0x16171a,
-    finish: { roughness: 0.55, metalness: 0.35, clearcoat: 0.25 }, feel: { accel: 1.12, handling: 1.1, weight: 1.0 } },
+    finish: { roughness: 0.55, metalness: 0.35, clearcoat: 0.25 }, feel: { accel: 1.12, handling: 1.1, weight: 1.0, speed: 1.07 } },
 ];
 
 export const driverById = (id: string): DriverDef => DRIVERS.find((d) => d.id === id)!;

@@ -704,6 +704,7 @@ class Game implements GameApi {
     for (const ev of race.events) {
       switch (ev.type) {
         case 'msg': if (!ev.kart || ev.kart === p) this.hud.message(ev.text, ev.color); break;
+        case 'toast': if (ev.kart === p) this.hud.toast(ev.text); break;
         case 'sfx': if (!ev.kart || ev.kart === p || ev.name === 'tick' || ev.name === 'timestop') this.audio.sfx(ev.name); break;
         case 'countdown': this.hud.countdown(ev.n); this.audio.blip(ev.n > 0 ? 440 : 880, ev.n > 0 ? 0.18 : 0.45, 'square', 0.25); break;
         case 'bust': if (ev.kart === p) { this.audio.sfx('bust'); this.profile.stats.busts++; } break;
