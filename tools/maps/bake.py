@@ -64,10 +64,26 @@ CITIES: dict[str, dict] = {
     'great-wall': dict(center=(40.0070, 119.7480), terrain=12000, wall=True, landmarks=[('first-pass', 40.0090, 119.7553), ('jiaoshan', 40.0300, 119.7520)]),
     'riviera': dict(center=(48.8580, 2.2930), river=True, landmarks=[('eiffel-tower', 48.8584, 2.2945), ('trocadero', 48.8616, 2.2893)]),
     'dubai': dict(center=(25.1960, 55.2750), landmarks=[('burj-khalifa', 25.1972, 55.2744)]),
-    'grand-canyon': dict(center=(35.2500, -112.1900), terrain=12000, landmarks=[('route-66', 35.2500, -112.1900)]),
+    # Times Square: Broadway and Seventh Avenue under the billboards, Empire State to the south.
+    'new-york': dict(center=(40.7580, -73.9855), prefer=['Broadway', '7th Avenue', 'Seventh Avenue', 'West 42nd'],
+                     landmarks=[('times-square', 40.7580, -73.9855), ('empire-state', 40.7484, -73.9857)]),
     'colosseum': dict(center=(41.8900, 12.4925), landmarks=[('colosseum', 41.8902, 12.4922), ('altare-della-patria', 41.8946, 12.4831)]),
     'santorini': dict(center=(36.4170, 25.4320), coast=True, terrain=10000, landmarks=[('fira-caldera', 36.4166, 25.4300)]),
     'costa-brava': dict(center=(41.6995, 2.8450), coast=True, terrain=9000, landmarks=[('lloret-beach', 41.6985, 2.8460)]),
+    # Béjaïa: the port boulevard under Yemma Gouraya, Cap Carbon's lighthouse out on the point (the final race).
+    'bejaia': dict(center=(36.7525, 5.0840), coast=True, terrain=14000,
+                   landmarks=[('cap-carbon', 36.7769, 5.1047), ('yemma-gouraya', 36.7631, 5.0756), ('port-bejaia', 36.7465, 5.0920)]),
+    # Monte-Carlo: the loop search centres on the casino quarter (Monaco's old town is too tight for a full lap).
+    'monaco': dict(center=(43.7384, 7.4246), coast=True, terrain=9000, search=(43.7405, 7.4270), minlen=1600,
+                   landmarks=[('casino', 43.7396, 7.4277), ('port-hercule', 43.7350, 7.4240)]),
+    'bergen': dict(center=(60.3960, 5.3230), coast=True, terrain=12000, landmarks=[('bryggen', 60.3975, 5.3245), ('floyen', 60.3940, 5.3420)]),
+    'istanbul': dict(center=(41.0070, 28.9770), coast=True, terrain=8000, landmarks=[('hagia-sophia', 41.0086, 28.9802), ('blue-mosque', 41.0054, 28.9768)]),
+    'mumbai': dict(center=(18.9340, 72.8240), coast=True, landmarks=[('marine-drive', 18.9400, 72.8235), ('gateway-of-india', 18.9220, 72.8347)]),
+    'seoul': dict(center=(37.5700, 126.9780), terrain=10000, landmarks=[('gyeongbokgung', 37.5796, 126.9770), ('namsan-tower', 37.5512, 126.9882)]),
+    'singapore': dict(center=(1.2850, 103.8590), coast=True, landmarks=[('marina-bay-sands', 1.2834, 103.8607), ('merlion', 1.2868, 103.8545)]),
+    'buenos-aires': dict(center=(-34.6037, -58.3816), prefer=['9 de Julio', 'Corrientes', 'de Mayo'],
+                         landmarks=[('obelisco', -34.6037, -58.3816), ('casa-rosada', -34.6081, -58.3703)]),
+    'queenstown': dict(center=(-45.0312, 168.6626), coast=True, terrain=16000, landmarks=[('skyline-gondola', -45.0270, 168.6550), ('remarkables', -45.0550, 168.8100)]),
     'pharaohs': dict(center=(29.9780, 31.1330), terrain=10000, landmarks=[('great-pyramid', 29.9792, 31.1342), ('sphinx', 29.9753, 31.1376)]),
 }
 
@@ -353,7 +369,7 @@ def score_loop(g: nx.Graph, cyc: list, cfg: dict, coast, landmarks_xy: list[tupl
     if len(set(cyc)) != len(cyc) and bad('repeats a junction'):
         return None
     L = sum(g[a][b]['length'] for a, b in edges)
-    if not 1300 <= L <= 2550 and bad(f'length {L:.0f}'):
+    if not cfg.get('minlen', 1300) <= L <= 2550 and bad(f'length {L:.0f}'):
         return None
     pts = cycle_xy(g, cyc)
     ring = LineString(np.vstack([pts, pts[:1]]))
@@ -429,6 +445,10 @@ def via_loop(g: nx.Graph, cfg: dict, proj: Proj) -> list:
 
 def find_loop(g: nx.Graph, cfg: dict, coast, landmarks_xy, proj: Proj | None = None) -> tuple[list, dict]:
     xy = {n: g.nodes[n]['xy'] for n in g.nodes}
+    if 'search' in cfg and proj is not None:
+        # Look for the loop around another spot than the map centre (the map still covers the whole area).
+        ox, oz = proj.xz(*cfg['search'])
+        xy = {n: (x - ox, z - oz) for n, (x, z) in xy.items()}
     if 'via' in cfg:
         cyc = via_loop(g, cfg, proj)
         r = score_loop(g, cyc, cfg, coast, landmarks_xy, strict=False)

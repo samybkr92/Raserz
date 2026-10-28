@@ -1,55 +1,57 @@
 import { describe, it, expect } from 'vitest';
 import {
   continentalCup, intercontinentalCup, worldCup, hpLeague, playerRace, submitResult, standings,
-  seededRng, simulatedChampions, isFinished,
+  seededRng, simulatedChampions, isFinished, tourTracks,
 } from '../src/core/tournament';
-import { driversOf } from '../src/data/roster';
+import { trackById, CONTINENTS, type Continent } from '../src/data/tracks';
 
 describe('continental cup', () => {
-  it('Africa: 5-car wildcard heat eliminates 5th, semis are 1v4 and 2v3, final in Algiers', () => {
+  it('Africa: 6-car wildcard heat on an African place, semis 1v4 and 2v3, final in Algiers', () => {
     const rng = seededRng(1);
-    const t = continentalCup('africa', 'amine');
+    const t = continentalCup('africa', 'leo', rng);
     const heat = playerRace(t)!;
-    expect(heat.entrants.sort()).toEqual(['amine', 'dread', 'echo', 'samy', 'sol']);
+    expect(heat.entrants).toHaveLength(6);
+    expect(heat.entrants).toContain('leo');
+    expect(heat.entrants).not.toContain('eva');
+    expect(trackById(heat.track).continent).toBe('africa');
     expect(heat.advance).toBe(4);
-    submitResult(t, heat.id, ['samy', 'amine', 'sol', 'echo', 'dread'], rng);
+    const [a, b, c, d, e] = heat.entrants.filter((x) => x !== 'leo');
+    submitResult(t, heat.id, [a, 'leo', b, c, d, e], rng);
     const sf = t.rounds[1].races;
-    expect(sf.map((r) => r.entrants)).toEqual([['samy', 'echo'], ['amine', 'sol']]);
+    expect(sf.map((r) => r.entrants)).toEqual([[a, c], ['leo', b]]);
+    for (const r of sf) expect(trackById(r.track).continent).toBe('africa');
     const mine = playerRace(t)!;
-    expect(mine.entrants).toEqual(['amine', 'sol']);
-    submitResult(t, mine.id, ['amine', 'sol'], rng);
+    submitResult(t, mine.id, ['leo', b], rng);
     const final = playerRace(t)!;
     expect(final.track).toBe('algiers');
-    expect(final.entrants).toContain('amine');
-    submitResult(t, final.id, ['amine', final.entrants.find((e) => e !== 'amine')!], rng);
-    expect(t.champion).toBe('amine');
+    submitResult(t, final.id, ['leo', final.entrants.find((x) => x !== 'leo')!], rng);
+    expect(t.champion).toBe('leo');
   });
 
-  it('6-driver continents run a 6-car heat with top 4 advancing', () => {
-    const t = continentalCup('europe', 'mila');
-    expect(playerRace(t)!.entrants).toHaveLength(6);
-    expect(driversOf('asia')).toHaveLength(6);
-    expect(driversOf('americas')).toHaveLength(5);
+  it('every continent has its own cup and never visits Bejaia', () => {
+    for (const c of Object.keys(CONTINENTS) as Continent[]) {
+      const t = continentalCup(c, 'eva', seededRng(7));
+      expect(t.tracks.every((id) => trackById(id).continent === c)).toBe(true);
+      expect(t.tracks).not.toContain('bejaia');
+    }
+    expect(tourTracks()).not.toContain('bejaia');
   });
 
   it('a player eliminated in the heat still gets a champion resolved', () => {
     const rng = seededRng(2);
-    const t = continentalCup('africa', 'amine');
-    submitResult(t, 'r1', ['samy', 'sol', 'echo', 'dread', 'amine'], rng);
+    const t = continentalCup('europe', 'leo', rng);
+    const others = playerRace(t)!.entrants.filter((x) => x !== 'leo');
+    submitResult(t, 'r1', [...others, 'leo'], rng);
     expect(isFinished(t)).toBe(true);
     expect(t.playerOutRound).toMatch(/Wildcard/);
-    expect(t.champion).not.toBe('amine');
-  });
-
-  it('rejects a driver from another continent', () => {
-    expect(() => continentalCup('africa', 'mila')).toThrow();
+    expect(t.champion).not.toBe('leo');
   });
 });
 
 describe('intercontinental', () => {
   it('4 champions → top 2 → 1v1 grand final', () => {
     const rng = seededRng(3);
-    const champs = simulatedChampions('europe', 'mila', rng);
+    const champs = simulatedChampions('mila', rng);
     expect(Object.values(champs)).toContain('mila');
     const t = intercontinentalCup('mila', champs);
     const sf = playerRace(t)!;

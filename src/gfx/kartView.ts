@@ -2,8 +2,6 @@
 import * as THREE from 'three';
 import { loadGLB, cloneScene, recolorBody, racerPath, paintRacer } from './assets';
 import { cosmeticById } from '../data/economy';
-import { flagSvg } from '../ui/icons';
-import { DRIVERS } from '../data/roster';
 import type { Kart } from '../game/kart';
 
 const shadowTex = (() => {
@@ -127,27 +125,6 @@ export class KartView {
     model.scale.setScalar(scale);
     model.position.y = -box.min.y * scale;
     this.body.add(model);
-    // Race number on the side roundels of the Blender buggies (one number per driver, Samy is #1).
-    const kit = car.body.startsWith('kit_');
-    if (named && !kit) {
-      const num = String(DRIVERS.findIndex((d) => d.id === driver.id) + 1);
-      const c = document.createElement('canvas');
-      c.width = c.height = 128;
-      const g = c.getContext('2d')!;
-      g.fillStyle = '#f6f6f2'; g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#111'; g.font = '800 84px "Barlow Semi Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(num, 64, 70);
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
-      for (const sx of [-1, 1]) {
-        const d = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), mat);
-        d.position.set(sx * 0.962, 0.56, 0.15);
-        d.rotation.y = sx * Math.PI / 2;
-        model.add(d);
-      }
-    }
-
     const kitMats = new Map<THREE.Material, THREE.MeshPhysicalMaterial>();
     model.traverse((o) => {
       if (/^wheel/.test(o.name)) { o.rotation.order = 'YXZ'; this.wheels.push({ node: o, front: /front/.test(o.name) }); }
@@ -162,8 +139,17 @@ export class KartView {
           // Imported car body: its own texture, re-tinted (one material per source, shared by its meshes).
           let mat = kitMats.get(src);
           if (!mat) {
-            mat = kitPaint(src, paint);
-            if (finish) {
+            // Real cars leave the factory in their own colour (the player's) or in the rival's colours (so a grid of the
+            // same model tells apart); a paint finish or the car's own livery (Samy's satin black) overrides both.
+            const factory = src.userData.wbr_factory as number | undefined;
+            const tone = finish?.look.paint !== undefined || car.paint !== undefined || factory === undefined || !k.setup.isPlayer ? paint : factory;
+            mat = kitPaint(src, tone);
+            if (car.finish && (!finish || finish.id === 'finish-gloss')) {
+              mat.roughness = car.finish.roughness;
+              mat.metalness = car.finish.metalness;
+              mat.clearcoat = car.finish.clearcoat;
+              mat.clearcoatRoughness = 0.45;
+            } else if (finish) {
               mat.roughness = Number(finish.look.roughness ?? mat.roughness);
               mat.metalness = Number(finish.look.metalness ?? mat.metalness);
               if (mat.roughness > 0.6) { mat.clearcoat = 0.15; mat.clearcoatRoughness = 0.5; }
@@ -244,8 +230,7 @@ export class KartView {
   }
 
   private buildCosmetics(scale: number, isKart: boolean): void {
-    const k = this.kart;
-    const { cosmetics, driver } = k.setup;
+    const { cosmetics, driver } = this.kart.setup;
     const accent = driver.colors.accent;
     const livery = cosmetics.livery ? cosmeticById(cosmetics.livery) : null;
     const length = isKart ? 3.3 : 4.2;
@@ -258,23 +243,18 @@ export class KartView {
       if (livery.look.pattern === 'stripes') { g.fillStyle = hex(accent); g.fillRect(34, 0, 22, 256); g.fillRect(72, 0, 22, 256); }
       if (livery.look.pattern === 'cyber') { g.strokeStyle = hex(driver.colors.glow); g.lineWidth = 6; for (let y = 0; y < 256; y += 40) { g.beginPath(); g.moveTo(10, y); g.lineTo(64, y + 20); g.lineTo(118, y); g.stroke(); } }
       if (livery.look.pattern === 'tribal') { g.fillStyle = hex(accent); for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(64, 30 + i * 40, 50 - i * 6, 10, 0, 0, Math.PI * 2); g.fill(); } }
+      if (livery.look.pattern === 'checker') { g.fillStyle = hex(accent); for (let y = 0; y < 256; y += 16) for (let x = (y / 16) % 2 * 16; x < 128; x += 32) g.fillRect(x, y, 16, 16); }
       const tex = new THREE.CanvasTexture(c);
-      if (livery.look.pattern === 'flag') {
-        const img = new Image();
-        img.onload = () => { g.drawImage(img, 6, 88, 116, 78); tex.needsUpdate = true; };
-        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(flagSvg(driver.flag));
-      }
       tex.colorSpace = THREE.SRGBColorSpace;
       const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.3, length * 0.7), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }));
       decal.rotation.x = -Math.PI / 2;
       decal.position.set(0, topY + 0.02, 0);
       this.body.add(decal);
     }
-    // Rims: hub caps on the wheel outer faces (golden at max harmony).
+    // Rims: hub caps on the wheel outer faces.
     const rims = cosmetics.rims ? cosmeticById(cosmetics.rims) : null;
-    const harmonyGold = k.setup.harmony.level === 2;
-    const rimColor = harmonyGold ? 0xffd23f : Number(rims?.look.color ?? 0);
-    if (rims && rims.look.style !== 'stock' || harmonyGold) {
+    const rimColor = Number(rims?.look.color ?? 0);
+    if (rims && rims.look.style !== 'stock') {
       for (const w of this.wheels) {
         const r = 0.55 / scale * (isKart ? 0.8 : 1);
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.55, r * 0.55, 0.06 / scale, 18),
@@ -309,14 +289,6 @@ export class KartView {
     this.flame.position.set(0, 0.7, -length / 2 - 0.8);
     this.flame.visible = false;
     this.tilt.add(this.flame);
-    // Harmony halo.
-    if (k.setup.harmony.level === 2) {
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.05, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending }));
-      halo.rotation.x = Math.PI / 2;
-      halo.position.y = 0.3;
-      this.root.add(halo);
-      this.extras.halo = halo;
-    }
   }
 
   private buildStatusVisuals(): void {
@@ -475,21 +447,24 @@ export class KartView {
     const front = box.max.z - 0.05, rear = box.min.z + 0.05, y = box.min.y + (box.max.y - box.min.y) * 0.38;
     const halfW = (box.max.x - box.min.x) * 0.32;
     // Flat lenses facing out of the car, so a pack seen from behind shows tail lights, not headlights.
-    const lamp = (color: number, z: number, scale: number, facing: number) => {
-      for (const x of [-halfW, halfW]) {
+    // Samy's stage 3 runs on one headlight: the left lens is dark.
+    const oneEyed = !!this.kart.setup.car.boss;
+    const lamp = (color: number, z: number, scale: number, facing: number, sides = [-halfW, halfW]) => {
+      for (const x of sides) {
         const m = new THREE.Mesh(new THREE.CircleGeometry(0.17 * scale, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2), toneMapped: false }));
         m.position.set(x, y, z);
         m.rotation.y = facing;
         this.body.add(m);
       }
     };
-    lamp(0xfff4dc, front + 0.02, 1.2, 0);
+    lamp(0xfff4dc, front + 0.02, 1.2, 0, oneEyed ? [halfW] : undefined);
     lamp(0xff2030, rear - 0.02, 1, Math.PI);
     // The player's headlights light the road ahead.
     if (this.kart.isPlayer) {
-      const spot = new THREE.SpotLight(0xfff0d8, 30, 45, 0.5, 0.7, 2);
-      spot.position.set(0, y + 0.4, front);
-      spot.target.position.set(0, -2, front + 25);
+      const spot = new THREE.SpotLight(0xfff0d8, oneEyed ? 22 : 30, 45, 0.5, 0.7, 2);
+      const sx = oneEyed ? halfW : 0;
+      spot.position.set(sx, y + 0.4, front);
+      spot.target.position.set(sx * 0.5, -2, front + 25);
       this.body.add(spot, spot.target);
     }
     // Tail-light streak ribbon (world space).

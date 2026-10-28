@@ -14,7 +14,7 @@ const STATS: StatKey[] = ['speed', 'accel', 'handling', 'armor'];
 
 export interface Hello {
   name: string; driverId: string; carId: string;
-  levels: Partial<Record<PowerClass, Record<StatKey, number>>>; cosmetics: Record<string, string>;
+  levels: Partial<Record<PowerClass, Record<StatKey, number>>>; cosmetics: Record<string, string>; skin?: number;
 }
 export interface LobbyPlayer extends Hello { id: string }
 export interface RoomSettings { trackId: string; format: 'standard' | 'elimination'; reverse: boolean; cls: PowerClass }

@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'World Buggy Racing',
-        short_name: 'WBR',
+        name: 'Raserz',
+        short_name: 'Raserz',
         description: 'Arcade buggy racing around the world: 22 drivers, 22 countries, ultimates, cups and leagues.',
         start_url: './',
         scope: './',

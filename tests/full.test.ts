@@ -1,15 +1,15 @@
-// Every format on every track (and every section boss) simulated end to end.
+// Every format on every track (and every chapter final) simulated end to end.
 import { describe, it, expect } from 'vitest';
 import { Race, type Format } from '../src/game/race';
 import { AIDriver } from '../src/game/ai';
 import { TRACKS, trackById } from '../src/data/tracks';
-import { SECTIONS } from '../src/data/campaign';
+import { CHAPTERS } from '../src/data/campaign';
 import { aiSetup } from '../src/game/setup';
 import { noControls } from '../src/game/kart';
 import type { PowerClass } from '../src/data/economy';
 
 function sim(track: string, format: Format, cls: PowerClass, drivers: string[], reverse = false, laps = 2) {
-  const entrants = drivers.map((id, i) => ({ ...aiSetup(id, cls, track, 0.5, format === 'boss' && i > 0), isPlayer: i === 0, skill: 1, levels: i === 0 ? { speed: 3, accel: 3, handling: 3, armor: 3 } : aiSetup(id, cls, track, 0.5, format === 'boss' && i > 0).levels }));
+  const entrants = drivers.map((id, i) => ({ ...aiSetup(id, cls, 0.5, format === 'boss' && i > 0), isPlayer: i === 0, skill: 1, levels: i === 0 ? { speed: 3, accel: 3, handling: 3, armor: 3 } : aiSetup(id, cls, 0.5, format === 'boss' && i > 0).levels }));
   const race = new Race({ track: trackById(track), reverse, laps, format, entrants, pods: true });
   const pilot = new AIDriver(race.player, race, 11);
   let t = 0, stuck = 0, maxStuck = 0, nan = false, out = 0;
@@ -28,7 +28,7 @@ function sim(track: string, format: Format, cls: PowerClass, drivers: string[], 
 describe('all tracks × all formats', () => {
   for (const def of TRACKS) {
     it(`${def.id}`, () => {
-      const field = ['teko', 'rook', 'mila', 'ox', 'gena', 'puck', 'dread', 'vera'];
+      const field = ['teko', 'rook', 'mila', 'ox', 'gena', 'amine', 'dread', 'vera'];
       for (const format of ['standard', 'elimination', 'boss'] as Format[]) {
         const drivers = format === 'boss' ? ['teko', 'samy'] : field;
         const r = sim(def.id, format, 250, drivers, format === 'standard', format === 'standard' ? 1 : 2);
@@ -52,12 +52,13 @@ describe('all tracks × all formats', () => {
   }
 });
 
-describe('every section boss race runs', () => {
-  it('20 bosses', () => {
-    for (const s of SECTIONS) {
-      const r = sim(s.track, 'boss', s.cls, ['amine', s.boss === 'amine' ? 'teko' : s.boss]);
-      expect(r.race.done, s.name).toBe(true);
-      expect(r.maxStuck, s.name).toBeLessThan(4);
+describe('every chapter final runs', () => {
+  it('31 finals', () => {
+    for (const s of CHAPTERS) {
+      const rival = s.rival ?? 'teko';
+      const r = sim(s.track, 'boss', s.cls, ['leo', rival]);
+      expect(r.race.done, s.title).toBe(true);
+      expect(r.maxStuck, s.title).toBeLessThan(4);
     }
   }, 600000);
 });

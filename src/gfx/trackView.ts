@@ -36,7 +36,7 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
     runs[0].from = runs[runs.length - 1].from - SAMPLES;
     runs.pop();
   }
-  const redDirt = ['outback', 'grand-canyon', 'marrakech', 'cape'].includes(track.def.id);
+  const redDirt = ['outback', 'marrakech', 'cape'].includes(track.def.id);
   const tint = (c: number, k: number) => new THREE.Color(0xffffff).lerp(new THREE.Color(c), k);
   for (const run of runs) {
     const key: SetKey = run.surface === 'dirt' && redDirt ? 'dirt' : SURFACE_SET[run.surface];
@@ -354,7 +354,7 @@ function buildGantry(track: Track): THREE.Group {
     pillar.castShadow = true;
     g.add(pillar);
   }
-  const banner = textTexture('WORLD BUGGY RACING', '#0a0a0b', '#ffffff');
+  const banner = textTexture('RASERZ', '#0a0a0b', '#ffffff');
   const beamMats = [pillarMat, pillarMat, pillarMat, pillarMat, new THREE.MeshStandardMaterial({ map: banner, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: 0.35 }), new THREE.MeshStandardMaterial({ map: banner, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: 0.35 })];
   const beam = new THREE.Mesh(new THREE.BoxGeometry((W + 2.6) * 2 + 1.2, 2.4, 0.9), beamMats);
   beam.position.set(0, 9.2, 0);

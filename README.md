@@ -1,4 +1,4 @@
-# World Buggy Racing
+# Raserz
 
 Arcade buggy racing around the world: 22 drivers from 22 countries, signature cars and home
 circuits, 25 Power-Up Pods, 22 Signature Ultimates, a 313-race campaign, cups, a World Cup and

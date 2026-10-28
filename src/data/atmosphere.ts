@@ -156,10 +156,49 @@ export const ATMOS: Record<string, Atmosphere> = {
     vibe: 'Bright winter sun reflecting off snow peaks, pine forest backdrop, icy fog.',
     road: 'Glacial blue ice patches & snow-covered asphalt with lens flares.', grade: G(1.15, 1.08, -0.06, 0.24, 0.55),
   },
-  'grand-canyon': {
-    time: 'night', sky: 'citynight', wet: 0.3, weather: [], lights: ['diner', 'lamps'], neon: [0xff3a5a, 0x3ff2ff, 0xffd23f], fogFar: 1500,
-    vibe: 'Desert highway illuminated by roadside diner neon signs, bright starry sky.',
-    road: 'Dark desert highway tarmac with red tail-light streaks.', grade: G(1.25, 1.12, 0.04, 0.36, 0.5), skyHorizon: 0x2a1e4a,
+  // Story finale: a storm breaking over the Gulf of Bejaia, sun rays through the clouds, soaked road.
+  bejaia: {
+    time: 'afternoon', sky: 'overcast', wet: 0.95, weather: ['spray', 'mist'], lights: ['lamps'], neon: [0xffe6c0, 0xfff4e0], fogFar: 1400, godRays: true,
+    procSky: true, skyTop: 0x2e3440, skyMid: 0x6c7684, skyHorizon: 0xd0d4d8,
+    vibe: 'Bejaia Grand Prix: the final test. Storm clouds over Yemma Gouraya, sun breaking through, Cap Carbon lighthouse on the point.',
+    road: 'Rain-soaked asphalt mirroring the broken sky.', grade: G(0.95, 1.2, -0.05, 0.3, 0.45),
+  },
+  'new-york': {
+    time: 'night', sky: 'citynight', wet: 1, weather: ['rain'], lights: ['neon', 'lamps'], neon: [0xff2a8a, 0x2ab4ff, 0xffd84a, 0xff4a3a], fogFar: 900,
+    vibe: 'New York Grand Prix: Times Square at night in the rain, every billboard burning.', road: 'Soaked asphalt doubling the neon.',
+    grade: G(1.2, 1.15, -0.05, 0.3, 0.75),
+  },
+  monaco: {
+    time: 'golden', sky: 'golden', wet: 0.2, weather: [], lights: ['lamps'], neon: [0xffd8a0], fogFar: 1300, flare: true,
+    vibe: 'Monte Carlo at golden hour: casino square and the yachts of Port Hercule.', road: 'Smooth harbour asphalt.', grade: G(1.1, 1.1, 0.12, 0.2, 0.45),
+  },
+  bergen: {
+    time: 'morning', sky: 'overcast', wet: 0.7, weather: ['mist'], lights: ['lamps'], neon: [0xffe0b0], fogFar: 1100,
+    vibe: 'Bergen in a morning drizzle: Bryggen wharf, mountains in the cloud.', road: 'Wet harbour asphalt.', grade: G(0.95, 1.1, -0.08, 0.25, 0.35),
+  },
+  istanbul: {
+    time: 'sunset', sky: 'sunset', wet: 0.3, weather: ['mist'], lights: ['lanterns', 'lamps'], neon: [0xffb060, 0xff8040], fogFar: 1200, flare: true,
+    vibe: 'Istanbul at sunset: domes and minarets over the Golden Horn.', road: 'Old cobbles shining after rain.', grade: G(1.12, 1.12, 0.15, 0.25, 0.5),
+  },
+  mumbai: {
+    time: 'golden', sky: 'golden', wet: 0.2, weather: ['spray'], lights: ['lamps'], neon: [0xffe0a0], fogFar: 1300, heatHaze: true, flare: true,
+    vibe: "Mumbai's Queen's Necklace at golden hour along the sea wall.", road: 'Sea-sprayed promenade asphalt.', grade: G(1.15, 1.08, 0.18, 0.22, 0.45),
+  },
+  seoul: {
+    time: 'dusk', sky: 'dusk', wet: 0.6, weather: [], lights: ['neon', 'lamps'], neon: [0x2ab4ff, 0xff4a8a, 0xffffff], fogFar: 1000,
+    vibe: 'Seoul at dusk: palace gates and neon streets.', road: 'Damp asphalt catching the neon.', grade: G(1.12, 1.12, -0.05, 0.25, 0.6),
+  },
+  singapore: {
+    time: 'night', sky: 'citynight', wet: 0.6, weather: [], lights: ['lamps', 'neon'], neon: [0xffffff, 0x9ad0ff, 0xff4a8a], fogFar: 1000,
+    vibe: 'Singapore night race round Marina Bay under floodlights.', road: 'Floodlit asphalt.', grade: G(1.15, 1.12, -0.03, 0.25, 0.65),
+  },
+  'buenos-aires': {
+    time: 'afternoon', sky: 'clear', wet: 0, weather: [], lights: [], neon: [0xfff0d0], fogFar: 1400,
+    vibe: 'Buenos Aires afternoon down the widest avenue in the world to the Obelisco.', road: 'Wide sunlit asphalt.', grade: G(1.1, 1.08, 0.08, 0.2, 0.35),
+  },
+  queenstown: {
+    time: 'morning', sky: 'clear', wet: 0.1, weather: [], lights: [], neon: [0xffffff], fogFar: 1600,
+    vibe: 'Queenstown morning: Lake Wakatipu under the Remarkables.', road: 'Crisp mountain asphalt.', grade: G(1.08, 1.1, 0.0, 0.18, 0.3),
   },
   fiesta: {
     time: 'night', sky: 'streetnight', wet: 0.3, weather: ['marigold'], lights: ['garlands', 'lanterns'], neon: [0xff8a1f, 0xff3ad8, 0xffd23f, 0x3ff2ff], fogFar: 1000,

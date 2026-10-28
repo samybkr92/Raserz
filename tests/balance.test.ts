@@ -1,10 +1,10 @@
-// Difficulty curve: bosses and late-section races must be winnable with sensible upgrades.
+// Difficulty curve: chapter rivals, Samy and late-chapter races must be winnable with sensible upgrades.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Race, type Format } from '../src/game/race';
 import { AIDriver } from '../src/game/ai';
 import { trackById } from '../src/data/tracks';
-import { SECTIONS, sectionRaces, bossRamp } from '../src/data/campaign';
-import { aiSetup, playerSetup, rivals } from '../src/game/setup';
+import { CHAPTERS, chapterRaces, bossRamp, raceDifficulty } from '../src/data/campaign';
+import { aiSetup, playerSetup, rivals, storyField } from '../src/game/setup';
 import { noControls } from '../src/game/kart';
 import { newProfile } from '../src/core/profile';
 import type { StatKey } from '../src/data/economy';
@@ -29,15 +29,17 @@ function run(track: string, format: Format, entrants: ReturnType<typeof playerSe
   return race.outcome!;
 }
 
-function bossWins(section: number, level: number, n: number): number {
-  const s = SECTIONS[section - 1];
+/** Chapter final 1v1s won out of n, with every stat at `level` (Samy's chapters in a 1000 HP car). */
+function bossWins(chapter: number, level: number, n: number): number {
+  const s = CHAPTERS[chapter - 1];
+  const final = chapterRaces(s).at(-1)!;
   let wins = 0;
   for (let i = 0; i < n; i++) {
-    seedRandom(section * 100 + i + 1);
+    seedRandom(chapter * 100 + i + 1);
     const p = newProfile();
-    const me = { ...playerSetup(p, s.track, s.cls), levels: lv(level) };
-    const boss = aiSetup(s.boss === p.selected.driver ? 'rook' : s.boss, s.cls, s.track, bossRamp(s), true);
-    if (run(s.track, 'boss', [me, boss], 5 + i * 7, false, bossRamp(s) * 0.5).playerPlace === 1) wins++;
+    const me = { ...playerSetup(p, s.cls), levels: lv(level) };
+    const boss = aiSetup(s.rival!, s.cls, bossRamp(s), true);
+    if (run(s.track, 'boss', [me, boss], 5 + i * 7, false, raceDifficulty(s, final)).playerPlace === 1) wins++;
   }
   return wins;
 }
@@ -45,35 +47,41 @@ function bossWins(section: number, level: number, n: number): number {
 describe('difficulty curve', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it('first boss of a class is beatable with light upgrades', () => {
+  it('first rival of a class is beatable with light upgrades', () => {
     expect(bossWins(1, 2, 8)).toBeGreaterThanOrEqual(5);
-    expect(bossWins(6, 2, 8)).toBeGreaterThanOrEqual(5);
+    expect(bossWins(8, 2, 8)).toBeGreaterThanOrEqual(5);
   }, 300000);
 
-  it('last boss of a class needs real upgrades but is beatable', () => {
-    expect(bossWins(5, 0, 8)).toBeLessThanOrEqual(2);
-    expect(bossWins(5, 4, 8)).toBeGreaterThanOrEqual(3);
+  it('last rival of a class needs real upgrades but is beatable', () => {
+    expect(bossWins(6, 0, 8)).toBeLessThanOrEqual(2);
+    expect(bossWins(6, 4, 8)).toBeGreaterThanOrEqual(3);
   }, 300000);
 
-  it('Samy is hard but beatable with the required fully upgraded 1200 HP car', () => {
-    const w = bossWins(20, 5, 30);
-    expect(w).toBeGreaterThanOrEqual(6);
-    expect(w).toBeLessThanOrEqual(24);
+  it('Samy in Algiers is medium-hard with the required fully upgraded 1200 HP car', () => {
+    const w = bossWins(30, 5, 30);
+    expect(w).toBeGreaterThanOrEqual(10);
+    expect(w).toBeLessThanOrEqual(26);
   }, 300000);
 
-  it('late races of a section are winnable after upgrading within the class', () => {
-    for (const [si, L] of [[1, 2], [10, 4]] as const) {
-      const s = SECTIONS[si - 1];
-      const late = sectionRaces(s).filter((r) => r.format === 'standard').slice(-1)[0];
+  it('Samy in Bejaia is very hard but still beatable', () => {
+    const w = bossWins(31, 5, 30);
+    expect(w).toBeGreaterThanOrEqual(3);
+    expect(w).toBeLessThan(bossWins(30, 5, 30));
+  }, 300000);
+
+  it('late races of a chapter are winnable after upgrading within the class', () => {
+    for (const [si, L] of [[1, 2], [12, 4]] as const) {
+      const s = CHAPTERS[si - 1];
+      const late = chapterRaces(s).filter((r) => r.format === 'standard').slice(-1)[0];
       let podiums = 0;
       for (let i = 0; i < 8; i++) {
         seedRandom(si * 1000 + i);
         const p = newProfile();
-        const me = { ...playerSetup(p, late.track, s.cls), levels: lv(L) };
-        const field = rivals(p.selected.driver, 7).map((id) => aiSetup(id, s.cls, late.track, late.ramp));
+        const me = { ...playerSetup(p, s.cls), levels: lv(L) };
+        const field = storyField(rivals(p.selected.driver, 11), s.cls, late.ramp);
         if (run(late.track, 'standard', [me, ...field], 3 + i, late.reverse, late.ramp).playerPlace <= 3) podiums++;
       }
-      expect(podiums, `S${si} race ${late.index}`).toBeGreaterThanOrEqual(5);
+      expect(podiums, `Ch${si} race ${late.index}`).toBeGreaterThanOrEqual(5);
     }
   }, 300000);
 });

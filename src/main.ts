@@ -7,13 +7,13 @@ import { RaceView } from './gfx/raceView';
 import { Race, type Format, type RaceConfig, type RaceResult } from './game/race';
 import { noControls } from './game/kart';
 import { AIDriver } from './game/ai';
-import { playerSetup, aiSetup, rivals } from './game/setup';
+import { playerSetup, aiSetup, rivals, storyField } from './game/setup';
 import { Input, type NavAction } from './input';
 import { Audio } from './audio';
 import { Hud, fmtTime } from './ui/hud';
 import { Menus, type GameApi } from './ui/menus';
 import { icon, flag } from './ui/icons';
-import { driverById } from './data/roster';
+import { driverById, carById } from './data/roster';
 import { OnlineSession, type Hello, type RoomSettings, type LobbyPlayer } from './net/online';
 import {
   setupToWire, wireToConfig, encodeEvents, encodeSnapshot, applySnapshot, extrapolate, encodeResult, decodeResult, mergeRemote, ControlBuffer,
@@ -21,10 +21,10 @@ import {
 } from './net/sync';
 import { trackById, TRACKS, skyFor } from './data/tracks';
 import { atmosphereFor } from './data/atmosphere';
-import { SECTIONS, sectionRaces, bossRamp, SAMY_FINALE_HP } from './data/campaign';
+import { CHAPTERS, chapterRaces, bossRamp, raceDifficulty, SAMY_FINALE_HP, ALGIERS_CHAPTER, STORY_ONLY_TRACKS } from './data/campaign';
 import { raceCoins, raceGold, type PowerClass } from './data/economy';
 import {
-  loadProfile, saveProfile, newProfile, clearCampaignRace, beatSamy, award, unlockedSection, sectionCleared, ownedClasses, carHP, harmony, type Profile,
+  loadProfile, saveProfile, newProfile, clearCampaignRace, award, unlockedSection, sectionCleared, carHP, type Profile,
 } from './core/profile';
 import {
   continentalCup, intercontinentalCup, simulatedChampions, worldCup, hpLeague, playerRace, submitResult, isFinished, type Tournament,
@@ -33,7 +33,6 @@ import {
 type Ctx =
   | { kind: 'quick' }
   | { kind: 'campaign'; section: number; index: number }
-  | { kind: 'samy' }
   | { kind: 'tournament'; raceId: string }
   | { kind: 'online' };
 
@@ -104,7 +103,7 @@ class Game implements GameApi {
   private async boot(): Promise<void> {
     const bar = document.querySelector<HTMLElement>('#loading i');
     try {
-      await preloadCore((f) => { if (bar) bar.style.width = `${Math.round(f * 100)}%`; });
+      await preloadCore([carById(this.profile.selected.car).body], (f) => { if (bar) bar.style.width = `${Math.round(f * 100)}%`; });
     } catch {
       // Models load lazily per race too; don't block the menu on a failed preload.
     }
@@ -162,11 +161,11 @@ class Game implements GameApi {
       void this.stage.setSky(trackId ? skyFor(trackId) : 'cloudy', !!trackId && !night && !atmo?.procSky, night, !!atmo && ['sunset', 'golden', 'sunrise'].includes(atmo.time));
       this.stage.setContent(sm.group);
     };
-    if (mode === 'archive') void this.showroomView.archive(p, driverById(p.selected.driver).flag).then(done);
+    if (mode === 'archive') void this.showroomView.archive(p).then(done);
     else if (mode === 'track' && arg && this.stage.quality !== 'low') void this.showroomView.track(arg).then(done);
     else {
-      const others = (id: string) => aiSetup(id, 250, driverById(id).homeTrack, 0);
-      void this.showroomView.garage(playerSetup(p, driverById(p.selected.driver).homeTrack), this.stage.quality !== 'low', others, arg ?? p.selected.driver).then(done);
+      const others = (id: string) => ({ ...aiSetup(id, 250, 0), skin: p.skin[id] ?? 0 });
+      void this.showroomView.garage(playerSetup(p), this.stage.quality !== 'low', others, arg ?? p.selected.driver).then(done);
     }
   }
 
@@ -180,35 +179,28 @@ class Game implements GameApi {
     const field = o.format === 'chrono' ? [] : rivals(p.selected.driver, 7);
     this.start({
       track: trackById(o.track), reverse: o.reverse, laps: 2, format: o.format, pods: true,
-      entrants: [playerSetup(p, o.track, o.cls), ...field.map((id, i) => aiSetup(id, o.cls, o.track, 0.35 + i * 0.05))],
+      entrants: [playerSetup(p, o.cls), ...field.map((id, i) => aiSetup(id, o.cls, 0.35 + i * 0.05))],
     }, { kind: 'quick' });
   }
 
   campaignRace(section: number, index: number): void {
     const p = this.profile;
-    const s = SECTIONS[section - 1];
-    const r = sectionRaces(s)[index - 1];
-    if (section === 20 && r.format === 'boss' && carHP(p.cars[p.selected.car]) < SAMY_FINALE_HP) return;
+    const s = CHAPTERS[section - 1];
+    const r = chapterRaces(s)[index - 1];
+    if (section >= ALGIERS_CHAPTER && carHP(p.cars[p.selected.car]) < SAMY_FINALE_HP) return;
     const track = trackById(r.track);
-    const me = playerSetup(p, r.track, s.cls);
+    const me = playerSetup(p, s.cls);
     let entrants = [me];
-    if (r.format === 'boss') entrants.push(aiSetup(s.boss, s.cls, r.track, bossRamp(s), true));
+    if (r.format === 'boss') entrants.push(aiSetup(s.rival!, s.cls, bossRamp(s), true));
     else if (r.format !== 'chrono') {
-      const pool = [s.boss, ...SECTIONS.slice(0, section).map((x) => x.boss)].filter((id, i, a) => id !== p.selected.driver && id !== 'samy' && a.indexOf(id) === i);
-      const extra = rivals(p.selected.driver, 10).filter((id) => !pool.includes(id));
-      entrants = [me, ...[...pool.reverse(), ...extra].slice(0, 7).map((id) => aiSetup(id, s.cls, r.track, r.ramp))];
+      // The chapter's rival and the last ones beaten fill the grid first (12 cars), then anyone else.
+      const pool = [s.rival, ...CHAPTERS.slice(0, section).map((x) => x.rival).reverse()]
+        .filter((id, i, a): id is string => !!id && id !== p.selected.driver && id !== 'samy' && a.indexOf(id) === i);
+      const extra = rivals(p.selected.driver, 20).filter((id) => !pool.includes(id));
+      entrants = [me, ...storyField([...pool, ...extra].slice(0, 11), s.cls, r.ramp)];
     }
-    const difficulty = r.format === 'boss' ? bossRamp(s) * 0.5 : r.ramp;
+    const difficulty = raceDifficulty(s, r);
     this.start({ track, reverse: r.reverse, laps: 2, format: r.format, pods: true, entrants, difficulty }, { kind: 'campaign', section, index });
-  }
-
-  samyEarly(): void {
-    const p = this.profile;
-    const cls = Math.max(...ownedClasses(p.cars[p.selected.car])) as PowerClass;
-    this.start({
-      track: trackById('algiers'), reverse: false, laps: 2, format: 'boss', pods: true,
-      entrants: [playerSetup(p, 'algiers', cls), aiSetup('samy', 1000, 'algiers', 1, true)], difficulty: 1,
-    }, { kind: 'samy' });
   }
 
   newTournament(kind: 'continental' | 'intercontinental' | 'worldcup' | 'league', args: Record<string, string | number>): void {
@@ -216,11 +208,11 @@ class Game implements GameApi {
     const rng = Math.random;
     const me = p.selected.driver;
     let t: Tournament;
-    if (kind === 'continental') t = continentalCup(args.continent as never, me);
-    else if (kind === 'intercontinental') t = intercontinentalCup(me, simulatedChampions(driverById(me).continent, me, rng));
+    if (kind === 'continental') t = continentalCup(args.continent as never, me, rng);
+    else if (kind === 'intercontinental') t = intercontinentalCup(me, simulatedChampions(me, rng));
     else if (kind === 'worldcup') t = worldCup(me, rng);
     else {
-      const pool = TRACKS.map((x) => x.id).sort(() => rng() - 0.5);
+      const pool = TRACKS.map((x) => x.id).filter((id) => !STORY_ONLY_TRACKS.includes(id)).sort(() => rng() - 0.5);
       t = hpLeague(me, Number(args.cls) as PowerClass, Number(args.len) as 4 | 6 | 8 | 10, pool, rng);
     }
     p.tournament = t;
@@ -238,7 +230,7 @@ class Game implements GameApi {
     const others = spec.entrants.filter((id) => id !== t.player);
     this.start({
       track: trackById(spec.track), reverse: false, laps: 2, format: spec.entrants.length === 2 ? 'boss' : 'heat', pods: true,
-      entrants: [playerSetup(p, spec.track, cls), ...others.map((id) => aiSetup(id, cls, spec.track, 0.6, spec.entrants.length === 2))],
+      entrants: [playerSetup(p, cls), ...others.map((id) => aiSetup(id, cls, 0.6, spec.entrants.length === 2))],
       difficulty: 0.6,
     }, { kind: 'tournament', raceId: spec.id });
   }
@@ -260,7 +252,7 @@ class Game implements GameApi {
   private hello(): Hello {
     const p = this.profile;
     const car = p.cars[p.selected.car];
-    return { name: p.settings.name || driverById(p.selected.driver).name, driverId: p.selected.driver, carId: p.selected.car, levels: { ...car.levels }, cosmetics: { ...car.cosmetics } };
+    return { name: p.settings.name || driverById(p.selected.driver).name, driverId: p.selected.driver, carId: p.selected.car, levels: { ...car.levels }, cosmetics: { ...car.cosmetics }, skin: p.skin[p.selected.driver] ?? 0 };
   }
 
   setOnlineName(name: string): void {
@@ -318,7 +310,7 @@ class Game implements GameApi {
     const p = this.profile;
     const cls = p.cars[p.selected.car].cls;
     try {
-      this.net = await OnlineSession.host(this.hello(), { trackId: driverById(p.selected.driver).homeTrack, format: 'standard', reverse: false, cls }, this.netEvents());
+      this.net = await OnlineSession.host(this.hello(), { trackId: 'algiers', format: 'standard', reverse: false, cls }, this.netEvents());
       this.onlineStatus = '';
     } catch (err) {
       this.onlineStatus = `Could not open a room: ${(err as Error).message ?? err}`;
@@ -360,15 +352,15 @@ class Game implements GameApi {
     const { trackId, format, reverse, cls } = n.settings;
     const human = (pl: LobbyPlayer): WireSetup => ({
       driverId: pl.driverId, carId: pl.carId, cls, levels: pl.levels[cls] ?? { speed: 0, accel: 0, handling: 0, armor: 0 },
-      cosmetics: pl.cosmetics, harmony: harmony(pl.driverId, pl.carId, trackId), skill: 1, tag: pl.name, peer: pl.id,
+      cosmetics: pl.cosmetics, skin: pl.skin, skill: 1, tag: pl.name, peer: pl.id,
     });
     const me = { ...this.hello(), id: 'host' };
     const players = [me, ...n.players.filter((pl) => pl.id !== 'host')];
     const used = players.map((pl) => pl.driverId);
-    const fill = rivals('', 21).filter((id) => !used.includes(id)).slice(0, Math.max(0, 8 - players.length));
+    const fill = rivals('', 21).filter((id) => !used.includes(id)).slice(0, Math.max(0, 12 - players.length));
     const cfg: WireConfig = {
       trackId, reverse, laps: 2, format,
-      entrants: [...players.map(human), ...fill.map((id) => setupToWire(aiSetup(id, cls, trackId, 0.5), ''))],
+      entrants: [...players.map(human), ...fill.map((id) => setupToWire(aiSetup(id, cls, 0.5), ''))],
     };
     this.netKart = new Map(cfg.entrants.map((e, i) => [e.peer, i] as [string, number]).filter(([peer]) => peer && peer !== 'host'));
     this.netWaiting = new Set(n.guests);
@@ -512,14 +504,15 @@ class Game implements GameApi {
     const ctx = this.ctx;
     if (ctx.kind === 'tournament') { this.toMenu('tournament'); if (next && playerRace(this.profile.tournament as Tournament)) this.tournamentRace(); return; }
     if (ctx.kind === 'campaign') {
-      const s = SECTIONS[ctx.section - 1];
+      const s = CHAPTERS[ctx.section - 1];
       const nextIndex = sectionCleared(this.profile, ctx.section) + 1;
       this.toMenu('section');
       if (next && nextIndex <= s.races) this.campaignRace(ctx.section, nextIndex);
+      else if (next && this.profile.campaign.bosses.includes(ctx.section) && ctx.section < CHAPTERS.length) this.campaignRace(ctx.section + 1, 1);
       return;
     }
     if (ctx.kind === 'online') { this.toMenu('online'); return; }
-    this.toMenu(ctx.kind === 'samy' ? 'campaign' : 'quick');
+    this.toMenu('quick');
   }
 
   /** Apply rewards/progress for the finished race and show the results card. */
@@ -544,24 +537,20 @@ class Game implements GameApi {
     if (res.bestLap) { const id = race.cfg.track.id; p.stats.bestLaps[id] = Math.min(p.stats.bestLaps[id] ?? Infinity, res.bestLap); }
 
     if (ctx.kind === 'campaign') {
-      const s = SECTIONS[ctx.section - 1];
-      const boss = format === 'boss';
-      success = boss ? place === 1 : format === 'chrono' ? !!res.success : place <= 3;
+      const s = CHAPTERS[ctx.section - 1];
+      const r = chapterRaces(s)[ctx.index - 1];
+      const final = ctx.index === s.races;
+      success = format === 'chrono' ? !!res.success : place <= r.needPlace;
       const firstClear = success && ctx.index > sectionCleared(p, ctx.section);
       coins = success ? raceCoins(s.cls, format === 'chrono' ? 1 : place, field) * (firstClear ? 1.5 : 1) : raceCoins(s.cls, place, field) * 0.3;
-      gold = success ? raceGold(place, boss) : 0;
-      if (success) msgs.push(...clearCampaignRace(p, ctx.section, ctx.index, boss));
-      if (boss && success && ctx.section === 20) msgs.push(`${icon('trophy')} CAMPAIGN COMPLETE`);
-      canNext = success && sectionCleared(p, ctx.section) < s.races;
-      if (success && boss && ctx.section < 20) msgs.push(`Section ${unlockedSection(p)} unlocked`);
-      // Steer stuck players to the garage: the AI ramps up through each section.
+      gold = success ? raceGold(place, final) : 0;
+      if (final && success && ctx.section >= ALGIERS_CHAPTER) { coins *= 2; gold += 125; }
+      if (success) msgs.push(...clearCampaignRace(p, ctx.section, ctx.index, final));
+      canNext = success && (sectionCleared(p, ctx.section) < s.races || (final && ctx.section < CHAPTERS.length && p.cars[p.selected.car].levels[CHAPTERS[ctx.section].cls] !== undefined));
+      if (success && final && ctx.section < CHAPTERS.length) msgs.push(`Chapter ${unlockedSection(p)}: ${CHAPTERS[unlockedSection(p) - 1].title}`);
+      // Steer stuck players to the garage: the rivals ramp up through each chapter.
       const lv = race.player.setup.levels;
-      if (!success && lv.speed + lv.accel + lv.handling + lv.armor < 8 && format !== 'chrono') msgs.push(`${icon('tuning')} Tip: upgrade your car in the Garage — rivals get faster through each section`);
-    } else if (ctx.kind === 'samy') {
-      success = place === 1;
-      coins = raceCoins(1000, place, 2) * (success ? 2 : 0.3);
-      gold = success ? 150 : 0;
-      if (success) msgs.push(...beatSamy(p));
+      if (!success && lv.speed + lv.accel + lv.handling + lv.armor < 8 && format !== 'chrono') msgs.push(`${icon('tuning')} Tip: upgrade your car in the Garage — rivals get faster through each chapter`);
     } else if (ctx.kind === 'tournament') {
       const t = p.tournament as Tournament;
       const order = res.entries.map((e) => e.driverId);
@@ -595,7 +584,7 @@ class Game implements GameApi {
     const title = format === 'chrono' ? (res.success ? `BEAT THE CLOCK! +${res.chronoLeft!.toFixed(1)}s` : 'OUT OF TIME') :
       format === 'elimination' && race.player.eliminated ? `ELIMINATED — ${place}${['th', 'st', 'nd', 'rd'][place] ?? 'th'}` :
       place === 1 ? 'YOU WIN!' : `${place}${['th', 'st', 'nd', 'rd'][place] ?? 'th'} PLACE`;
-    const rows = res.entries.map((e, i) => `<li class="${e.isPlayer ? 'me' : ''}"><span>${i + 1}</span><i style="background:#${e.kart.driver.colors.paint.toString(16).padStart(6, '0')}"></i><b>${flag(e.kart.driver.flag)} ${escapeHtml(e.kart.setup.tag ?? e.name)}${e.kart.setup.tag ? ' ' + icon('online') : ''}</b><em>${e.eliminated ? 'OUT ' + fmtTime(e.time) : (e.estimated ? '~' : '') + fmtTime(e.time)}</em></li>`).join('');
+    const rows = res.entries.map((e, i) => `<li class="${e.isPlayer ? 'me' : ''}"><span>${i + 1}</span><i style="background:#${e.kart.driver.colors.paint.toString(16).padStart(6, '0')}"></i><b>${escapeHtml(e.kart.setup.tag ?? e.name)}${e.kart.setup.tag ? ' ' + icon('online') : ''}</b><em>${e.eliminated ? 'OUT ' + fmtTime(e.time) : (e.estimated ? '~' : '') + fmtTime(e.time)}</em></li>`).join('');
     showOverlay(`<h2 class="${success ? 'win' : 'lose'}">${title}</h2>
       ${format === 'chrono' ? '' : `<ol class="results">${rows}</ol>`}
       <div class="rewards">${icon('coin')} +${coins.toLocaleString()} ${gold ? `${icon('gem')} +${gold}` : ''}${res.bestLap ? ` · Best lap ${fmtTime(res.bestLap)}` : ''}</div>

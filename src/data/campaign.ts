@@ -1,53 +1,79 @@
-// Classic Campaign: 20 sections in 4 power-class groups (GDD 3.1, 5.2).
+// Story mode: Leo / Eva wants to be the greatest driver. 29 chapters, one per place; 20 of them end in a duel
+// with a rival who joins the crew when beaten, the other 9 in an elimination showdown. Then the boss, Samy:
+// Algiers (medium-hard), and the final test in Bejaia (very hard) — the only race ever run in Bejaia.
 import type { PowerClass } from './economy';
 
 export type RaceFormat = 'standard' | 'elimination' | 'chrono' | 'boss';
 
-export interface SectionDef {
-  index: number; // 1..20
-  name: string;
+export interface ChapterDef {
+  index: number; // 1..31
+  title: string;
+  track: string;
   cls: PowerClass;
-  races: number; // including the final boss race
-  boss: string; // driver id
-  track: string; // featured track
-  reward: string; // human-readable unlock text
+  races: number; // including the chapter final
+  /** The rival waiting at the end (joins the crew when beaten); none = elimination showdown. */
+  rival?: string;
 }
 
-export const SECTIONS: SectionDef[] = [
-  { index: 1, name: 'Rookie Circuit', cls: 250, races: 10, boss: 'teko', track: 'tokyo', reward: 'Teko + Atom Runner' },
-  { index: 2, name: 'Mountain Pass', cls: 250, races: 10, boss: 'rook', track: 'rocky', reward: 'Rook + Titan Breaker' },
-  { index: 3, name: 'Rain City', cls: 250, races: 12, boss: 'mila', track: 'london', reward: 'Mila + Sonic Pulse GT' },
-  { index: 4, name: 'Outback Dirt', cls: 250, races: 12, boss: 'puck', track: 'outback', reward: 'Puck in Shop (25,000)' },
-  { index: 5, name: 'Jungle Canopy', cls: 250, races: 12, boss: 'gena', track: 'jungle', reward: 'Gena in Shop (25,000)' },
-  { index: 6, name: 'Autobahn Sprint', cls: 500, races: 14, boss: 'ox', track: 'autobahn', reward: 'Ox in Shop (75,000)' },
-  { index: 7, name: 'Medina Trails', cls: 500, races: 14, boss: 'amine', track: 'marrakech', reward: 'Amine in Shop (75,000)' },
-  { index: 8, name: 'Cape Cliffs', cls: 500, races: 15, boss: 'dread', track: 'cape', reward: 'Dread in Shop (75,000)' },
-  { index: 9, name: 'Steppe Wind', cls: 500, races: 15, boss: 'vera', track: 'steppe', reward: 'Vera in Shop (75,000)' },
-  { index: 10, name: 'Riyadh Skyline', cls: 500, races: 15, boss: 'ramzi', track: 'riyadh', reward: 'Ramzi in Shop (75,000)' },
-  { index: 11, name: 'Simien Heights', cls: 750, races: 16, boss: 'echo', track: 'simien', reward: 'Echo in Shop (200,000 / 600 Gold)' },
-  { index: 12, name: 'Fiesta Street', cls: 750, races: 16, boss: 'kayo', track: 'fiesta', reward: 'Kayo in Shop (200,000 / 600 Gold)' },
-  { index: 13, name: 'Rio Carnival', cls: 750, races: 18, boss: 'cruz', track: 'rio', reward: 'Cruz in Shop (200,000 / 600 Gold)' },
-  { index: 14, name: 'Great Wall', cls: 750, races: 18, boss: 'taro', track: 'great-wall', reward: 'Taro in Shop (200,000 / 600 Gold)' },
-  { index: 15, name: 'Riviera Sunset', cls: 750, races: 18, boss: 'skye', track: 'riviera', reward: 'Skye in Shop (200,000 / 600 Gold)' },
-  { index: 16, name: 'Dubai Marina', cls: 1000, races: 19, boss: 'vali', track: 'dubai', reward: 'Vali in Shop (500,000 / 1,500 Gold)' },
-  { index: 17, name: 'Grand Canyon', cls: 1000, races: 19, boss: 'zane', track: 'grand-canyon', reward: 'Zane in Shop (500,000 / 1,500 Gold)' },
-  { index: 18, name: 'Colosseum Drift', cls: 1000, races: 20, boss: 'blitz', track: 'colosseum', reward: 'Blitz in Shop (500,000 / 1,500 Gold)' },
-  { index: 19, name: 'Santorini Drop', cls: 1000, races: 20, boss: 'luna', track: 'santorini', reward: 'Luna in Shop (500,000 / 1,500 Gold)' },
-  { index: 20, name: 'Algiers Finale', cls: 1000, races: 20, boss: 'samy', track: 'algiers', reward: 'SAMY + Chrono Phantom' },
+const C = (index: number, track: string, cls: PowerClass, title: string, rival?: string): ChapterDef =>
+  ({ index, title, track, cls, races: track === 'algiers' || track === 'bejaia' ? 1 : 5, rival });
+
+export const CHAPTERS: ChapterDef[] = [
+  C(1, 'tokyo', 250, 'First Night Out', 'teko'),
+  C(2, 'rocky', 250, 'Mountain Pass', 'rook'),
+  C(3, 'london', 250, 'Rain City', 'mila'),
+  C(4, 'outback', 250, 'Red Dust Showdown'),
+  C(5, 'autobahn', 250, 'Boulevard Sprint', 'ox'),
+  C(6, 'jungle', 250, 'Volcano Road', 'gena'),
+  C(7, 'queenstown', 250, 'Lakeside Showdown'),
+  C(8, 'marrakech', 500, 'Medina Run', 'amine'),
+  C(9, 'cape', 500, 'Cape Cliffs', 'dread'),
+  C(10, 'steppe', 500, 'Steppe Wind', 'vera'),
+  C(11, 'istanbul', 500, 'Bosphorus Showdown'),
+  C(12, 'riyadh', 500, 'Skyline Duel', 'ramzi'),
+  C(13, 'simien', 500, 'Highland Heights', 'echo'),
+  C(14, 'fiesta', 500, 'Plaza Lights', 'kayo'),
+  C(15, 'buenos-aires', 750, 'Obelisk Showdown'),
+  C(16, 'rio', 750, 'Sugarloaf Bay', 'cruz'),
+  C(17, 'great-wall', 750, 'The Wall', 'taro'),
+  C(18, 'riviera', 750, 'Paris Nights', 'skye'),
+  C(19, 'mumbai', 750, 'Sea Wall Showdown'),
+  C(20, 'seoul', 750, 'Neon Showdown'),
+  C(21, 'dubai', 750, 'Supercar Strip', 'vali'),
+  C(22, 'new-york', 750, 'Times Square', 'zane'),
+  C(23, 'singapore', 1000, 'Marina Showdown'),
+  C(24, 'colosseum', 1000, 'Eternal City', 'blitz'),
+  C(25, 'bergen', 1000, 'Fjord Showdown'),
+  C(26, 'santorini', 1000, 'Caldera Edge', 'luna'),
+  C(27, 'costa-brava', 1000, 'Cliff Coast', 'nyx'),
+  C(28, 'monaco', 1000, 'Monte-Carlo Showdown'),
+  C(29, 'pharaohs', 1000, 'Shadow of the Pyramids', 'sol'),
+  C(30, 'algiers', 1000, 'Samy: Algiers', 'samy'),
+  C(31, 'bejaia', 1000, 'Samy: The Final Test', 'samy'),
 ];
 
-/** Boss strength within its power-class group: the first boss of a class is the gentlest. */
-export const bossRamp = (s: SectionDef): number => (s.boss === 'samy' ? 1 : ((s.index - 1) % 5) / 4);
+export const ALGIERS_CHAPTER = 30;
+export const FINAL_CHAPTER = 31;
+/** Bejaia is raced once, in the finale: never offered anywhere else. */
+export const STORY_ONLY_TRACKS = ['bejaia'];
 
-export const TOTAL_CAMPAIGN_RACES = SECTIONS.reduce((n, s) => n + s.races, 0);
-export const SAMY_EARLY_SECTION = 16;
+/** How hard the chapter's final rival is within its class group (the first of a class is the gentlest);
+ *  Samy is medium-hard in Algiers and flat out in Bejaia. */
+export function bossRamp(ch: ChapterDef): number {
+  if (ch.index === ALGIERS_CHAPTER) return 0.75;
+  if (ch.index === FINAL_CHAPTER) return 1;
+  const group = CHAPTERS.filter((c) => c.cls === ch.cls && c.index < ALGIERS_CHAPTER);
+  return group.length > 1 ? group.indexOf(ch) / (group.length - 1) : 0.5;
+}
+
+export const TOTAL_STORY_RACES = CHAPTERS.reduce((n, c) => n + c.races, 0);
 
 export interface CampaignRace {
-  section: number;
-  index: number; // 1-based within section
+  section: number; // chapter index
+  index: number; // 1-based within the chapter
   format: RaceFormat;
   track: string;
-  /** 0..1 difficulty ramp within the section. */
+  /** 0..1 difficulty ramp within the chapter. */
   ramp: number;
   /** Required finishing place to clear (standard/elimination); chrono needs time left > 0. */
   needPlace: number;
@@ -57,20 +83,29 @@ export interface CampaignRace {
 
 const FORMATS: RaceFormat[] = ['standard', 'elimination', 'chrono'];
 
-/** Races alternate the three formats; tracks rotate through circuits already reached (incl. reversed). */
-export function sectionRaces(s: SectionDef): CampaignRace[] {
-  const reached = SECTIONS.filter((x) => x.index <= s.index).map((x) => x.track);
+/** Four races rotating the formats on this place and the last ones reached (some reversed), then the final:
+ *  a 1v1 against the rival, or an elimination showdown that only a win clears. */
+export function chapterRaces(ch: ChapterDef): CampaignRace[] {
+  if (ch.races === 1) return [{ section: ch.index, index: 1, format: 'boss', track: ch.track, ramp: 1, needPlace: 1, reverse: false }];
+  const reached = CHAPTERS.filter((x) => x.index <= ch.index && !STORY_ONLY_TRACKS.includes(x.track)).map((x) => x.track);
   const recent = reached.slice(-3);
   const out: CampaignRace[] = [];
-  for (let i = 1; i <= s.races; i++) {
-    const boss = i === s.races;
-    const ramp = (i - 1) / Math.max(1, s.races - 1);
-    const track = boss || i % 3 === 1 ? s.track : recent[(Math.floor(i / 2) + s.index) % recent.length];
-    const reverse = !boss && i % 2 === 0;
-    out.push({ section: s.index, index: i, format: boss ? 'boss' : FORMATS[(i - 1) % 3], track, ramp, needPlace: boss ? 1 : 3, reverse });
+  for (let i = 1; i <= ch.races; i++) {
+    const final = i === ch.races;
+    const ramp = (i - 1) / Math.max(1, ch.races - 1);
+    const track = final || i % 2 === 1 ? ch.track : recent[(i + ch.index) % recent.length];
+    const format: RaceFormat = final ? (ch.rival ? 'boss' : 'elimination') : FORMATS[(i - 1) % 3];
+    out.push({ section: ch.index, index: i, format, track, ramp, needPlace: final ? 1 : 3, reverse: !final && i % 2 === 0 });
   }
   return out;
 }
 
-/** GDD 6.1: Samy's standard unlock needs a fully upgraded 1000 HP class car (1200 HP). */
+/** AI difficulty for a story race: the chapter ramp; rival finals by their place in the class group;
+ *  Samy medium-hard in Algiers and flat out in Bejaia. */
+export function raceDifficulty(ch: ChapterDef, r: CampaignRace): number {
+  if (r.format !== 'boss') return r.ramp;
+  return ch.index === FINAL_CHAPTER ? 1 : bossRamp(ch) * 0.5;
+}
+
+/** Samy only races a fully upgraded 1000 HP car (1200 HP). */
 export const SAMY_FINALE_HP = 1200;

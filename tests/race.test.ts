@@ -8,7 +8,7 @@ import type { PowerClass } from '../src/data/economy';
 
 function runRace(opts: { track: string; format: Format; drivers: string[]; cls?: PowerClass; reverse?: boolean; laps?: number; maxTime?: number }) {
   const cls = opts.cls ?? 250;
-  const entrants = opts.drivers.map((id, i) => ({ ...aiSetup(id, cls, opts.track, 0.5, opts.format === 'boss' && i > 0), isPlayer: i === 0, skill: 1 }));
+  const entrants = opts.drivers.map((id, i) => ({ ...aiSetup(id, cls, 0.5, opts.format === 'boss' && i > 0), isPlayer: i === 0, skill: 1 }));
   const race = new Race({ track: trackById(opts.track), reverse: !!opts.reverse, laps: opts.laps ?? 2, format: opts.format, entrants, pods: true });
   const pilot = new AIDriver(race.player, race, 7);
   const dt = 1 / 60;
@@ -39,7 +39,7 @@ function runRace(opts: { track: string; format: Format; drivers: string[]; cls?:
 
 describe('race engine', () => {
   it('standard 8-car race on Algiers finishes cleanly with pods, ultimates and jumps', () => {
-    const { race, stats } = runRace({ track: 'algiers', format: 'standard', drivers: ['amine', 'teko', 'rook', 'mila', 'ox', 'gena', 'puck', 'dread'] });
+    const { race, stats } = runRace({ track: 'algiers', format: 'standard', drivers: ['amine', 'teko', 'rook', 'mila', 'ox', 'gena', 'vera', 'dread'] });
     const res = race.outcome!;
     expect(race.done).toBe(true);
     expect(stats.nan).toBe(false);
@@ -54,7 +54,7 @@ describe('race engine', () => {
   }, 120000);
 
   it('elimination drops the last car every 15 s until one remains', () => {
-    const { race } = runRace({ track: 'tokyo', format: 'elimination', drivers: ['teko', 'rook', 'mila', 'ox', 'gena', 'puck', 'dread', 'vera'], maxTime: 200 });
+    const { race } = runRace({ track: 'tokyo', format: 'elimination', drivers: ['teko', 'rook', 'mila', 'ox', 'gena', 'amine', 'dread', 'vera'], maxTime: 200 });
     const out = race.outcome!;
     const elim = out.entries.filter((e) => e.eliminated);
     expect(race.done).toBe(true);
@@ -72,7 +72,7 @@ describe('race engine', () => {
 
   it('Samy decision tree: intercept, apex freeze, Kasbah clutch — and not when far away', () => {
     const make = () => {
-      const entrants = ['amine', 'samy'].map((id, i) => ({ ...aiSetup(id, 1000, 'algiers', 1, i > 0), isPlayer: i === 0, skill: 1 }));
+      const entrants = ['amine', 'samy'].map((id, i) => ({ ...aiSetup(id, 1000, 1, i > 0), isPlayer: i === 0, skill: 1 }));
       const race = new Race({ track: trackById('algiers'), reverse: false, laps: 2, format: 'boss', entrants, pods: true });
       for (let i = 0; i < 300; i++) race.update(1 / 60, noControls());
       const samy = race.karts.find((k) => k.driver.id === 'samy')!;

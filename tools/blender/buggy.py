@@ -375,7 +375,7 @@ def build(name='buggy', v=VARIANTS['buggy']):
             wing.append([Vector((x, 1.7, 1.48)), Vector((x, 1.95, 1.54)), Vector((x, 2.2, 1.46)), Vector((x, 1.95, 1.42))])
         shell.grid([[w[i] for w in wing] for i in range(4)] + [[wing[k][0] for k in range(9)]], P['accent'], closed_u=False)
         for sx in (-1, 1):
-            text(f'wing_txt{sx}', 'WBR', Vector((sx * 0.943, 1.95, 1.36)), side_text(sx), 0.16, P['white'])
+            text(f'wing_txt{sx}', 'RASERZ', Vector((sx * 0.943, 1.95, 1.36)), side_text(sx), 0.1, P['white'])
 
     # --- Exhausts: bent pipes out of the engine bay.
     for sx in (-1, 1):
@@ -407,7 +407,7 @@ def build(name='buggy', v=VARIANTS['buggy']):
             if y > 0:
                 # Mud flap behind the rear wheel.
                 hard.box((sx * TRACK, y + 0.62, 0.32), (0.4, 0.02, 0.36), P['tire'])
-                text(f'flap{sx}', 'WBR', Vector((sx * TRACK, y + 0.632, 0.36)), Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X'), 0.1, P['white'])
+                text(f'flap{sx}', 'RZ', Vector((sx * TRACK, y + 0.632, 0.36)), Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X'), 0.1, P['white'])
 
     # --- Cockpit: bucket seat with harness, dash with gauges, steering wheel.
     seat = []
@@ -454,7 +454,7 @@ def build(name='buggy', v=VARIANTS['buggy']):
     tn = 1 - 0.7 / (1.55 * v['nose'])
     zn = 0.62 + 0.42 * tn ** 1.4
     slope = math.atan(0.42 * 1.4 * tn ** 0.4 / (1.55 * v['nose']))
-    nt = text('nose_txt', 'WORLD BUGGY RACING', Vector((0, -1.25, zn + 0.03)), Matrix.Rotation(slope, 4, 'X'), 0.075, P['white'], depth=0.0)
+    nt = text('nose_txt', 'RASERZ', Vector((0, -1.25, zn + 0.03)), Matrix.Rotation(slope, 4, 'X'), 0.12, P['white'], depth=0.0)
     decal_on.append(nt)
 
     sh = finish(shell.build(smooth_angle=60), subsurf=1)

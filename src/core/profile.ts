@@ -1,9 +1,9 @@
-// Player profile: ownership, currencies, upgrades, cosmetics, campaign progress, trophies, stats.
+// Player profile: the hero's career (Leo and Eva share it), crew, garage, currencies, cosmetics, trophies, stats.
 // Persisted per device in localStorage.
-import { DRIVERS, driverById, carById, type DriverDef } from '../data/roster';
-import { SECTIONS, SAMY_EARLY_SECTION } from '../data/campaign';
+import { driverById, carById, isHero, HEROES, STARTER_CAR, BOSS_CAR, type CarDef, type HeroId } from '../data/roster';
+import { CHAPTERS, FINAL_CHAPTER, ALGIERS_CHAPTER } from '../data/campaign';
 import {
-  CLASSES, CLASS_SWAP_COST, UPGRADE_LEVELS, upgradeCost, horsepower, cosmeticById, CHRONO_GLOW,
+  CLASSES, CLASS_SWAP_COST, UPGRADE_LEVELS, SKIN_PRICES, upgradeCost, horsepower, cosmeticById, CHRONO_GLOW,
   type PowerClass, type StatKey, type CosmeticSlot,
 } from '../data/economy';
 
@@ -18,7 +18,7 @@ export interface CarState {
 }
 
 export interface Trophies {
-  badges: number[]; // section indices whose boss was beaten
+  badges: number[]; // chapters whose final was won
   cups: string[]; // continent ids
   intercontinental: boolean;
   worldCup: boolean;
@@ -38,12 +38,19 @@ export interface Stats {
 }
 
 export interface Profile {
-  version: 2;
+  version: 3;
   coins: number;
+  /** Diamonds. */
   gold: number;
+  /** Has the player picked Leo or Eva yet? */
+  heroChosen: boolean;
+  /** Drivers the player can race as: Leo, Eva and the crew (every rival beaten, and Samy at the very end). */
   drivers: string[];
   cars: Record<string, CarState>;
   cosmetics: string[];
+  /** Outfits owned per driver (indices into SKIN_PRICES; 0 is always owned) and the one worn. */
+  skins: Record<string, number[]>;
+  skin: Record<string, number>;
   selected: { driver: string; car: string };
   campaign: { cleared: Record<number, number>; bosses: number[]; samyBeaten: boolean };
   trophies: Trophies;
@@ -53,26 +60,26 @@ export interface Profile {
   tournament: unknown | null;
 }
 
-const STARTERS = DRIVERS.filter((d) => d.acquire.kind === 'starter');
 const DEFAULT_COSMETICS: Record<CosmeticSlot, string> = {
   finish: 'finish-gloss', livery: 'livery-none', rims: 'rims-stock', underglow: 'glow-none', exhaust: 'exhaust-stock',
 };
 
-export function newCarState(): CarState {
-  return { cls: 250, levels: { 250: zeroLevels() }, cosmetics: { ...DEFAULT_COSMETICS } };
+export function newCarState(cls: PowerClass = 250): CarState {
+  return { cls, levels: { [cls]: zeroLevels() }, cosmetics: { ...DEFAULT_COSMETICS } };
 }
 
 export function newProfile(): Profile {
-  const cars: Record<string, CarState> = {};
-  for (const d of STARTERS) cars[d.carId] = newCarState();
   return {
-    version: 2,
+    version: 3,
     coins: 2000,
     gold: 20,
-    drivers: STARTERS.map((d) => d.id),
-    cars,
+    heroChosen: false,
+    drivers: [...HEROES],
+    cars: { [STARTER_CAR]: newCarState(carById(STARTER_CAR).cls) },
     cosmetics: Object.values(DEFAULT_COSMETICS),
-    selected: { driver: STARTERS[0].id, car: STARTERS[0].carId },
+    skins: {},
+    skin: {},
+    selected: { driver: HEROES[0], car: STARTER_CAR },
     campaign: { cleared: {}, bosses: [], samyBeaten: false },
     trophies: { badges: [], cups: [], intercontinental: false, worldCup: false, leagues: [], chronoRelic: false },
     stats: { races: 0, wins: 0, podiums: 0, coinsEarned: 0, hits: 0, ultimates: 0, busts: 0, bestLaps: {} },
@@ -81,14 +88,14 @@ export function newProfile(): Profile {
   };
 }
 
-const KEY = 'wbr.profile';
+const KEY = 'raserz.profile';
 
 export function loadProfile(storage: Storage | null = safeStorage()): Profile {
   try {
     const raw = storage?.getItem(KEY);
     if (raw) {
       const p = JSON.parse(raw) as Profile;
-      if (p.version === 2) return { ...newProfile(), ...p };
+      if (p.version === 3) return { ...newProfile(), ...p };
     }
   } catch { /* corrupted or unavailable */ }
   return newProfile();
@@ -102,70 +109,92 @@ function safeStorage(): Storage | null {
   try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; }
 }
 
-// ---------- campaign ----------
+// ---------- story ----------
 
-/** Highest section the player may enter (1-based). */
+/** Highest chapter the player may enter (1-based). */
 export function unlockedSection(p: Profile): number {
   let s = 1;
-  while (s < SECTIONS.length && p.campaign.bosses.includes(s)) s++;
+  while (s < CHAPTERS.length && p.campaign.bosses.includes(s)) s++;
   return s;
 }
 
-export function sectionCleared(p: Profile, section: number): number {
-  return p.campaign.cleared[section] ?? 0;
+export function sectionCleared(p: Profile, chapter: number): number {
+  return p.campaign.cleared[chapter] ?? 0;
 }
 
-/** Can the player take on Samy early (from Section 16 onward)? */
-export const samyEarlyAvailable = (p: Profile): boolean => unlockedSection(p) >= SAMY_EARLY_SECTION && !p.campaign.samyBeaten;
+/** Leo or Eva: one career, either can drive. */
+export function chooseHero(p: Profile, hero: HeroId): void {
+  p.heroChosen = true;
+  if (isHero(p.selected.driver) || !p.drivers.includes(p.selected.driver)) p.selected.driver = hero;
+}
 
-/** Record a cleared campaign race; returns unlock messages. */
-export function clearCampaignRace(p: Profile, section: number, raceIndex: number, bossWon: boolean): string[] {
+/** Beaten rivals who joined the crew, in the order they were beaten. */
+export const crew = (p: Profile): string[] => p.drivers.filter((id) => !isHero(id));
+
+/** Record a cleared story race; returns unlock messages. */
+export function clearCampaignRace(p: Profile, chapter: number, raceIndex: number, finalWon: boolean): string[] {
   const msgs: string[] = [];
-  const s = SECTIONS[section - 1];
-  p.campaign.cleared[section] = Math.max(sectionCleared(p, section), raceIndex);
-  if (bossWon && !p.campaign.bosses.includes(section)) {
-    p.campaign.bosses.push(section);
-    p.trophies.badges.push(section);
-    msgs.push(`Boss Badge: ${s.name}`);
-    const boss = driverById(s.boss);
-    if (boss.acquire.kind === 'starter' && !p.drivers.includes(boss.id)) grantDriver(p, boss.id);
-    if (boss.acquire.kind === 'boss') msgs.push(...beatSamy(p));
-    else if (boss.acquire.kind === 'shop') msgs.push(`${boss.name} is now in the Shop`);
-    else msgs.push(`${boss.name} + ${carById(boss.carId).name} unlocked`);
+  const ch = CHAPTERS[chapter - 1];
+  p.campaign.cleared[chapter] = Math.max(sectionCleared(p, chapter), raceIndex);
+  if (finalWon && !p.campaign.bosses.includes(chapter)) {
+    p.campaign.bosses.push(chapter);
+    p.trophies.badges.push(chapter);
+    if (chapter === FINAL_CHAPTER) msgs.push(...beatSamy(p));
+    else if (chapter === ALGIERS_CHAPTER) msgs.push('Samy: “Not bad. Bejaia. One race. That’s the real test.”');
+    else {
+      msgs.push(`Chapter ${chapter} complete: ${ch.title}`);
+      if (ch.rival && !p.drivers.includes(ch.rival)) {
+        p.drivers.push(ch.rival);
+        msgs.push(`${driverById(ch.rival).name} joins your crew`);
+      }
+    }
+    const next = CHAPTERS[chapter];
+    if (next && next.cls > ch.cls) msgs.push(`${next.cls} HP engines unlocked`);
   }
   return msgs;
 }
 
+/** Bejaia won: Samy joins the crew and hands over his Phantom Stage 3. */
 export function beatSamy(p: Profile): string[] {
   if (p.campaign.samyBeaten) return [];
   p.campaign.samyBeaten = true;
   p.trophies.chronoRelic = true;
-  grantDriver(p, 'samy');
+  if (!p.drivers.includes('samy')) p.drivers.push('samy');
+  if (!p.cars[BOSS_CAR]) p.cars[BOSS_CAR] = newCarState(carById(BOSS_CAR).cls);
   for (const id of CHRONO_GLOW) if (!p.cosmetics.includes(id)) p.cosmetics.push(id);
-  return ['SAMY + Chrono Phantom unlocked', 'Samy’s Chrono Relic', 'Chrono Glow cosmetic bundle'];
+  return ['YOU ARE THE GREATEST DRIVER', 'Samy joins your crew', `${carById(BOSS_CAR).name} is yours`, 'Chrono Glow cosmetic bundle'];
 }
 
 // ---------- shop ----------
 
-export function driverPurchasable(p: Profile, d: DriverDef): boolean {
-  if (p.drivers.includes(d.id) || d.acquire.kind !== 'shop') return false;
-  const need = d.acquire.unlockSection;
-  return p.campaign.bosses.includes(need) || (SECTIONS[need - 1]?.boss !== d.id && unlockedSection(p) > need);
+/** Cars of a class open up as the story reaches that class; the boss's car is never for sale. */
+export const carPurchasable = (p: Profile, c: CarDef): boolean => !c.boss && !p.cars[c.id] && c.cls <= maxClassUnlocked(p);
+
+export function buyCar(p: Profile, id: string): boolean {
+  const c = carById(id);
+  if (!carPurchasable(p, c) || p.coins < c.price.coins || p.gold < (c.price.gold ?? 0)) return false;
+  p.coins -= c.price.coins;
+  p.gold -= c.price.gold ?? 0;
+  p.cars[id] = newCarState(c.cls);
+  return true;
 }
 
-export function grantDriver(p: Profile, id: string): void {
-  const d = driverById(id);
-  if (!p.drivers.includes(id)) p.drivers.push(id);
-  if (!p.cars[d.carId]) p.cars[d.carId] = newCarState();
+export const ownsSkin = (p: Profile, driverId: string, skin: number): boolean => skin === 0 || !!p.skins[driverId]?.includes(skin);
+
+export function buySkin(p: Profile, driverId: string, skin: number): boolean {
+  const price = SKIN_PRICES[skin];
+  if (!price || ownsSkin(p, driverId, skin) || !p.drivers.includes(driverId)) return false;
+  if (p.coins < (price.coins ?? 0) || p.gold < (price.gold ?? 0)) return false;
+  p.coins -= price.coins ?? 0;
+  p.gold -= price.gold ?? 0;
+  (p.skins[driverId] ??= []).push(skin);
+  p.skin[driverId] = skin;
+  return true;
 }
 
-export function buyDriver(p: Profile, id: string, currency: 'coins' | 'gold'): boolean {
-  const d = driverById(id);
-  if (!driverPurchasable(p, d) || d.acquire.kind !== 'shop') return false;
-  const price = currency === 'coins' ? d.acquire.coins : d.acquire.gold;
-  if (p[currency] < price) return false;
-  p[currency] -= price;
-  grantDriver(p, id);
+export function wearSkin(p: Profile, driverId: string, skin: number): boolean {
+  if (!ownsSkin(p, driverId, skin)) return false;
+  p.skin[driverId] = skin;
   return true;
 }
 
@@ -207,10 +236,9 @@ export function buyUpgrade(p: Profile, carId: string, stat: StatKey): boolean {
   return true;
 }
 
-/** Highest class the campaign allows: reaching a class group unlocks its engine. */
+/** Highest class the story allows: reaching a class group unlocks its engines and cars. */
 export function maxClassUnlocked(p: Profile): PowerClass {
-  const s = SECTIONS[unlockedSection(p) - 1];
-  return s.cls;
+  return CHAPTERS[unlockedSection(p) - 1].cls;
 }
 
 export function swapClass(p: Profile, carId: string, cls: PowerClass): boolean {
@@ -227,19 +255,6 @@ export function swapClass(p: Profile, carId: string, cls: PowerClass): boolean {
 }
 
 export const ownedClasses = (car: CarState): PowerClass[] => CLASSES.filter((c) => car.levels[c]);
-
-// ---------- harmony (GDD 1.3) ----------
-
-export interface Harmony { level: 0 | 1 | 2; recovery: number; nitroGain: number }
-
-export function harmony(driverId: string, carId: string, trackId: string): Harmony {
-  const d = driverById(driverId);
-  const car = d.carId === carId;
-  const home = d.homeTrack === trackId;
-  if (car && home) return { level: 2, recovery: 0.35, nitroGain: 0.1 };
-  if (car || home) return { level: 1, recovery: 0.15, nitroGain: 0.05 };
-  return { level: 0, recovery: 0, nitroGain: 0 };
-}
 
 // ---------- rewards ----------
 

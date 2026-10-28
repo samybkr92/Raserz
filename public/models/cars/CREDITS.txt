@@ -1,17 +1,28 @@
-Cars (public/models/cars/kit_*.glb)
+Cars (public/models/cars/real_*.glb)
 
 These cars are made from models published on Sketchfab under the Creative Commons Attribution 4.0 licence
-(https://creativecommons.org/licenses/by/4.0/). Changes by World Buggy Racing (tools/blender/import_car.py):
-re-oriented and re-scaled, wheels split for animation, geometry reduced, textures resized and re-encoded,
-body paint re-coloured per driver in game, and a helmeted driver added.
+(https://creativecommons.org/licenses/by/4.0/). Changes by Raserz (tools/blender/import_car.py): manufacturer
+logos, badges and number plates removed, re-oriented and re-scaled, wheels split for animation, geometry
+reduced and Draco-compressed, textures resized and re-encoded, windows tinted, paint re-coloured in game.
+real_m3s3 also carries a Raserz body kit (bonnet vents, wing, lip, lowered) and one dark headlight.
+In the game every car has its own fictional name; no manufacturer endorses or is affiliated with Raserz.
 
-  kit_scifi.glb: "Sci - Fi Buggy" by TiyaMakes - https://sketchfab.com/3d-models/sci-fi-buggy-085bd97876a64eacbc041299ac945e9c - CC Attribution
-  kit_cage.glb: "Buggy_2" by Rzyas - https://sketchfab.com/3d-models/buggy-2-983dc960e4c34a2688456b3c31821cd9 - CC Attribution
-  kit_scrap.glb: "Buggy car" by Trimatric - https://sketchfab.com/3d-models/buggy-car-9aa226467cc44702a3e36bf9e87efbc4 - CC Attribution
-  kit_bug.glb: "Green Bug Stylized Scifi Car Free" by ferofluid - https://sketchfab.com/3d-models/green-bug-stylized-scifi-car-free-34f1a7734d474b34a8291f613a581ccb - CC Attribution
-  kit_blade.glb: "Blade Air Stylized Scifi Car Free" by ferofluid - https://sketchfab.com/3d-models/blade-air-stylized-scifi-car-free-8444b0a772624900a68049e270a01c29 - CC Attribution
-  kit_cicada.glb: "Cicada - Retro Cartoon Car" by RCC Design - https://sketchfab.com/3d-models/cicada-retro-cartoon-car-135b16b4f77249d8ad13185270f94251 - CC Attribution
-  kit_toon.glb: "Toon Car" by varin - https://sketchfab.com/3d-models/toon-car-b029e415d99e431698c69786ee4cefaf - CC Attribution
-  real_m3.glb: "BMW M3 (G80)" by Cherk - https://sketchfab.com/3d-models/bmw-m3-g80-e7d8be35e2f34b7f84e0543fff7fda27 - CC Attribution (published without manufacturer logos)
-
-buggy*.glb are original to World Buggy Racing (tools/blender/buggy.py).
+  real_m3.glb (Kaiser Sport Sedan): "BMW M3 (G80)" by Cherk - https://sketchfab.com/3d-models/bmw-m3-g80-e7d8be35e2f34b7f84e0543fff7fda27 - CC Attribution
+  real_m3s3.glb (Phantom Stage 3): "BMW M3 (G80)" by Cherk - https://sketchfab.com/3d-models/bmw-m3-g80-e7d8be35e2f34b7f84e0543fff7fda27 - CC Attribution
+  real_r34.glb (Shinobi GT): "Nissan Skyline R34 GT-R" by Lexyc16 - https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c - CC Attribution
+  real_lifted.glb (Ridgeback Lifted): "Lightbody Lifted '85 - Low poly model" by Daniel Zhabotinsky - https://sketchfab.com/3d-models/lightbody-lifted-85-low-poly-model-67beae18c3d24be68f9c8f0ec382d8e3 - CC Attribution
+  real_elise.glb (Featherlight S1): "LOTUS ÉLISE" by Stéphane Agullo - https://sketchfab.com/3d-models/lotus-elise-75e9045ac1af4cdbb69318108c81edfd - CC Attribution
+  real_930.glb (Klassik Turbo): "Porsche 911 (930) Turbo 1975" by Lexyc16 - https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136 - CC Attribution
+  real_conquer.glb (Conquer Pickup): "Conquer '89 Pickup - Low poly model" by Daniel Zhabotinsky - https://sketchfab.com/3d-models/conquer-89-pickup-low-poly-model-6c48c94be8974dc7a5932f697c0ba68f - CC Attribution
+  real_gclass.glb (Bergwerk 4x4): "Mercedes Benz G-class W263" by Lexyc16 - https://sketchfab.com/3d-models/mercedes-benz-g-class-w263-1a2a52b16cad4e618af347461817895c - CC Attribution
+  real_king.glb (Bastion): "Karlmann King" by Lexyc16 - https://sketchfab.com/3d-models/karlmann-king-2fc7c5a5c3814663a0a75cd03a9a0bcf - CC Attribution
+  real_rx7.glb (Rotary Kaze): "Mazda RX-7 FD" by Lexyc16 - https://sketchfab.com/3d-models/mazda-rx-7-fd-d35ff630df614771b82e7b2f59035b1e - CC Attribution
+  real_impala.glb (Highline '67): "Chevrolet Impala 1967" by Eques_inferno - https://sketchfab.com/3d-models/chevrolet-impala-1967-bce35ef0c10d41fdb3f7d8c4225144d2 - CC Attribution
+  real_nsx.glb (Hikari NS): "Honda NSX 1990" by Lexyc16 - https://sketchfab.com/3d-models/honda-nsx-1990-1cc15628a00a4739a6b6c01128927c8d - CC Attribution
+  real_veyron.glb (Vortex 16): "Bugatti Veyron 16.4 Super Sport - Lowpoly" by andikapratamaw - https://sketchfab.com/3d-models/bugatti-veyron-164-super-sport-lowpoly-0ee4c65face949efa4500deb17c79150 - CC Attribution
+  real_terzo.glb (Millennium Concept): "Lamborghini Terzo Millennio - 100k views SDC -" by SDC PERFORMANCE™️ - https://sketchfab.com/3d-models/lamborghini-terzo-millennio-100k-views-sdc-109ee24f61fe4c9bac7e4853dacca608 - CC Attribution
+  real_gt500.glb (Stallion GT): "Ford Mustang Shelby GT500" by Jiaxing - https://sketchfab.com/3d-models/ford-mustang-shelby-gt500-0eaa7a16796540f29461ddae05ecdeb3 - CC Attribution
+  real_centenario.glb (Centauro): "( FREE ) Lamborghini Centenario LP-770" by SDC PERFORMANCE™️ - https://sketchfab.com/3d-models/free-lamborghini-centenario-lp-770-f70732dbd53c4c9daef0b9904d51dd5a - CC Attribution
+  real_300sl.glb (Flügel Coupé): "Mercedes-Benz 300 SL Gullwing" by Lexyc16 - https://sketchfab.com/3d-models/mercedes-benz-300-sl-gullwing-505241c829c540a4921533000736904e - CC Attribution
+  real_r8.glb (Ringmeister V10): "Audi R8" by wallon - https://sketchfab.com/3d-models/audi-r8-e17e438f076f4427a58d93aa779edaed - CC Attribution
+  real_one1.glb (Spectre One): "Koenigsegg One1 low poly" by jkazulyblanco - https://sketchfab.com/3d-models/koenigsegg-one1-low-poly-8d253a7f43404113838d72c7fc9cfa94 - CC Attribution

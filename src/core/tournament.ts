@@ -1,7 +1,10 @@
 // Tournament engine (GDD 3.2–3.5): continental cups (incl. 5-car wildcard heat), intercontinental
 // cup of champions, 16-player world cup and point-based horsepower leagues. Pure logic: race
 // outcomes are fed in, and AI-only races are resolved by a rating-based simulation.
-import { DRIVERS, driversOf, driverById, type Continent } from '../data/roster';
+// Drivers have no nationality: a cup belongs to a continent's places, and anyone can enter it.
+import { RIVALS, driverById } from '../data/roster';
+import { TRACKS, type Continent } from '../data/tracks';
+import { STORY_ONLY_TRACKS } from '../data/campaign';
 import { LEAGUE_POINTS, type PowerClass } from '../data/economy';
 
 export type Rng = () => number;
@@ -31,6 +34,8 @@ export interface Tournament {
   current: number;
   champion?: string;
   continent?: Continent;
+  /** Places the rounds are drawn from, in order. */
+  tracks: string[];
   league?: { cls: PowerClass; tracks: string[]; points: Record<string, number>; field: string[] };
   /** Round in which the player was knocked out, if any. */
   playerOutRound?: string;
@@ -42,21 +47,31 @@ export function simulateOrder(entrants: string[], rng: Rng): string[] {
   return [...entrants].sort((a, b) => score.get(b)! - score.get(a)!);
 }
 
-const FINAL_TRACK: Record<Continent, string> = { africa: 'algiers', americas: 'grand-canyon', asia: 'tokyo', europe: 'colosseum' };
+const FINAL_TRACK: Record<Continent, string> = { africa: 'algiers', americas: 'new-york', asia: 'tokyo', europe: 'monaco', oceania: 'outback' };
 
-/** Continental Cup: grid heat (5 or 6 cars, 5th+ eliminated) → 1v1 semis (1v4, 2v3) → 1v1 final. */
-export function continentalCup(continent: Continent, player: string): Tournament {
-  const roster = driversOf(continent).map((d) => d.id);
-  if (!roster.includes(player)) throw new Error(`${player} does not race for ${continent}`);
-  const heatTrack = driverById(player).homeTrack;
+/** Places a tournament may visit (Bejaia is kept for the story finale). */
+export const tourTracks = (continent?: Continent): string[] =>
+  TRACKS.filter((t) => (!continent || t.continent === continent) && !STORY_ONLY_TRACKS.includes(t.id)).map((t) => t.id);
+
+const shuffle = <T,>(a: T[], rng: Rng): T[] => a.map((v) => ({ v, k: rng() })).sort((x, y) => x.k - y.k).map((x) => x.v);
+
+/** Rivals to fill a field: never the other hero, Samy only in the World Cup. */
+const fieldFor = (player: string, n: number, rng: Rng, withSamy = false): string[] =>
+  shuffle([...RIVALS, ...(withSamy ? ['samy'] : [])].filter((id) => id !== player), rng).slice(0, n);
+
+/** Continental Cup: 6-car wildcard heat (5th+ eliminated) → 1v1 semis (1v4, 2v3) → 1v1 final. */
+export function continentalCup(continent: Continent, player: string, rng: Rng): Tournament {
+  const roster = [player, ...fieldFor(player, 5, rng)];
+  const tracks = shuffle(tourTracks(continent).filter((id) => id !== FINAL_TRACK[continent]), rng);
   return {
     kind: 'continental',
     title: `${continent[0].toUpperCase() + continent.slice(1)} Cup`,
     player,
     continent,
+    tracks: [...tracks, FINAL_TRACK[continent]],
     current: 0,
     rounds: [
-      { name: `Round 1 — ${roster.length}-Car Wildcard Heat`, races: [{ id: 'r1', label: 'Wildcard Heat', track: heatTrack, entrants: roster, advance: 4 }] },
+      { name: `Round 1 — ${roster.length}-Car Wildcard Heat`, races: [{ id: 'r1', label: 'Wildcard Heat', track: tracks[0], entrants: roster, advance: 4 }] },
       { name: 'Semi-Finals', races: [] },
       { name: 'Continental Final', races: [] },
     ],
@@ -65,12 +80,13 @@ export function continentalCup(continent: Continent, player: string): Tournament
 
 /** Intercontinental Cup of Champions: 4-car semi (top 2) → 1v1 grand final. */
 export function intercontinentalCup(player: string, champions: Record<Continent, string>): Tournament {
-  const field = Object.values(champions);
+  const field = [...new Set(Object.values(champions))].slice(0, 4);
   if (!field.includes(player)) field[0] = player;
   return {
     kind: 'intercontinental',
     title: 'Intercontinental Cup of Champions',
     player,
+    tracks: ['dubai', 'algiers'],
     current: 0,
     rounds: [
       { name: 'Semi-Final — 4 Champions', races: [{ id: 'sf', label: 'Champions Heat', track: 'dubai', entrants: field, advance: 2 }] },
@@ -79,28 +95,27 @@ export function intercontinentalCup(player: string, champions: Record<Continent,
   };
 }
 
-/** Champions of the other continents for the Intercontinental Cup, simulated. */
-export function simulatedChampions(playerContinent: Continent, player: string, rng: Rng): Record<Continent, string> {
-  const out = {} as Record<Continent, string>;
-  for (const c of ['africa', 'americas', 'asia', 'europe'] as Continent[]) {
-    out[c] = c === playerContinent ? player : simulateOrder(driversOf(c).map((d) => d.id).filter((id) => id !== player), rng)[0];
-  }
-  return out;
+/** Champions of the continents for the Intercontinental Cup: the player holds one title, the rest are simulated. */
+export function simulatedChampions(player: string, rng: Rng): Record<Continent, string> {
+  const champs = fieldFor(player, 3, rng);
+  return { africa: player, americas: champs[0], asia: champs[1], europe: champs[2], oceania: champs[0] };
 }
 
 /** World Cup: 16 drivers → 4 heats of 4 (top 2) → 2 heats (top 2) → 1 heat (top 2) → 1v1 final. */
 export function worldCup(player: string, rng: Rng): Tournament {
-  const others = DRIVERS.map((d) => d.id).filter((id) => id !== player);
+  const others = [...RIVALS, 'samy'].filter((id) => id !== player);
   // Highest-rated 15 rivals, with a shuffle among ties so fields vary.
   const field = [player, ...others.sort((a, b) => driverById(b).stat - driverById(a).stat + (rng() - 0.5) * 6).slice(0, 15)];
-  const shuffled = field.map((id) => ({ id, k: rng() })).sort((a, b) => a.k - b.k).map((x) => x.id);
+  const shuffled = shuffle(field, rng);
+  const tracks = shuffle(tourTracks(), rng);
   const heats: RaceSpec[] = [0, 1, 2, 3].map((h) => ({
-    id: `r16-${h}`, label: `Heat ${h + 1}`, track: driverById(shuffled[h * 4]).homeTrack, entrants: shuffled.slice(h * 4, h * 4 + 4), advance: 2,
+    id: `r16-${h}`, label: `Heat ${h + 1}`, track: tracks[h], entrants: shuffled.slice(h * 4, h * 4 + 4), advance: 2,
   }));
   return {
     kind: 'worldcup',
     title: 'World Cup',
     player,
+    tracks,
     current: 0,
     rounds: [
       { name: 'Round of 16', races: heats },
@@ -113,13 +128,14 @@ export function worldCup(player: string, rng: Rng): Tournament {
 
 /** Apex Horsepower League: 8 drivers, N tracks, 10-8-6-5-4-3-2-1 points. */
 export function hpLeague(player: string, cls: PowerClass, trackCount: 4 | 6 | 8 | 10, tracks: string[], rng: Rng): Tournament {
-  const rivals = DRIVERS.map((d) => d.id).filter((id) => id !== player && id !== 'samy');
-  const field = [player, ...rivals.map((id) => ({ id, k: rng() })).sort((a, b) => a.k - b.k).slice(0, 7).map((x) => x.id)];
-  const chosen = Array.from({ length: trackCount }, (_, i) => tracks[i % tracks.length]);
+  const field = [player, ...fieldFor(player, 7, rng)];
+  const pool = tracks.filter((id) => !STORY_ONLY_TRACKS.includes(id));
+  const chosen = Array.from({ length: trackCount }, (_, i) => pool[i % pool.length]);
   return {
     kind: 'league',
     title: `${cls} HP League`,
     player,
+    tracks: chosen,
     current: 0,
     league: { cls, tracks: chosen, points: Object.fromEntries(field.map((id) => [id, 0])), field },
     rounds: chosen.map((track, i) => ({ name: `Race ${i + 1} of ${trackCount}`, races: [{ id: `l${i}`, label: track, track, entrants: field, advance: field.length }] })),
@@ -168,13 +184,13 @@ function advance(t: Tournament, _rng: Rng): void {
     return;
   }
   if (q.length === 2) {
-    const final = finalTrack(t, q);
+    const final = finalTrack(t);
     next.races = [{ id: `final`, label: 'Final 1v1', track: final, entrants: q, advance: 1 }];
   } else if (t.kind === 'continental' && q.length === 4) {
     // Seeded by heat finish: 1st vs 4th, 2nd vs 3rd.
     next.races = [
-      { id: 'sf1', label: 'Semi-Final 1 (1st vs 4th)', track: driverById(q[0]).homeTrack, entrants: [q[0], q[3]], advance: 1 },
-      { id: 'sf2', label: 'Semi-Final 2 (2nd vs 3rd)', track: driverById(q[1]).homeTrack, entrants: [q[1], q[2]], advance: 1 },
+      { id: 'sf1', label: 'Semi-Final 1 (1st vs 4th)', track: nthTrack(t, 1), entrants: [q[0], q[3]], advance: 1 },
+      { id: 'sf2', label: 'Semi-Final 2 (2nd vs 3rd)', track: nthTrack(t, 2), entrants: [q[1], q[2]], advance: 1 },
     ];
   } else {
     // World cup: regroup qualifiers into heats of 4 alternating heat winners and runners-up.
@@ -184,7 +200,7 @@ function advance(t: Tournament, _rng: Rng): void {
     const heats = mixed.length / 4;
     next.races = Array.from({ length: heats }, (_, h) => ({
       id: `${t.current + 1}-${h}`, label: heats === 1 ? 'Semi-Final Heat' : `Heat ${h + 1}`,
-      track: driverById(mixed[h * 4]).homeTrack, entrants: mixed.slice(h * 4, h * 4 + 4), advance: 2,
+      track: nthTrack(t, 4 + t.current * 2 + h), entrants: mixed.slice(h * 4, h * 4 + 4), advance: 2,
     }));
   }
   t.current++;
@@ -199,10 +215,12 @@ function advance(t: Tournament, _rng: Rng): void {
   }
 }
 
-function finalTrack(t: Tournament, finalists: string[]): string {
+const nthTrack = (t: Tournament, i: number): string => t.tracks[i % t.tracks.length];
+
+function finalTrack(t: Tournament): string {
   if (t.kind === 'continental') return FINAL_TRACK[t.continent!];
   if (t.kind === 'intercontinental') return 'algiers';
-  return driverById(finalists[0]).homeTrack;
+  return nthTrack(t, 9);
 }
 
 export function standings(t: Tournament): [string, number][] {

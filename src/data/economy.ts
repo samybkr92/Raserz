@@ -71,7 +71,7 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'livery-stripes', slot: 'livery', name: 'Racing Stripes', coins: 2000, look: { pattern: 'stripes' } },
   { id: 'livery-tribal', slot: 'livery', name: 'Tribal', gold: 20, look: { pattern: 'tribal' } },
   { id: 'livery-cyber', slot: 'livery', name: 'Cyber Lines', gold: 50, look: { pattern: 'cyber' } },
-  { id: 'livery-flag', slot: 'livery', name: 'National Flag', gold: 100, look: { pattern: 'flag' } },
+  { id: 'livery-checker', slot: 'livery', name: 'Checkered', gold: 100, look: { pattern: 'checker' } },
   { id: 'rims-stock', slot: 'rims', name: 'Stock', coins: 0, look: { style: 'stock' } },
   { id: 'rims-alloy', slot: 'rims', name: 'Alloy', coins: 3000, look: { style: 'alloy', color: 0xd0d6e0 } },
   { id: 'rims-deepdish', slot: 'rims', name: 'Deep Dish', coins: 8000, look: { style: 'deepdish', color: 0x2b2b3a } },
@@ -85,10 +85,13 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'exhaust-blue', slot: 'exhaust', name: 'Blue Nitro Flame', gold: 75, look: { fx: 'flame', color: 0x3fb6ff } },
   { id: 'exhaust-toxic', slot: 'exhaust', name: 'Green Toxic Smoke', gold: 120, look: { fx: 'smoke', color: 0x7dff3a } },
   { id: 'exhaust-spark', slot: 'exhaust', name: 'Spark Trail', gold: 200, look: { fx: 'spark', color: 0xffe14d } },
-  // Samy's "Chrono Glow" bundle (exclusive reward for beating Samy).
+  // Samy's "Chrono Glow" bundle (exclusive reward for beating Samy in Bejaia).
   { id: 'finish-chrono', slot: 'finish', name: 'Chrono Midnight Matte', exclusive: true, look: { roughness: 0.85, metalness: 0.1, paint: 0x101a4a } },
   { id: 'glow-chrono', slot: 'underglow', name: 'Chrono Purple Pulse', exclusive: true, look: { mode: 'pulse', color: 0x9b5cff } },
   { id: 'rims-clockwork', slot: 'rims', name: 'Clockwork Rims', exclusive: true, look: { style: 'clockwork', color: 0xd4a017 } },
 ];
 export const CHRONO_GLOW = ['finish-chrono', 'glow-chrono', 'rims-clockwork'];
+/** Driver outfits: four per character — the first free, two for coins, the last for diamonds. */
+export const SKIN_PRICES: { coins?: number; gold?: number }[] = [{ coins: 0 }, { coins: 6000 }, { coins: 15000 }, { gold: 150 }];
+export const SKIN_NAMES = ['Paddock', 'Street', 'Midnight', 'Signature'];
 export const cosmeticById = (id: string): Cosmetic => COSMETICS.find((c) => c.id === id)!;

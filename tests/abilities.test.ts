@@ -14,7 +14,7 @@ const DT = 1 / 60;
 
 function setup(playerId = 'teko', others = ['rook', 'mila', 'ox']) {
   const ids = [playerId, ...others];
-  const entrants = ids.map((id, i) => ({ ...aiSetup(id, 500, 'autobahn', 0.5), isPlayer: i === 0, skill: 1 }));
+  const entrants = ids.map((id, i) => ({ ...aiSetup(id, 500, 0.5), isPlayer: i === 0, skill: 1 }));
   const race = new Race({ track: trackById('autobahn'), reverse: false, laps: 2, format: 'standard', entrants, pods: true });
   for (let t = 0; t < 4; t += DT) race.update(DT, noControls());
   const [p, ahead, behind, side] = race.karts.slice().sort((a, b) => Number(b.isPlayer) - Number(a.isPlayer));
@@ -81,7 +81,13 @@ describe('power-up pods', () => {
     'glider-booster': ({ p }) => expect(p.has('glide')).toBe(true),
     'double-pod': ({ p }) => expect(p.slots.length).toBe(2),
     'slime-slick': ({ behind }, ev) => { expect(spawned(ev, 'slick')).toBe(1); expect(busted(ev, behind)).toBe(true); },
-    'hack-drone': ({ race }) => { const leader = race.karts.find((k) => k.place === 1 && !k.isPlayer)!; expect(leader.slots).toHaveLength(0); },
+    'hack-drone': ({ race }, ev) => {
+      // The drone flies to the race leader and wipes their stored pods (it can take a moment to catch a fast leader).
+      const msg = ev.find((e) => e.type === 'msg' && / HACKED$/.test(e.text)) as { text: string } | undefined;
+      expect(msg, 'drone reached the leader').toBeDefined();
+      const hit = race.karts.find((k) => `${k.driver.name.toUpperCase()} HACKED` === msg!.text)!;
+      expect(hit.slots).toHaveLength(0);
+    },
     'concrete-barrier': (_, ev) => expect(spawned(ev, 'barrier')).toBe(1),
     'siphon-beam': ({ p, ahead }) => { expect(ahead.ult).toBeLessThan(0.8); expect(p.ult).toBeGreaterThan(0.1); },
     'parachute-trap': ({ race }) => { const leader = race.karts.find((k) => k.place === 1 && !k.isPlayer)!; expect(leader.has('chute')).toBe(true); },
@@ -98,12 +104,12 @@ describe('power-up pods', () => {
       leader.slots = ['shield' as never];
       c.ahead.ult = 0.8;
       c.ahead.nitro = 1;
-      const durations: Partial<Record<PodId, number>> = { 'tick-tock-bomb': 9, 'pulse-mine': 3, 'slime-slick': 3, 'frost-cannon': 1.5 };
+      const durations: Partial<Record<PodId, number>> = { 'tick-tock-bomb': 9, 'pulse-mine': 3, 'slime-slick': 3, 'frost-cannon': 1.5, 'hack-drone': 1.2 };
       const evStart: RaceEvent[] = [];
       usePod(c.race, c.p, pod.id);
       evStart.push(...c.race.events);
       c.race.events = [];
-      const checkEarly: PodId[] = ['reflect-aegis', 'mag-tether', 'overload-bolt', 'glider-booster', 'double-pod', 'phase-shift', 'parachute-trap', 'siphon-beam', 'hack-drone'];
+      const checkEarly: PodId[] = ['reflect-aegis', 'mag-tether', 'overload-bolt', 'glider-booster', 'double-pod', 'phase-shift', 'parachute-trap', 'siphon-beam'];
       const ev = checkEarly.includes(pod.id) ? evStart.concat(run(c.race, 0.5)) : evStart.concat(run(c.race, durations[pod.id] ?? 4));
       cases[pod.id](c, ev);
     });
@@ -113,7 +119,7 @@ describe('power-up pods', () => {
 describe('signature ultimates', () => {
   for (const d of DRIVERS) {
     it(`${d.name}: ${d.ultimateName}`, () => {
-      const others = ['rook', 'mila', 'ox', 'gena', 'puck'].filter((x) => x !== d.id).slice(0, 3);
+      const others = ['rook', 'mila', 'ox', 'gena', 'amine'].filter((x) => x !== d.id).slice(0, 3);
       const c = setup(d.id, others);
       const { race, p, ahead, behind, side } = c;
       p.ult = 1;

@@ -92,8 +92,6 @@ const STYLES: Record<string, Style> = {
     land: 0x6f8f55, sea: 0x4a6a70, trees: 'broad', sprawl: 6000, sprawlH: [16, 26] }),
   dubai: S({ gp: 'DUBAI', flag: ['#00732f', '#ffffff', '#000000', '#ff0000'], facades: [0xdce8f0, 0xb8cede, 0xf0ece4, 0x9fb8cc, 0xe8dcc8], roofs: [0xc8ccd0, 0xb8bcc0], ground: '#d8c8a8',
     land: 0xd8b880, sea: 0x1f9ab8, trees: 'palm', sprawl: 4000, sprawlH: [20, 120] }),
-  'grand-canyon': S({ gp: 'ROUTE 66', flag: ['#b22234', '#ffffff', '#3c3b6e'], facades: [0xa0583c, 0xc8a070, 0x8c6e50, 0xe0d0b0, 0xd8d0c0], roofs: [0x5a4a40, 0x707880], ground: '#b8a890',
-    land: 0x7a7a4a, sea: 0x3a7fa0, trees: 'pine', sprawl: 600, sprawlH: [4, 8] }),
   colosseum: S({ gp: 'ROMA', flag: ['#009246', '#ffffff', '#ce2b37'], facades: [0xe0a060, 0xd88850, 0xe8c090, 0xc87048, 0xf0d8b0, 0xe8b880], roofs: [0xb05a3a, 0xa04a30], ground: '#c8b49a',
     land: 0x7a8a50, sea: 0x3a7fa0, dome: 0x9aa0a0, trees: 'cypress', sprawl: 5000, sprawlH: [12, 24] }),
   santorini: S({ gp: 'SANTORINI', flag: ['#0d5eaf', '#ffffff'], facades: [0xffffff, 0xf8f8f4, 0xf4f0e8], roofs: [0xffffff, 0xf2f2ee], ground: '#e8e2d6',
@@ -102,6 +100,26 @@ const STYLES: Record<string, Style> = {
     land: 0x6a8a48, sea: 0x1f7aa8, shutters: '#3a7a4a', trees: 'palm', sprawl: 2500, sprawlH: [8, 22] }),
   pharaohs: S({ gp: 'GIZA', flag: ['#ce1126', '#ffffff', '#000000'], facades: [0xc8a878, 0xb89868, 0xd8c098, 0x9c7c58, 0xb06a48], roofs: [0xb8a080, 0xa08868], ground: '#c8ae84',
     land: 0xd2b480, sea: 0x3a7fa0, dome: 0xe8dcc8, trees: 'palm', sprawl: 5000, sprawlH: [6, 20] }),
+  bejaia: S({ gp: 'BEJAIA', flag: ['#1f8a4c', '#ffffff', '#d21f2b'], facades: [0xf6f2e8, 0xefe8d8, 0xe8e2d4, 0xf2f2ee, 0xe6dccc], roofs: [0xb8603e, 0xa85436, 0xd8d2c6],
+    ground: '#b8b2a6', land: 0x5a7a48, sea: 0x2a5a78, shutters: '#2a5fa8', dome: 0xf6f4ee, trees: 'broad', sprawl: 3500, sprawlH: [8, 20] }),
+  'new-york': S({ gp: 'NYC', flag: ['#b22234', '#ffffff', '#3c3b6e'], facades: [0x9a5a44, 0x8a4e3c, 0xc8c0b0, 0xb8b4ac, 0xa8a49c, 0xd8d0c0], roofs: [0x5a5e64, 0x6a6e74],
+    ground: '#8a8a88', land: 0x5a7a48, sea: 0x2a4a60, trees: 'broad', sprawl: 8000, sprawlH: [30, 160] }),
+  monaco: S({ gp: 'MONACO', flag: ['#ce1126', '#ffffff'], facades: [0xf2dcc0, 0xf0d0b8, 0xe8c8a0, 0xf6e8d4, 0xeed8c8], roofs: [0xc0603e, 0xb05a3a],
+    ground: '#c8c0b0', land: 0x6a8a50, sea: 0x1f6a98, shutters: '#3a6a4a', trees: 'palm', sprawl: 2500, sprawlH: [15, 50] }),
+  bergen: S({ gp: 'BERGEN', flag: ['#ba0c2f', '#ffffff', '#00205b'], facades: [0xb83a2a, 0xe8c058, 0xf4f0e6, 0xd8a050, 0x8a2a22], roofs: [0x3a3e44, 0x4a4e54],
+    ground: '#9a9a96', land: 0x4f7a45, sea: 0x2a4a5a, trees: 'pine', sprawl: 1500, sprawlH: [6, 14] }),
+  istanbul: S({ gp: 'ISTANBUL', flag: ['#e30a17', '#ffffff'], facades: [0xeedcc0, 0xe4c8a0, 0xd8c0a0, 0xf2e8d8, 0xc8a888], roofs: [0xb8603e, 0xa85436],
+    ground: '#c0b4a0', land: 0x6a8a50, sea: 0x1f5a80, dome: 0x8a9096, trees: 'cypress', sprawl: 6000, sprawlH: [12, 30] }),
+  mumbai: S({ gp: 'MUMBAI', flag: ['#ff9933', '#ffffff', '#138808'], facades: [0xe8dcc0, 0xd8c8a8, 0xf0e8d4, 0xc8b8a0, 0xe0c8a8], roofs: [0x8a8e94, 0x9a9488],
+    ground: '#b8b0a0', land: 0x5a8a48, sea: 0x3a6a80, trees: 'palm', sprawl: 6000, sprawlH: [16, 60] }),
+  seoul: S({ gp: 'SEOUL', flag: ['#ffffff', '#cd2e3a', '#0047a0'], facades: [0xd8dade, 0xc8ccd0, 0xe4e2dc, 0xb8bec6, 0xd0ccc4], roofs: [0x6a6e74, 0x7a7e84],
+    ground: '#9a9a98', land: 0x5a7a48, sea: 0x3a6070, trees: 'broad', sprawl: 7000, sprawlH: [20, 100] }),
+  singapore: S({ gp: 'SINGAPORE', flag: ['#ef3340', '#ffffff'], facades: [0xf6f4ee, 0xe8f0f0, 0xf2d8c8, 0xd8e8e0, 0xf0e8c8], roofs: [0xc8ccd0, 0xb05a3a],
+    ground: '#a8a8a4', land: 0x3f7a3a, sea: 0x1f6a80, trees: 'tropical', sprawl: 6000, sprawlH: [20, 120] }),
+  'buenos-aires': S({ gp: 'BUENOS AIRES', flag: ['#74acdf', '#ffffff', '#74acdf'], facades: [0xe8e0d0, 0xdcd4c4, 0xf0e8dc, 0xd0c8b8, 0xe4d8c4], roofs: [0x5a6068, 0x6a7078],
+    ground: '#b4aca0', land: 0x6a8a50, sea: 0x6a6a50, trees: 'broad', sprawl: 6000, sprawlH: [18, 40] }),
+  queenstown: S({ gp: 'QUEENSTOWN', flag: ['#00247d', '#cc142b', '#ffffff'], facades: [0xa8b0b4, 0xc8b8a0, 0x8a7a6a, 0xd8d4cc, 0x7a8a8a], roofs: [0x3a3e44, 0x5a5e64],
+    ground: '#9a9890', land: 0x5a7a45, sea: 0x2a6a80, trees: 'pine', sprawl: 600, sprawlH: [4, 10] }),
 };
 
 // Blender-built trees at real size (path, min scale, max scale).
@@ -416,7 +434,7 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
   // Steep banks between street levels read as greenery (or bare rock in desert cities), not paving.
   {
     const nrm = tg.getAttribute('normal') as THREE.BufferAttribute;
-    const desert = ['riyadh', 'dubai', 'pharaohs', 'outback', 'grand-canyon', 'marrakech'].includes(track.def.id);
+    const desert = ['riyadh', 'dubai', 'pharaohs', 'outback', 'marrakech'].includes(track.def.id);
     const bank = new THREE.Color(desert ? 0xb58a62 : 0x6f9a4a), white = new THREE.Color(1, 1, 1), c = new THREE.Color();
     const col = new Float32Array(nrm.count * 3);
     for (let i = 0; i < nrm.count; i++) {
@@ -989,7 +1007,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     bg.lineWidth = 10; bg.strokeStyle = '#141024';
     const t1 = `${style.gp} GRAND PRIX`;
     bg.strokeText(t1, seg / 2, 68); bg.fillStyle = '#ffffff'; bg.fillText(t1, seg / 2, 68);
-    bg.fillStyle = '#ffffff'; bg.fillText('WORLD BUGGY RACING', seg * 1.5, 68);
+    bg.fillStyle = '#ffffff'; bg.fillText('RASERZ', seg * 1.5, 68);
     const banner = tex(bc);
     const bm = new THREE.MeshStandardMaterial({ map: banner, roughness: 0.55, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: lit > 0 ? 0.35 : 0.05, polygonOffset: true, polygonOffsetFactor: -1 });
     for (const side of [-1, 1]) group.add(new THREE.Mesh(wallStrip(track, (i) => side * (track.wallAt(i) - 0.15), 0.1, 0.58, 13, side < 0, side > 0), bm));

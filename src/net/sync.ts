@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { driverById, carById } from '../data/roster';
 import { trackById } from '../data/tracks';
 import type { PowerClass, StatKey } from '../data/economy';
-import type { Harmony } from '../core/profile';
 import type { PodId } from '../data/powerups';
 import { podLabel } from '../game/pods';
 import { Race, type Entity, type EntityKind, type Format, type RaceConfig, type RaceEvent, type RaceResult } from '../game/race';
@@ -12,7 +11,7 @@ import type { Controls, FxName, KartSetup } from '../game/kart';
 
 export interface WireSetup {
   driverId: string; carId: string; cls: PowerClass; levels: Record<StatKey, number>;
-  cosmetics: Record<string, string>; harmony: Harmony; skill: number; tag?: string;
+  cosmetics: Record<string, string>; skin?: number; skill: number; tag?: string;
   /** Peer that drives this kart ('' = AI, 'host' = the host). */
   peer: string;
 }
@@ -20,7 +19,7 @@ export interface WireSetup {
 export interface WireConfig { trackId: string; reverse: boolean; laps: number; format: Format; entrants: WireSetup[] }
 
 export function setupToWire(s: KartSetup, peer: string): WireSetup {
-  return { driverId: s.driver.id, carId: s.car.id, cls: s.cls, levels: { ...s.levels }, cosmetics: { ...s.cosmetics }, harmony: { ...s.harmony }, skill: s.skill, tag: s.tag, peer };
+  return { driverId: s.driver.id, carId: s.car.id, cls: s.cls, levels: { ...s.levels }, cosmetics: { ...s.cosmetics }, skin: s.skin, skill: s.skill, tag: s.tag, peer };
 }
 
 /** Build the RaceConfig a given peer runs: its own kart is the player, other humans are remote. */
@@ -29,7 +28,7 @@ export function wireToConfig(w: WireConfig, me: string): RaceConfig {
     track: trackById(w.trackId), reverse: w.reverse, laps: w.laps, format: w.format, pods: true, online: true,
     entrants: w.entrants.map((e) => ({
       driver: driverById(e.driverId), car: carById(e.carId), cls: e.cls, levels: { ...e.levels }, cosmetics: { ...e.cosmetics },
-      harmony: { ...e.harmony }, skill: e.skill, tag: e.tag, isPlayer: e.peer === me,
+      skin: e.skin, skill: e.skill, tag: e.tag, isPlayer: e.peer === me,
       // On a client every other kart is driven by the host's snapshots, so none of them get a local AI.
       remote: e.peer !== me && (me !== 'host' || e.peer !== ''),
     })),

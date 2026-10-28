@@ -1,10 +1,11 @@
 kenney_racing-kit: CC0 (Creative Commons Zero) — www.kenney.nl
 kenney_nature-kit: CC0 (Creative Commons Zero) — www.kenney.nl
 
-Buggies (cars/buggy*.glb), racers (chars/racer-*.glb), hero props, trees, landmarks and city buildings
-(hero/, city/): modelled for World Buggy Racing in Blender by tools/blender/*.py.
+Cars (cars/real_*.glb): Sketchfab models under CC BY 4.0, credited in cars/CREDITS.txt.
 
-People: the paddock drivers (paddock/*.glb), the trackside fans (hero/spectator_*.glb) and the seated
-driver in the buggies are built from MakeHuman community data (base mesh, targets, skeleton, weights,
+Racers (chars/racer-*.glb), hero props, trees, landmarks and city buildings (hero/, city/): modelled for
+Raserz in Blender by tools/blender/*.py.
+
+People: the paddock drivers (paddock/*.glb), and the trackside fans (hero/spectator_*.glb) are built from MakeHuman community data (base mesh, targets, skeleton, weights,
 skins, hair, clothes) with tools/blender/human.py. That data is CC0, except a few CC-BY 4.0 clothes
 credited in paddock/LICENSE.txt. Fetch it with tools/fetch_makehuman.sh.

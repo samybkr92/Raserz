@@ -39,7 +39,6 @@ export function cloneScene(g: GLTF): THREE.Object3D {
   return SkeletonUtils.clone(g.scene);
 }
 
-export const CAR_BODIES = ['buggy', 'buggy_open', 'buggy_trophy', 'buggy_rally', 'kit_scifi', 'kit_cage', 'kit_scrap', 'kit_bug', 'kit_blade', 'kit_cicada', 'kit_toon', 'real_m3'];
 export const CHARACTERS = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((x) => [`racer-male-${x}`, `racer-female-${x}`, `racer-male-${x}-helmet`, `racer-female-${x}-helmet`]);
 
 /** Blender racer for a roster look ("character-male-b" -> chars/racer-male-b.glb), helmet on or under the arm. */
@@ -59,8 +58,9 @@ export function paintRacer(root: THREE.Object3D, paint: number, accent: number):
   });
 }
 
-export async function preloadCore(onProgress?: (f: number) => void): Promise<void> {
-  const list = [...CAR_BODIES.map((b) => `cars/${b}.glb`), ...CHARACTERS.map((c) => `chars/${c}.glb`)];
+/** Racers and the cars the player has in the garage; rivals' cars load with each race. */
+export async function preloadCore(bodies: string[], onProgress?: (f: number) => void): Promise<void> {
+  const list = [...bodies.map((b) => `cars/${b}.glb`), ...CHARACTERS.map((c) => `chars/${c}.glb`)];
   let done = 0;
   await Promise.all(list.map((p) => loadGLB(p).then(() => onProgress?.(++done / list.length))));
 }

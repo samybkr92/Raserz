@@ -13,7 +13,7 @@ The people are built from MakeHuman community data with tools/blender/human.py:
     https://static.makehumancommunity.org/assets/assetpacks/index.html
     Licence: https://creativecommons.org/licenses/by/4.0/ (textures recoloured and meshes decimated).
 
-Scenery, props and animation in these files are original to World Buggy Racing.
+Scenery, props and animation in these files are original to Raserz.
 
 Motion: Rook, Teko, Dread, Nyx, Mila, Kayo and Sol move with clips from Quaternius' Universal Animation
 Library 1 and 2 (CC0, https://quaternius.itch.io/universal-animation-library), retargeted by

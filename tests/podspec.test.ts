@@ -7,7 +7,7 @@ import { noControls } from '../src/game/kart';
 import { usePod } from '../src/game/pods';
 
 function race() {
-  const entrants = ['teko', 'rook', 'mila'].map((id, i) => ({ ...aiSetup(id, 250, 'dubai', 0.5), isPlayer: i === 0, skill: 1 }));
+  const entrants = ['teko', 'rook', 'mila'].map((id, i) => ({ ...aiSetup(id, 250, 0.5), isPlayer: i === 0, skill: 1 }));
   const r = new Race({ track: trackById('dubai'), reverse: false, laps: 2, format: 'standard', pods: true, entrants });
   for (let t = 0; t < 6; t += 1 / 60) { r.update(1 / 60, { ...noControls(), throttle: 1 }); r.events = []; }
   return r;

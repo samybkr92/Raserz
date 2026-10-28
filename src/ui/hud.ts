@@ -2,7 +2,7 @@
 import { podById } from '../data/powerups';
 import type { Race } from '../game/race';
 import type { InputMode } from '../input';
-import { icon, flag } from './icons';
+import { icon } from './icons';
 
 const ord = (n: number) => (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 export const fmtTime = (t: number): string => { const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(2).padStart(5, '0')}`; };
@@ -93,7 +93,7 @@ export class Hud {
     this.els.time.textContent = fmtTime(p.finished ? p.finishTime : race.time);
     if (race.cfg.format === 'elimination') this.set('mode', this.els.mode, `<span class="elim">ELIMINATION IN <b>${Math.ceil(race.eliminationIn)}</b></span>`);
     else if (race.cfg.format === 'chrono') this.set('mode', this.els.mode, `<span class="chrono ${race.chronoLeft < 5 ? 'low' : ''}">${icon('chrono')} <b>${race.chronoLeft.toFixed(1)}</b>s</span>`);
-    else if (race.cfg.format === 'boss') { const boss = race.karts.find((k) => !k.isPlayer)!; this.set('mode', this.els.mode, `<span class="boss">${icon('boss')} BOSS ${flag(boss.driver.flag)} <b>${boss.driver.name}</b></span>`); }
+    else if (race.cfg.format === 'boss') { const boss = race.karts.find((k) => !k.isPlayer)!; this.set('mode', this.els.mode, `<span class="boss">${icon('boss')} ${boss.driver.id === 'samy' ? 'BOSS' : 'RIVAL'} <b>${boss.driver.name}</b></span>`); }
     else this.set('mode', this.els.mode, '');
     this.els.speed.firstElementChild!.textContent = String(Math.round(Math.max(0, p.speed) * 3.6));
 
@@ -122,7 +122,7 @@ export class Hud {
     ultEl.classList.toggle('ready', ready);
     ultEl.classList.toggle('active', p.ultTime > 0);
     (ultEl.querySelector('.ult-ring') as HTMLElement).style.setProperty('--p', p.ultTime > 0 ? String(p.ultTime / 5) : usedThisLap ? '0' : p.ult.toFixed(3));
-    this.set('ultIcon', ultEl.querySelector('.ult-ring span') as HTMLElement, flag(p.driver.flag));
+    this.set('ultIcon', ultEl.querySelector('.ult-ring span') as HTMLElement, icon('bolt'));
     this.set('ultText', ultEl.querySelector('.ult-text') as HTMLElement,
       `<b>${p.driver.ultimateName}</b><small>${p.ultTime > 0 ? 'ACTIVE ' + p.ultTime.toFixed(1) + 's' : usedThisLap ? 'Used — re-arms next lap' : ready ? `READY! ${keys[1] ? '[' + keys[1] + ']' : ''}` : 'Charging…'}</small>`);
 

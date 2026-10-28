@@ -9,9 +9,8 @@ import type { Palette } from '../data/tracks';
 import { Track } from '../game/track';
 import { trackById } from '../data/tracks';
 import { buildTrackView } from './trackView';
-import { SECTIONS } from '../data/campaign';
+import { CHAPTERS } from '../data/campaign';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
-import { flagSvg } from '../ui/icons';
 import { DRIVERS } from '../data/roster';
 
 export const STUDIO: Palette = {
@@ -138,7 +137,7 @@ function bannerTex(): THREE.CanvasTexture {
     g.fillStyle = '#060607'; g.fillRect(0, 0, 1024, 220);
     g.font = '800 104px "Barlow Semi Condensed", "Arial Narrow", sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#ffffff'; g.fillText('WORLD BUGGY RACING', 512, 92);
+    g.fillStyle = '#ffffff'; g.fillText('RASERZ', 512, 92);
     g.font = '600 30px "Barlow", "Arial Narrow", sans-serif';
     g.fillStyle = '#8e8e96'; g.fillText('RACE WORKSHOP  ·  22 COUNTRIES', 512, 176);
   });
@@ -192,7 +191,7 @@ export class Showroom {
   }
 
   /** Race workshop: polished concrete, block walls, steel roof, Blender-modelled props, sunset street through the door. */
-  private async workshop(hq: boolean, flagEmoji: string): Promise<void> {
+  private async workshop(hq: boolean): Promise<void> {
     const { x0, x1, z0, z1, h, door0, door1, doorH } = ROOM;
     if (hq) {
       const mirror = new Reflector(new THREE.PlaneGeometry(x1 - x0, z1 - z0), { textureWidth: 1024, textureHeight: 1024, color: 0x34363a });
@@ -232,21 +231,10 @@ export class Showroom {
     roof.rotation.x = Math.PI / 2;
     roof.position.set((x0 + x1) / 2, h, (z0 + z1) / 2);
     this.group.add(roof);
-    // Banner over the workbench and the driver's national flag on the left wall.
+    // Banner over the workbench.
     const banner = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.33), new THREE.MeshStandardMaterial({ map: bannerTex(), roughness: 0.6 }));
     banner.position.set(2.6, 3.55, z0 + 0.04);
     this.group.add(banner);
-    const flagCanvas = document.createElement('canvas');
-    flagCanvas.width = 600; flagCanvas.height = 400;
-    const flagTex = new THREE.CanvasTexture(flagCanvas);
-    flagTex.colorSpace = THREE.SRGBColorSpace;
-    const img = new Image();
-    img.onload = () => { flagCanvas.getContext('2d')!.drawImage(img, 0, 0, 600, 400); flagTex.needsUpdate = true; };
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(flagSvg(flagEmoji));
-    const flagM = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 2.2), new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.8, side: THREE.DoubleSide }));
-    flagM.position.set(x0 + 0.05, 3.05, 1.2);
-    flagM.rotation.y = Math.PI / 2;
-    this.group.add(flagM);
     // Sunset sky behind the street.
     const sky = new THREE.Mesh(new THREE.PlaneGeometry(70, 30), new THREE.MeshBasicMaterial({ map: outsideTex(), fog: false }));
     sky.position.set(-4, 12, -24);
@@ -402,12 +390,12 @@ export class Showroom {
     }));
   }
 
-  async archive(p: Profile, flagEmoji: string): Promise<void> {
+  async archive(p: Profile): Promise<void> {
     const tk = ++this.token;
     this.clear();
     this.mode = 'archive';
     this.palette = STUDIO;
-    await this.workshop(this.lastHq, flagEmoji);
+    await this.workshop(this.lastHq);
     if (tk !== this.token) return;
     const gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 1, roughness: 0.18 });
     const silver = new THREE.MeshStandardMaterial({ color: 0xd8dde8, metalness: 1, roughness: 0.15 });
@@ -422,7 +410,7 @@ export class Showroom {
     };
     const items: { obj: THREE.Object3D; won: boolean }[] = [];
     const t = p.trophies;
-    for (const c of ['africa', 'americas', 'asia', 'europe']) items.push({ obj: cup(t.cups.includes(c) ? gold : ghost), won: t.cups.includes(c) });
+    for (const c of ['africa', 'americas', 'asia', 'europe', 'oceania']) items.push({ obj: cup(t.cups.includes(c) ? gold : ghost), won: t.cups.includes(c) });
     const globe = new THREE.Group();
     globe.add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 32, 20), t.intercontinental ? silver : ghost));
     globe.add(new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.08, 8, 48), t.intercontinental ? gold : ghost));
@@ -440,7 +428,7 @@ export class Showroom {
     items.forEach((it, i) => {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1, 1.2, 24), pedestal);
       const holder = new THREE.Group();
-      holder.position.set(-3.0 + i * 0.95, 0, -4.3 + (i % 2) * 0.5);
+      holder.position.set(-3.4 + i * 0.9, 0, -4.3 + (i % 2) * 0.5);
       holder.scale.setScalar(0.55);
       base.position.y = 0.6;
       it.obj.position.y += 1.2;
@@ -449,8 +437,8 @@ export class Showroom {
       if (it.won) holder.userData.spin = true;
       this.group.add(holder);
     });
-    // Badge wall: 20 discs.
-    SECTIONS.forEach((s, i) => {
+    // Badge wall: one disc per story chapter.
+    CHAPTERS.forEach((s, i) => {
       const won = t.badges.includes(s.index);
       const d = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.1, 24), won ? gold : ghost);
       d.rotation.x = Math.PI / 2;

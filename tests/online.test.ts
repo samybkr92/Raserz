@@ -8,9 +8,9 @@ import {
 } from '../src/net/sync';
 
 function wire(format: Format, track = 'algiers'): WireConfig {
-  const host = { ...setupToWire(aiSetup('teko', 250, track, 0.5), 'host'), tag: 'HOST' };
-  const guest = { ...setupToWire(aiSetup('mila', 250, track, 0.5), 'p1'), tag: 'GUEST' };
-  const ais = ['rook', 'puck', 'samy'].map((id) => setupToWire(aiSetup(id, 250, track, 0.4), ''));
+  const host = { ...setupToWire(aiSetup('teko', 250, 0.5), 'host'), tag: 'HOST' };
+  const guest = { ...setupToWire(aiSetup('mila', 250, 0.5), 'p1'), tag: 'GUEST' };
+  const ais = ['rook', 'amine', 'samy'].map((id) => setupToWire(aiSetup(id, 250, 0.4), ''));
   for (const e of [host, guest]) e.skill = 1;
   return { trackId: track, reverse: false, laps: 1, format, entrants: [host, guest, ...ais] };
 }

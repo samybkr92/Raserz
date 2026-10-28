@@ -10,7 +10,7 @@ import { TIME_STOP_FREEZE } from '../src/game/ultimates';
 
 describe('time stop', () => {
   it('freezes rivals for the full 5 s and Samy\'s gravity well cannot move them', () => {
-    const entrants = [{ ...aiSetup('teko', 250, 'riyadh', 0.5), isPlayer: true, skill: 1 }, aiSetup('samy', 250, 'riyadh', 1, true)];
+    const entrants = [{ ...aiSetup('teko', 250, 0.5), isPlayer: true, skill: 1 }, aiSetup('samy', 250, 1, true)];
     const race = new Race({ track: trackById('riyadh'), reverse: false, laps: 2, format: 'boss', pods: true, entrants });
     for (let t = 0; t < 8; t += 1 / 60) { race.update(1 / 60, { ...noControls(), throttle: 1 }); race.events = []; }
     const [me, samy] = race.karts;

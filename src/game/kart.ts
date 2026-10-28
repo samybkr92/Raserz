@@ -4,7 +4,6 @@ import type { DriverDef, CarDef } from '../data/roster';
 import type { PodId } from '../data/powerups';
 import type { PowerClass, StatKey } from '../data/economy';
 import type { Surface } from '../data/tracks';
-import type { Harmony } from '../core/profile';
 import { Track, newHit } from './track';
 
 export interface Controls {
@@ -24,7 +23,8 @@ export interface KartSetup {
   levels: Record<StatKey, number>;
   cosmetics: Record<string, string>;
   isPlayer: boolean;
-  harmony: Harmony;
+  /** Driver outfit (0..3). */
+  skin?: number;
   /** AI skill 0.85..1.1 (ignored for the player). */
   skill: number;
   /** Driven by another human over the network (online races). */
@@ -197,7 +197,7 @@ export class Kart {
     if (this.has('absorb')) { this.fx.get('absorb')!.v += 1; return false; }
     const shield = this.fx.get('reflect');
     if (shield && shield.t > 0) { shield.t = 0; return false; }
-    const recover = (1 - this.setup.harmony.recovery) * (1 - this.armor * 0.04);
+    const recover = (1 - this.armor * 0.04);
     this.bustTotal = this.bustTime = seconds * recover;
     this.cancelDrift();
     this.boostTime = 0;
@@ -392,7 +392,7 @@ export class Kart {
     this.pitch += (-Math.atan(slopeF * alongF) - this.pitch) * Math.min(1, 8 * dt);
 
     // Meters.
-    const passive = 0.02 * (1 + this.setup.harmony.nitroGain);
+    const passive = 0.02;
     this.nitro = Math.min(1, this.nitro + passive * dt);
     if (!this.finished) this.ult = Math.min(1, this.ult + dt / 16);
 

@@ -40,11 +40,20 @@ export const FILL: Record<string, FillProfile> = {
   'great-wall': { biome: 'forest' },
   riviera: { biome: 'city', h: [16, 24], rows: 2, offices: 0.1 },
   dubai: { biome: 'city', h: [12, 30], towers: [0.6, 80, 280], rows: 3, offices: 0.3, dunes: true },
-  'grand-canyon': { biome: 'canyon' },
   colosseum: { biome: 'city', h: [12, 22], rows: 2 },
   santorini: { biome: 'city', h: [4, 8], rows: 2 },
   'costa-brava': { biome: 'city', h: [8, 18], rows: 2 },
   pharaohs: { biome: 'city', h: [6, 16], rows: 1, dunes: true },
+  bejaia: { biome: 'city', h: [10, 22], towers: [0.04, 30, 45], rows: 2, offices: 0.05 },
+  'new-york': { biome: 'city', h: [30, 80], towers: [0.6, 120, 320], rows: 3, offices: 0.7 },
+  monaco: { biome: 'city', h: [15, 40], towers: [0.2, 50, 110], rows: 3, offices: 0.2 },
+  bergen: { biome: 'city', h: [8, 14], rows: 2 },
+  istanbul: { biome: 'city', h: [12, 24], towers: [0.08, 60, 120], rows: 2, offices: 0.15 },
+  mumbai: { biome: 'city', h: [16, 40], towers: [0.3, 60, 180], rows: 3, offices: 0.3 },
+  seoul: { biome: 'city', h: [20, 50], towers: [0.5, 80, 220], rows: 3, offices: 0.6 },
+  singapore: { biome: 'city', h: [16, 40], towers: [0.55, 90, 250], rows: 3, offices: 0.6 },
+  'buenos-aires': { biome: 'city', h: [16, 30], towers: [0.15, 60, 120], rows: 2, offices: 0.3 },
+  queenstown: { biome: 'forest' },
 };
 
 export interface FillCtx {
