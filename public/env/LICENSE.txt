@@ -16,3 +16,8 @@ rock: aerial_rocks_02
 HDRI skies (hdri/): clear, cloudy, overcast, night, sunset = Poly Haven originals;
 fire = belfast_sunset_puresky, golden = kloppenheim_06_puresky, sunrise = citrus_orchard_road_puresky,
 dusk = evening_road_01_puresky, citynight = shanghai_bund, streetnight = cobblestone_street_night.
+
+Paddock scene surfaces (in public/models/paddock/*.glb, via tools/blender/surfaces.py), Poly Haven CC0:
+white_plaster_02, wood_planks, wood_table_001, bark_brown_02, clay_roof_tiles_02, rough_linen, sandstone_blocks_08,
+rock_wall_13, red_brick_03, leafy_grass, metal_plate, thatch_roof_angled, marble_01, floor_tiles_06,
+terracotta_floor_tiles, pavement_02, concrete_floor_02, coast_sand_01.

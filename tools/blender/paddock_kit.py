@@ -2,6 +2,7 @@
 prop and scenery helpers, and the loop animator. Blender space: X right, Y away from the camera, Z up;
 characters face -Y (towards the menu camera; glTF +Z)."""
 import math
+import os
 
 import bpy
 from mathutils import Vector
@@ -68,7 +69,23 @@ def arch_opening(S, cx, y, w, h, depth, wall_w, wall_h, m, seg=10):
         S.face([(p0[0], y - depth / 2, p0[1]), (p0[0], y + depth / 2, p0[1]), (p1[0], y + depth / 2, p1[1]), (p1[0], y - depth / 2, p1[1])], m)
 
 
+HERO_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'models', 'hero')
+_palm_n = [0]
+
+
 def palm(S, x, y, h=6.0, lean=0.15):
+    # The detailed race palms (props.py: real fronds, bark rings) when they are built; primitive fallback otherwise.
+    path = os.path.join(HERO_DIR, 'palm.glb' if _palm_n[0] % 2 == 0 else 'palm_b.glb')
+    _palm_n[0] += 1
+    if os.path.isfile(path):
+        new = import_glb(path, (x, y, 0), 1.0, rot_z=(x * 1.7 + y * 0.9) % math.tau)
+        meshes = [o for o in new if o.type == 'MESH']
+        bpy.context.view_layer.update()
+        top = max((o.matrix_world @ Vector(c)).z for o in meshes for c in o.bound_box) if meshes else h
+        for o in new:
+            if o.parent is None:
+                o.scale = (h / max(top, 0.1),) * 3
+        return
     trunk = M('palm_trunk', 0x8a6a48, 0.9)
     leaf = M('palm_leaf', 0x3f7a2e, 0.7, double=True)
     segs = 7

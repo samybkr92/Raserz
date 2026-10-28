@@ -19,6 +19,7 @@ from paddock_kit import (M, Rig, arch_opening, bake, box, chair, cone, flags_str
                          mountain, osc, palm, piece, pine, plant_pot, reset_mats, round_tree, sn, stool, table, window)
 
 import human  # noqa: E402
+import surfaces  # noqa: E402
 if os.path.isdir(human.DATA):
     # MakeHuman people (CC0 data, see tools/fetch_makehuman.sh); without the data the blocky Rig is used.
     from paddock_kit import HumanRig as Rig  # noqa: E402,F811
@@ -974,6 +975,8 @@ def build(did):
     S = Mesh(f'set_{did}')
     R, props, anim = V[did](S, (look, paint, accent))
     S.build(smooth_angle=40)
+    if surfaces.available():
+        surfaces.texturize(list(bpy.context.scene.objects))
     bake(anim, list(R.parts.values()) + props)
     if hasattr(R, 'bake_bones'):
         R.bake_bones((0, LOOP, STEP))
