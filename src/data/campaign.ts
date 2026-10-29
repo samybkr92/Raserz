@@ -52,6 +52,34 @@ export const CHAPTERS: ChapterDef[] = [
   C(31, 'bejaia', 1000, 'Samy: The Final Test', 'samy'),
 ];
 
+/** What each rival says on the start line of their duel (Samy has one line per race). */
+export const RIVAL_LINES: Record<string, string> = {
+  teko: 'Nice car. Shame about the driver.',
+  rook: 'I push tyres all day. I can push you off the road too.',
+  mila: 'Keep up — the beat drops at turn one.',
+  ox: 'One round. Then you go home.',
+  gena: 'I checked your tyres. You won\u2019t need them for long.',
+  amine: 'Sit back and watch. I\u2019ll tell you how it went.',
+  dread: 'Hit hard, hit first. That\u2019s the whole plan.',
+  vera: 'New parts, new car. You\u2019re still the old you.',
+  ramzi: 'I briefed my crew on you. It was a short briefing.',
+  echo: 'I\u2019ve watched you all season. I know every mistake you make.',
+  kayo: 'Right tool for the job. You\u2019re not it.',
+  cruz: 'Warm up while you can.',
+  taro: 'En garde. You\u2019re already late.',
+  skye: 'I drew this race last night. You finish second.',
+  vali: 'Smile for the cameras. They\u2019re here for me.',
+  zane: 'Nothing but net. Nothing but my tail lights.',
+  blitz: 'Finish my coffee, then finish you.',
+  luna: 'I\u2019ll get a nice shot of you in my mirror.',
+  nyx: 'Bring a lamp. You\u2019ll be in my dark.',
+  sol: 'My sponsor wants a win. I don\u2019t disappoint sponsors.',
+};
+export const SAMY_LINES = {
+  algiers: 'Algiers is my home. Win here and I\u2019ll show you where the real test is.',
+  bejaia: 'Bejaia. One race, never again. Show me you\u2019re the greatest.',
+};
+
 export const ALGIERS_CHAPTER = 30;
 export const FINAL_CHAPTER = 31;
 /** Bejaia is raced once, in the finale: never offered anywhere else. */

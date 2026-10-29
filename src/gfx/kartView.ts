@@ -65,7 +65,7 @@ function kitPaint(src: THREE.MeshStandardMaterial, color: number): THREE.MeshPhy
     metalnessMap: src.metalnessMap, aoMap: src.aoMap, aoMapIntensity: src.aoMapIntensity, emissiveMap: src.emissiveMap,
     emissive: src.emissive, emissiveIntensity: src.emissiveIntensity, roughness: Math.min(src.roughness, 0.35),
     metalness: Math.max(src.metalness, 0.45), side: src.side, vertexColors: src.vertexColors, clearcoat: 1, clearcoatRoughness: 0.06,
-    envMapIntensity: 1.3,
+    envMapIntensity: 1.0,
   });
   mat.name = src.name;
   if (src.map) tintPaint(mat, String(src.userData.wbr_paint), src.userData.wbr_ref as number[]);
@@ -160,7 +160,8 @@ export class KartView {
               if (mat.roughness > 0.6) { mat.clearcoat = 0.15; mat.clearcoatRoughness = 0.5; }
               if (finish.look.emissive) { mat.emissive = new THREE.Color(driver.colors.glow); mat.emissiveIntensity = Number(finish.look.emissive) * 0.5; mat.userData.keepEmissive = true; }
             }
-            addRim(mat, new THREE.Color(driver.colors.accent).lerp(new THREE.Color(0xffffff), 0.5), 0.3);
+            // Real paint: only a faint edge sheen (a strong rim makes a body look like plastic).
+            addRim(mat, new THREE.Color(0xffffff), 0.05);
             kitMats.set(src, mat);
             this.bodyMats.push(mat);
           }

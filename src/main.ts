@@ -21,7 +21,7 @@ import {
 } from './net/sync';
 import { trackById, TRACKS, skyFor } from './data/tracks';
 import { atmosphereFor } from './data/atmosphere';
-import { CHAPTERS, chapterRaces, bossRamp, raceDifficulty, SAMY_FINALE_HP, ALGIERS_CHAPTER, STORY_ONLY_TRACKS } from './data/campaign';
+import { CHAPTERS, chapterRaces, bossRamp, raceDifficulty, SAMY_FINALE_HP, ALGIERS_CHAPTER, STORY_ONLY_TRACKS, RIVAL_LINES, SAMY_LINES } from './data/campaign';
 import { raceCoins, raceGold, type PowerClass } from './data/economy';
 import {
   loadProfile, saveProfile, newProfile, clearCampaignRace, award, unlockedSection, sectionCleared, carHP, type Profile,
@@ -393,6 +393,21 @@ class Game implements GameApi {
     const loading = document.getElementById('loading')!;
     loading.classList.remove('hidden');
     loading.querySelector('p')!.innerHTML = `${flag(cfg.track.flag)} ${cfg.track.name}${cfg.reverse ? ' (Reverse)' : ''}`;
+    // Rival duels open on a VS card: the hero against the rival, and the rival's line.
+    loading.querySelector('.vs')?.remove();
+    if (ctx.kind === 'campaign' && cfg.format === 'boss') {
+      const me = cfg.entrants[0].driver, them = cfg.entrants[1].driver;
+      const ch = CHAPTERS[ctx.section - 1];
+      const line = them.id === 'samy' ? (ch.track === 'bejaia' ? SAMY_LINES.bejaia : SAMY_LINES.algiers) : RIVAL_LINES[them.id] ?? '';
+      const hexc = (n: number) => '#' + n.toString(16).padStart(6, '0');
+      const vs = document.createElement('div');
+      vs.className = 'vs';
+      vs.innerHTML = `<small>CHAPTER ${ch.index} · ${escapeHtml(ch.title.toUpperCase())}</small>
+        <div class="vs-row"><b style="--c:${hexc(me.colors.paint)}">${escapeHtml(me.name.toUpperCase())}</b><i>VS</i><b style="--c:${hexc(them.colors.paint)}">${escapeHtml(them.name.toUpperCase())}</b></div>
+        <q>${escapeHtml(line)}</q>`;
+      loading.prepend(vs);
+    }
+    loading.classList.toggle('duel', !!loading.querySelector('.vs'));
     await new Promise((r) => setTimeout(r, 30));
     this.view?.dispose();
     this.stage.mirror = null;
@@ -531,6 +546,8 @@ class Game implements GameApi {
     const field = race.karts.length;
     const msgs: string[] = [];
     let coins = 0, gold = 0, success = place <= 3, canNext = false;
+    /** A new crew member (or the crown) after a chapter final. */
+    let banner = '';
     const format = race.cfg.format;
     if (format === 'chrono') success = !!res.success;
     p.stats.races++;
@@ -548,7 +565,13 @@ class Game implements GameApi {
       coins = success ? raceCoins(s.cls, format === 'chrono' ? 1 : place, field) * (firstClear ? 1.5 : 1) : raceCoins(s.cls, place, field) * 0.3;
       gold = success ? raceGold(place, final) : 0;
       if (final && success && ctx.section >= ALGIERS_CHAPTER) { coins *= 2; gold += 125; }
+      const newCrew = final && success && s.rival && s.rival !== 'samy' && !p.drivers.includes(s.rival) ? driverById(s.rival) : null;
+      const crowned = final && success && s.index === CHAPTERS.length && !p.campaign.samyBeaten;
       if (success) msgs.push(...clearCampaignRace(p, ctx.section, ctx.index, final));
+      const hexc = (n: number) => '#' + n.toString(16).padStart(6, '0');
+      if (newCrew) banner = `<div class="crewcard" style="--c:${hexc(newCrew.colors.paint)}"><small>NEW IN YOUR CREW</small><b>${escapeHtml(newCrew.name.toUpperCase())}</b>
+        <span>${escapeHtml(newCrew.ultimateName)} · drive as ${escapeHtml(newCrew.name)} from the Garage</span></div>`;
+      if (crowned) banner = `<div class="crewcard crown"><small>BEJAIA · THE FINAL TEST</small><b>THE GREATEST DRIVER</b><span>Samy joins your crew · his Phantom Stage 3 is yours</span></div>`;
       canNext = success && (sectionCleared(p, ctx.section) < s.races || (final && ctx.section < CHAPTERS.length && p.cars[p.selected.car].levels[CHAPTERS[ctx.section].cls] !== undefined));
       if (success && final && ctx.section < CHAPTERS.length) msgs.push(`Chapter ${unlockedSection(p)}: ${CHAPTERS[unlockedSection(p) - 1].title}`);
       // Steer stuck players to the garage: the rivals ramp up through each chapter.
@@ -591,7 +614,8 @@ class Game implements GameApi {
     showOverlay(`<h2 class="${success ? 'win' : 'lose'}">${title}</h2>
       ${format === 'chrono' ? '' : `<ol class="results">${rows}</ol>`}
       <div class="rewards">${icon('coin')} +${coins.toLocaleString()} ${gold ? `${icon('gem')} +${gold}` : ''}${res.bestLap ? ` · Best lap ${fmtTime(res.bestLap)}` : ''}</div>
-      ${msgs.map((m) => `<div class="unlock">${m}</div>`).join('')}
+      ${banner}
+      ${msgs.filter((m) => !banner || !/joins your crew|GREATEST DRIVER|is yours/.test(m)).map((m) => `<div class="unlock">${m}</div>`).join('')}
       <div class="col row">
         ${canNext ? '<button class="mbtn primary" data-nav data-ov="next">NEXT RACE</button>' : ''}
         ${ctx.kind === 'tournament' || ctx.kind === 'online' ? '' : `<button class="mbtn ${canNext ? '' : 'primary'}" data-nav data-ov="restart">RETRY</button>`}

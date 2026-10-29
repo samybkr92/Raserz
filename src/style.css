@@ -510,3 +510,19 @@ body.drone::before { top: 0; } body.drone::after { bottom: 0; }
 .skins .mbtn { font-size: 13px; padding: 7px 11px; }
 .players li span { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 @media (max-width: 560px) { .heroes { grid-template-columns: 1fr 1fr; gap: 10px; } .herocard b { font-size: 26px; } }
+
+/* Rival duel: VS card on the loading screen. */
+#loading.duel .logo { display: none; }
+.vs { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 0 16px; }
+.vs small { font: 700 13px var(--body); letter-spacing: 0.24em; color: var(--muted); }
+.vs-row { display: flex; align-items: center; gap: 22px; }
+.vs-row b { font: 800 clamp(34px, 8vw, 72px) var(--head); letter-spacing: 0.02em; padding-bottom: 6px; border-bottom: 5px solid var(--c); }
+.vs-row i { font: 800 clamp(20px, 4vw, 32px) var(--head); font-style: normal; color: var(--muted); }
+.vs q { font: 500 italic 18px var(--body); color: #e4e4e7; max-width: 560px; quotes: '\201C' '\201D'; }
+.crewcard { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 18px; background: #000; border: 1px solid var(--line2); border-left: 6px solid var(--c, #fff); border-radius: 14px; animation: cardin 0.45s ease-out; }
+@keyframes cardin { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+.crewcard small { font: 700 12px var(--body); letter-spacing: 0.24em; color: var(--muted); }
+.crewcard b { font: 800 40px var(--head); letter-spacing: 0.03em; line-height: 1; }
+.crewcard span { font: 500 14px var(--body); color: #d4d4d8; }
+.crewcard.crown { border-left-color: #fff; }
+.crewcard.crown b { font-size: 34px; }

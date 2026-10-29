@@ -52,7 +52,7 @@ interface TimeLight {
 
 export const TIME: Record<TimeOfDay, TimeLight> = {
   night: { label: 'Night', skyTop: 0x070b26, skyHorizon: 0x2a1f5e, fog: 0x1c1744, sun: 0x9fb4ff, sunIntensity: 1.6, ambient: 0x7a74e0, hemi: 2.3, exposure: 1.4, night: true, sunElev: 38 },
-  sunset: { label: 'Sunset', skyTop: 0x34307e, skyHorizon: 0xff9a52, fog: 0xf2a070, sun: 0xffa458, sunIntensity: 2.8, ambient: 0xffc4a8, hemi: 0.9, exposure: 0.92, sunElev: 6 },
+  sunset: { label: 'Sunset', skyTop: 0x22305e, skyHorizon: 0xffa652, fog: 0xf0a868, sun: 0xffa458, sunIntensity: 2.8, ambient: 0xffcc9c, hemi: 0.9, exposure: 0.92, sunElev: 6 },
   golden: { label: 'Golden Hour', skyTop: 0x4a7ad0, skyHorizon: 0xffd29a, fog: 0xf6d6aa, sun: 0xffc274, sunIntensity: 3.1, ambient: 0xffe2c4, hemi: 1.0, exposure: 1.0, sunElev: 14 },
   sunrise: { label: 'Sunrise', skyTop: 0x6688d6, skyHorizon: 0xffcab2, fog: 0xe9ded8, sun: 0xffd2a4, sunIntensity: 2.5, ambient: 0xdce2ff, hemi: 1.15, exposure: 1.05, sunElev: 9 },
   midday: { label: 'Midday', skyTop: 0x2878f2, skyHorizon: 0xc8e8ff, fog: 0xdaedff, sun: 0xfff4e2, sunIntensity: 3.8, ambient: 0xe2f0ff, hemi: 1.1, exposure: 1.0, sunElev: 70 },
@@ -67,7 +67,7 @@ const G = (sat: number, contrast: number, warmth: number, vignette: number, bloo
 export const ATMOS: Record<string, Atmosphere> = {
   algiers: {
     time: 'sunset', sky: 'sunset', wet: 0.8, weather: ['spray'], lights: ['lamps'], neon: [0xffc27a, 0xffe2b0], fogFar: 1100, flare: true, sunAz: 2.2,
-    procSky: true, skyTop: 0x2a2468, skyMid: 0xe0708e, skyHorizon: 0xffa04e,
+    procSky: true, skyTop: 0x1e2c5c, skyMid: 0xf0905a, skyHorizon: 0xffb25a,
     vibe: 'Algiers Grand Prix at sunset: the harbour front above the port, palms on the promenade, the white city and Maqam Echahid lit on the hill.',
     road: 'Freshly rained-on asphalt mirroring the sunset and the street lamps.', grade: G(1.15, 1.15, 0.15, 0.25, 0.5),
   },
@@ -219,7 +219,7 @@ export const ATMOS: Record<string, Atmosphere> = {
 
 /** Painted skies for real-city vistas: zenith, mid band, horizon, and cloud lit/shade colours per time of day. */
 export const PAINT: Record<TimeOfDay, { top: number; mid: number; horizon: number; lit: number; shade: number }> = {
-  sunset: { top: 0x2a2468, mid: 0xe0708e, horizon: 0xffa04e, lit: 0xffb27a, shade: 0x6a4a8a },
+  sunset: { top: 0x1e2c5c, mid: 0xf0905a, horizon: 0xffb25a, lit: 0xffb878, shade: 0x5a4a62 },
   golden: { top: 0x3f6fc8, mid: 0x9fb0e0, horizon: 0xffd29a, lit: 0xffe2b8, shade: 0x8a8aa8 },
   sunrise: { top: 0x5a7ad0, mid: 0xc4a8d8, horizon: 0xffcfae, lit: 0xffdcc8, shade: 0x8a88b0 },
   midday: { top: 0x1f6ef0, mid: 0x6aa8f2, horizon: 0xd2eaff, lit: 0xffffff, shade: 0xb4c4dc },
