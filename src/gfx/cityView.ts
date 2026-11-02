@@ -68,25 +68,25 @@ const STYLES: Record<string, Style> = {
     land: 0x6f8f55, sea: 0x4a6a70, trees: 'broad', sprawl: 6000, sprawlH: [12, 40] }),
   marrakech: S({ gp: 'MARRAKECH', flag: ['#c1272d', '#006233'], facades: [0xd9805a, 0xc96f4a, 0xe39a6e, 0xcf7c55, 0xdb8c62], roofs: [0xc9784f, 0xb86a44], ground: '#d6a27a',
     land: 0xb0805a, sea: 0x3a7fa0, dome: 0x2f8a5a, shutters: '#2f8a5a', trees: 'palm', sprawl: 4500, sprawlH: [6, 14] }),
-  autobahn: S({ gp: 'MUNICH', flag: ['#000000', '#dd0000', '#ffce00'], facades: [0xf0ebe0, 0xe0dcd2, 0xc8ccd0, 0xf6f0dc], roofs: [0xa8483a, 0x8a3a30, 0x707880], ground: '#b8b6ae',
+  autobahn: S({ gp: 'MUNICH', flag: ['#0f172a', '#dd0000', '#38bdf8'], facades: [0xf0ebe0, 0xe0dcd2, 0xc8ccd0, 0xf6f0dc], roofs: [0xa8483a, 0x8a3a30, 0x707880], ground: '#b8b6ae',
     land: 0x6f9a50, sea: 0x3a7fa0, trees: 'broad', sprawl: 3500, sprawlH: [10, 26] }),
-  jungle: S({ gp: 'LA FORTUNA', flag: ['#002b7f', '#ffffff', '#ce1126'], facades: [0x6fbf8f, 0xf2c14e, 0xe86a5a, 0x5aa9e6, 0xf5f0e1], roofs: [0xb0453a, 0x8a9096], ground: '#9a9a8a',
+  jungle: S({ gp: 'LA FORTUNA', flag: ['#002b7f', '#ffffff', '#ce1126'], facades: [0x6fbf8f, 0x38bdf8, 0xe86a5a, 0x5aa9e6, 0xf5f0e1], roofs: [0xb0453a, 0x8a9096], ground: '#9a9a8a',
     land: 0x3f7a32, sea: 0x3a7fa0, trees: 'tropical', sprawl: 300, sprawlH: [4, 8] }),
   outback: S({ gp: 'BROOME', flag: ['#012169', '#ffffff', '#e4002b'], facades: [0xe8d8c0, 0xc9b190, 0x9fb7a8, 0xf0e6d2], roofs: [0xb0b5b8, 0x8e3a2a], ground: '#c98a5a',
     land: 0xb4683a, sea: 0x1fa3c9, trees: 'acacia', sprawl: 300, sprawlH: [4, 7] }),
-  cape: S({ gp: 'CAPE TOWN', flag: ['#007a4d', '#ffb612', '#de3831', '#002395'], facades: [0xf5f2ea, 0xe8e0d0, 0xa8c8e0, 0xf2d0a0, 0xd8e8d0], roofs: [0x8a9096, 0xb05a3a], ground: '#bdb6a8',
+  cape: S({ gp: 'CAPE TOWN', flag: ['#007a4d', '#38bdf8', '#de3831', '#002395'], facades: [0xf5f2ea, 0xe8e0d0, 0xa8c8e0, 0xf2d0a0, 0xd8e8d0], roofs: [0x8a9096, 0xb05a3a], ground: '#bdb6a8',
     land: 0x7a8a50, sea: 0x1f6a90, trees: 'palm', sprawl: 3500, sprawlH: [8, 30] }),
-  steppe: S({ gp: 'ULAANBAATAR', flag: ['#c4272f', '#015197', '#f9cf02'], facades: [0xe8d0b0, 0xd8c8a8, 0xb8c8d0, 0xe0b8a0, 0xf0ece0], roofs: [0x5a7a8a, 0x6a8a5a, 0x8a3a30], ground: '#b0aa9c',
+  steppe: S({ gp: 'ULAANBAATAR', flag: ['#c4272f', '#015197', '#38bdf8'], facades: [0xe8d0b0, 0xd8c8a8, 0xb8c8d0, 0xe0b8a0, 0xf0ece0], roofs: [0x5a7a8a, 0x6a8a5a, 0x8a3a30], ground: '#b0aa9c',
     land: 0x9aa05a, sea: 0x3a7fa0, trees: 'broad', sprawl: 3000, sprawlH: [8, 30] }),
   riyadh: S({ gp: 'RIYADH', flag: ['#006c35', '#ffffff'], facades: [0xd8c4a0, 0xe4d4b4, 0xc8b08a, 0xeee2c8], roofs: [0xd0bc98, 0xc0aa86], ground: '#d4bc94',
     land: 0xcaa874, sea: 0x3a7fa0, trees: 'palm', sprawl: 4500, sprawlH: [8, 24] }),
-  simien: S({ gp: 'GONDAR', flag: ['#078930', '#fcdd09', '#da121a'], facades: [0xb0a090, 0xc8b8a0, 0xe0d8c8, 0x9ab0c0], roofs: [0x9a9ea2, 0x7a5a40], ground: '#a89a86',
+  simien: S({ gp: 'GONDAR', flag: ['#078930', '#38bdf8', '#da121a'], facades: [0xb0a090, 0xc8b8a0, 0xe0d8c8, 0x9ab0c0], roofs: [0x9a9ea2, 0x7a5a40], ground: '#a89a86',
     land: 0x7a8a48, sea: 0x3a7fa0, trees: 'broad', sprawl: 1500, sprawlH: [4, 10] }),
-  fiesta: S({ gp: 'OAXACA', flag: ['#006847', '#ffffff', '#ce1126'], facades: [0xf2a541, 0x5bc0be, 0xe85d75, 0x9b5de5, 0xf6d55c, 0x77c66e, 0xf4efe6], roofs: [0xc0603a, 0xb05a3a], ground: '#c4b49c',
+  fiesta: S({ gp: 'OAXACA', flag: ['#006847', '#ffffff', '#ce1126'], facades: [0xe85d75, 0x5bc0be, 0x38bdf8, 0x9b5de5, 0x06b6d4, 0x77c66e, 0xf4efe6], roofs: [0xc0603a, 0xb05a3a], ground: '#c4b49c',
     land: 0x8a9a52, sea: 0x3a7fa0, trees: 'broad', sprawl: 2500, sprawlH: [4, 9] }),
-  rio: S({ gp: 'RIO', flag: ['#009c3b', '#ffdf00', '#002776'], facades: [0xf5f0e6, 0xf7d6a8, 0xa8d8e8, 0xf0b8a8, 0xe8e8e0], roofs: [0x9aa0a6, 0xb05a3a], ground: '#c8c0b0',
+  rio: S({ gp: 'RIO', flag: ['#009c3b', '#38bdf8', '#002776'], facades: [0xf5f0e6, 0xf7d6a8, 0xa8d8e8, 0xf0b8a8, 0xe8e8e0], roofs: [0x9aa0a6, 0xb05a3a], ground: '#c8c0b0',
     land: 0x3f7a3a, sea: 0x1f80a8, trees: 'palm', sprawl: 4500, sprawlH: [10, 40] }),
-  'great-wall': S({ gp: 'BADALING', flag: ['#de2910', '#ffde00'], facades: [0x9a9690, 0xb0aaa0, 0xc8c0b0], roofs: [0x4a4e56, 0x8a3a30], ground: '#a8a49a',
+  'great-wall': S({ gp: 'BADALING', flag: ['#de2910', '#38bdf8'], facades: [0x9a9690, 0xb0aaa0, 0xc8c0b0], roofs: [0x4a4e56, 0x8a3a30], ground: '#a8a49a',
     land: 0x5f7a45, sea: 0x3a7fa0, trees: 'broad', sprawl: 200, sprawlH: [4, 8] }),
   riviera: S({ gp: 'PARIS', flag: ['#002395', '#ffffff', '#ed2939'], facades: [0xeee3cf, 0xe6d8bf, 0xf2e9d8, 0xe0d4bc], roofs: [0x7d8a96, 0x6a7682], ground: '#c4bcac',
     land: 0x6f8f55, sea: 0x4a6a70, trees: 'broad', sprawl: 6000, sprawlH: [16, 26] }),
@@ -96,7 +96,7 @@ const STYLES: Record<string, Style> = {
     land: 0x7a8a50, sea: 0x3a7fa0, dome: 0x9aa0a0, trees: 'cypress', sprawl: 5000, sprawlH: [12, 24] }),
   santorini: S({ gp: 'SANTORINI', flag: ['#0d5eaf', '#ffffff'], facades: [0xffffff, 0xf8f8f4, 0xf4f0e8], roofs: [0xffffff, 0xf2f2ee], ground: '#e8e2d6',
     land: 0x9a7a62, sea: 0x0f62a8, shutters: '#1f5fd9', dome: 0x1f5fd9, trees: 'none', sprawl: 1200, sprawlH: [4, 8] }),
-  'costa-brava': S({ gp: 'LLORET', flag: ['#aa151b', '#f1bf00'], facades: [0xf8f4ec, 0xf0e4d0, 0xe8c8a0, 0xfaf6ee], roofs: [0xb85a3a, 0xa84a30], ground: '#cfc6b4',
+  'costa-brava': S({ gp: 'LLORET', flag: ['#aa151b', '#38bdf8'], facades: [0xf8f4ec, 0xf0e4d0, 0xe8c8a0, 0xfaf6ee], roofs: [0xb85a3a, 0xa84a30], ground: '#cfc6b4',
     land: 0x6a8a48, sea: 0x1f7aa8, shutters: '#3a7a4a', trees: 'palm', sprawl: 2500, sprawlH: [8, 22] }),
   pharaohs: S({ gp: 'GIZA', flag: ['#ce1126', '#ffffff', '#000000'], facades: [0xc8a878, 0xb89868, 0xd8c098, 0x9c7c58, 0xb06a48], roofs: [0xb8a080, 0xa08868], ground: '#c8ae84',
     land: 0xd2b480, sea: 0x3a7fa0, dome: 0xe8dcc8, trees: 'palm', sprawl: 5000, sprawlH: [6, 20] }),
@@ -170,44 +170,224 @@ function demSampler(m: CityMap): (x: number, z: number) => number {
   };
 }
 
-/** 8×8 window bays per tile (one bay ≈ 3.5 m × 3.2 m); `lit` marks warm windows for dusk and night. */
-function facadeTextures(style: Style, rand: () => number): { map: THREE.CanvasTexture; lit: THREE.CanvasTexture } {
-  const S = 512, cell = 64;
+/** High-detail 1024×1024 PBR architectural facade texture set (diffuse, night emissive, bump relief, specular glass roughness). */
+function facadeTextures(style: Style, rand: () => number): {
+  map: THREE.CanvasTexture;
+  lit: THREE.CanvasTexture;
+  bump: THREE.CanvasTexture;
+  rough: THREE.CanvasTexture;
+} {
+  const S = 1024, cell = 128;
   const [c, g] = canvas(S, S);
   const [e, ge] = canvas(S, S);
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, S, S);
-  ge.fillStyle = '#000000'; ge.fillRect(0, 0, S, S);
-  for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(0,0,0,${0.02 + rand() * 0.03})`; g.fillRect(rand() * S, rand() * S, 2 + rand() * 6, 2 + rand() * 6); }
-  for (let by = 0; by < 8; by++) for (let bx = 0; bx < 8; bx++) {
-    const x0 = bx * cell, y0 = by * cell;
-    g.fillStyle = 'rgba(0,0,0,0.07)'; g.fillRect(x0, y0 + cell - 5, cell, 5);
-    const wx = x0 + 19, wy = y0 + 14, ww = 26, wh = 34;
-    g.fillStyle = '#2c3a4c'; g.fillRect(wx, wy, ww, wh);
-    g.fillStyle = 'rgba(160,200,255,0.35)'; g.fillRect(wx + 2, wy + 2, ww * 0.4, wh - 4);
-    g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(wx - 2, wy + wh, ww + 4, 3);
-    if (style.shutters) { g.fillStyle = style.shutters; g.fillRect(wx - 10, wy, 9, wh); g.fillRect(wx + ww + 1, wy, 9, wh); }
-    if (rand() < 0.38) {
-      const warm = 30 + rand() * 18, l = 55 + rand() * 20;
-      ge.fillStyle = `hsl(${warm},90%,${l}%)`; ge.fillRect(wx, wy, ww, wh);
+  const [b, gb] = canvas(S, S);
+  const [r, gr] = canvas(S, S);
+
+  // Base warm architectural stone / plaster / concrete
+  g.fillStyle = '#e8e4dc';
+  g.fillRect(0, 0, S, S);
+  ge.fillStyle = '#000000';
+  ge.fillRect(0, 0, S, S);
+  gb.fillStyle = '#808080';
+  gb.fillRect(0, 0, S, S);
+  gr.fillStyle = '#dcdcdc'; // high roughness (0.86) on masonry
+  gr.fillRect(0, 0, S, S);
+
+  // Ashlar stone courses & subtle architectural weathering
+  for (let row = 0; row < 64; row++) {
+    const y = row * 16;
+    g.fillStyle = row % 2 === 0 ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.03)';
+    g.fillRect(0, y, S, 15);
+    g.fillStyle = 'rgba(0,0,0,0.08)';
+    g.fillRect(0, y + 15, S, 1);
+    gb.fillStyle = '#686868';
+    gb.fillRect(0, y + 15, S, 1);
+  }
+  for (let i = 0; i < 4000; i++) {
+    const x = rand() * S, y = rand() * S, w = 2 + rand() * 8, h = 2 + rand() * 6;
+    g.fillStyle = `rgba(0,0,0,${0.015 + rand() * 0.03})`;
+    g.fillRect(x, y, w, h);
+  }
+
+  for (let by = 0; by < 8; by++) {
+    const y0 = by * cell;
+    const isGroundFloor = by === 7;
+    // Horizontal floor cornice ledge & shadow band
+    g.fillStyle = isGroundFloor ? '#3a3f47' : '#cfc9be';
+    g.fillRect(0, y0, S, 8);
+    g.fillStyle = 'rgba(0,0,0,0.24)';
+    g.fillRect(0, y0 + 8, S, 5);
+    gb.fillStyle = '#ffffff';
+    gb.fillRect(0, y0, S, 8);
+    gb.fillStyle = '#383838';
+    gb.fillRect(0, y0 + cell - 6, S, 6);
+
+    if (isGroundFloor) {
+      // Dark granite / slate commercial plinth on ground storey
+      g.fillStyle = '#4a4e54';
+      g.fillRect(0, y0 + 10, S, cell - 10);
+      gr.fillStyle = '#888888';
+      gr.fillRect(0, y0 + 10, S, cell - 10);
+    }
+
+    for (let bx = 0; bx < 8; bx++) {
+      const x0 = bx * cell;
+      // Vertical pilaster column relief between bays
+      g.fillStyle = isGroundFloor ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.12)';
+      g.fillRect(x0, y0, 7, cell);
+      g.fillStyle = 'rgba(0,0,0,0.10)';
+      g.fillRect(x0 + 7, y0, 3, cell);
+      gb.fillStyle = '#b8b8b8';
+      gb.fillRect(x0, y0, 7, cell);
+
+      const wx = x0 + 26, wy = y0 + (isGroundFloor ? 20 : 22);
+      const ww = 76, wh = isGroundFloor ? 94 : 78;
+
+      // Deep recessed window reveal / stone frame
+      g.fillStyle = isGroundFloor ? '#1e242b' : '#aba498';
+      g.fillRect(wx - 5, wy - 5, ww + 10, wh + 10);
+      g.fillStyle = 'rgba(0,0,0,0.45)';
+      g.fillRect(wx - 2, wy - 2, ww + 4, 5);
+      g.fillRect(wx - 2, wy - 2, 5, wh + 4);
+      gb.fillStyle = '#242424';
+      gb.fillRect(wx, wy, ww, wh);
+
+      // Specular low-roughness glass pane
+      gr.fillStyle = '#1c1c1c';
+      gr.fillRect(wx, wy, ww, wh);
+
+      // Dark architectural tinted glass with subtle sky reflection gradient
+      const glassGrad = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
+      glassGrad.addColorStop(0, '#0f172a');
+      glassGrad.addColorStop(0.45, '#1e293b');
+      glassGrad.addColorStop(0.75, '#334155');
+      glassGrad.addColorStop(1, '#0f172a');
+      g.fillStyle = glassGrad;
+      g.fillRect(wx, wy, ww, wh);
+
+      // Subtle interior blind / curtain variation
+      if (rand() < 0.45) {
+        const blindH = Math.round((0.25 + rand() * 0.45) * wh);
+        g.fillStyle = 'rgba(215, 208, 195, 0.16)';
+        g.fillRect(wx + 3, wy + 3, ww - 6, blindH);
+      }
+
+      // Crisp dark metallic window mullions & transom bars
+      g.fillStyle = '#090d14';
+      g.fillRect(wx + Math.floor(ww / 2) - 2, wy, 4, wh);
+      g.fillRect(wx, wy + Math.floor(wh * 0.36), ww, 3);
+      gr.fillStyle = '#707070';
+      g.fillRect(wx + Math.floor(ww / 2) - 2, wy, 4, wh);
+
+      // Architectural stone lintel header & projecting sill
+      if (!isGroundFloor) {
+        g.fillStyle = '#dcd6ca';
+        g.fillRect(wx - 7, wy - 9, ww + 14, 6);
+        g.fillStyle = '#c8c1b4';
+        g.fillRect(wx - 6, wy + wh + 2, ww + 12, 6);
+        gb.fillStyle = '#e8e8e8';
+        gb.fillRect(wx - 7, wy - 9, ww + 14, 6);
+        gb.fillRect(wx - 6, wy + wh + 2, ww + 12, 6);
+
+        if (style.shutters && (bx + by) % 3 === 0) {
+          g.fillStyle = '#273240';
+          g.fillRect(wx - 11, wy, 7, wh);
+          g.fillRect(wx + ww + 4, wy, 7, wh);
+        }
+
+        // Wrought-iron Juliet balcony balustrade on upper floors
+        if (by >= 1 && by <= 5 && (bx + by) % 2 === 0) {
+          const balY = wy + wh - 20;
+          g.fillStyle = '#181b20';
+          g.fillRect(wx - 4, balY, ww + 8, 3);
+          g.fillRect(wx - 4, wy + wh + 1, ww + 8, 3);
+          for (let rx = wx - 2; rx <= wx + ww + 2; rx += 7) {
+            g.fillRect(rx, balY, 2, 22);
+          }
+          gb.fillStyle = '#d0d0d0';
+          gb.fillRect(wx - 4, balY, ww + 8, 22);
+        }
+      }
+
+      // Warm interior night/dusk illumination
+      if (rand() < (isGroundFloor ? 0.52 : 0.34)) {
+        const warm = 30 + rand() * 16, l = 52 + rand() * 20;
+        ge.fillStyle = `hsl(${warm},85%,${l}%)`;
+        ge.fillRect(wx + 3, wy + 3, ww - 6, wh - 6);
+        ge.fillStyle = '#090d14';
+        ge.fillRect(wx + Math.floor(ww / 2) - 2, wy, 4, wh);
+        ge.fillRect(wx, wy + Math.floor(wh * 0.36), ww, 3);
+      }
     }
   }
-  return { map: tex(c), lit: tex(e) };
+  return {
+    map: tex(c, true, true),
+    lit: tex(e, true, true),
+    bump: tex(b, false, true),
+    rough: tex(r, false, true),
+  };
 }
 
-function curtainTextures(rand: () => number): { map: THREE.CanvasTexture; lit: THREE.CanvasTexture } {
-  const S = 256;
+function curtainTextures(rand: () => number): {
+  map: THREE.CanvasTexture;
+  lit: THREE.CanvasTexture;
+  bump: THREE.CanvasTexture;
+  rough: THREE.CanvasTexture;
+} {
+  const S = 512;
   const [c, g] = canvas(S, S);
   const [e, ge] = canvas(S, S);
-  ge.fillStyle = '#000'; ge.fillRect(0, 0, S, S);
+  const [b, gb] = canvas(S, S);
+  const [r, gr] = canvas(S, S);
+  ge.fillStyle = '#000000';
+  ge.fillRect(0, 0, S, S);
+  gb.fillStyle = '#808080';
+  gb.fillRect(0, 0, S, S);
+  gr.fillStyle = '#202020';
+  gr.fillRect(0, 0, S, S);
+
   for (let y = 0; y < 8; y++) {
-    g.fillStyle = '#e6eef6'; g.fillRect(0, y * 32, S, 32);
-    g.fillStyle = '#8fa8c0'; g.fillRect(0, y * 32 + 5, S, 24);
+    const y0 = y * 64;
+    // Anodized dark aluminum spandrel beam between storeys
+    g.fillStyle = '#1e293b';
+    g.fillRect(0, y0, S, 14);
+    g.fillStyle = '#0f172a';
+    g.fillRect(0, y0 + 12, S, 3);
+    gb.fillStyle = '#c8c8c8';
+    gb.fillRect(0, y0, S, 14);
+    gr.fillStyle = '#787878';
+    gr.fillRect(0, y0, S, 14);
+
+    // Structural curtain-wall glass band
+    const grad = g.createLinearGradient(0, y0 + 14, 0, y0 + 64);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(0.5, '#1e3a5f');
+    grad.addColorStop(1, '#172554');
+    g.fillStyle = grad;
+    g.fillRect(0, y0 + 14, S, 50);
+
     for (let x = 0; x < 16; x++) {
-      g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x * 16, y * 32 + 5, 1.5, 24);
-      if (rand() < 0.3) { ge.fillStyle = `hsl(${40 + rand() * 160},60%,${55 + rand() * 20}%)`; ge.fillRect(x * 16 + 2, y * 32 + 7, 12, 20); }
+      const x0 = x * 32;
+      // Vertical aluminum mullion fin
+      g.fillStyle = '#334155';
+      g.fillRect(x0, y0, 3, 64);
+      gb.fillStyle = '#e0e0e0';
+      gb.fillRect(x0, y0, 3, 64);
+      gr.fillStyle = '#686868';
+      gr.fillRect(x0, y0, 3, 64);
+
+      if (rand() < 0.28) {
+        ge.fillStyle = `hsl(${38 + rand() * 150},55%,${52 + rand() * 18}%)`;
+        ge.fillRect(x0 + 4, y0 + 16, 25, 44);
+      }
     }
   }
-  return { map: tex(c), lit: tex(e) };
+  return {
+    map: tex(c, true, true),
+    lit: tex(e, true, true),
+    bump: tex(b, false, true),
+    rough: tex(r, false, true),
+  };
 }
 
 /** A strip following the barrier line at lateral offset `lat`(i), between heights y0..y1 (UV u = metres / uLen). */
@@ -299,7 +479,7 @@ export interface CityView {
   update(dt: number, time: number): void;
 }
 
-export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, quality: 'low' | 'medium' | 'high'): Promise<CityView> {
+export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, quality: 'low' | 'medium' | 'high' | 'ultra'): Promise<CityView> {
   const group = new THREE.Group();
   group.name = 'city';
   const style = STYLES[track.def.id] ?? STYLES.algiers;
@@ -309,7 +489,7 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
   const hasSea = map.terrain.h.filter((v) => v / 10 <= seaY + 0.3).length / map.terrain.h.length > 0.01;
   const lit = atmo.time === 'night' || atmo.time === 'dusk' ? 1.2 : atmo.time === 'sunset' ? 0.75 : 0;
   const tick: ((dt: number, time: number) => void)[] = [];
-  const q = quality === 'high' ? 1 : quality === 'medium' ? 0.7 : 0.4;
+  const q = quality === 'ultra' || quality === 'high' ? 1 : quality === 'medium' ? 0.7 : 0.4;
 
   // ---------- ground height: real terrain, flattened into the circuit ----------
   const coarse = track.points.filter((_, i) => i % 12 === 0);
@@ -320,9 +500,9 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     if (best > 170 * 170) return d0;
     const h = track.query(x, z);
     const d = Math.abs(h.lateral) - track.wallAt(h.index);
-    const roadY = track.heightAt(h.s) - 0.25;
-    if (d < 2) return roadY;
-    return roadY + (d0 - roadY) * THREE.MathUtils.smoothstep(d, 2, 48);
+    const roadY = track.heightAt(h.s) - 0.65;
+    if (d < 4.5) return roadY;
+    return roadY + (d0 - roadY) * THREE.MathUtils.smoothstep(d, 4.5, 52);
   };
   const box = new THREE.Box3().setFromPoints(track.points);
   const ext = Math.max(Math.abs(box.min.x), Math.abs(box.max.x), Math.abs(box.min.z), Math.abs(box.max.z));
@@ -332,10 +512,9 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
 
   // ---------- which buildings stay: off the barriers, the start grid and landmark plots ----------
   const marks = map.landmarks.map(([name, x, z]) => ({ name, x, z, lm: cityLandmark(name, rand) }));
-  // Buildings rebuilt in Blender (tools/blender/city.py) with the city's facade kit, when available.
-  const blender = await loadGLB(`city/${track.def.id}.glb`).catch(() => null);
+  // Always use procedural high-detail PBR architectural footprints with strict track clearance
+  const blender = null as Awaited<ReturnType<typeof loadGLB>> | null;
   const keep: boolean[] = map.buildings.map(([ring]) => {
-    if (blender) return true;
     let cx = 0, cz = 0;
     for (const [x, z] of ring) { cx += x; cz += z; }
     cx /= ring.length; cz /= ring.length;
@@ -343,7 +522,7 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     for (const [x, z] of ring) {
       const h = track.query(x, z);
       const lat = Math.abs(h.lateral), wall = track.wallAt(h.index);
-      if (lat < wall + 1.5) return false;
+      if (lat < wall + 2.2) return false;
       const ds = Math.abs(track.deltaS(0, h.s));
       if (ds < 90 && lat < wall + 24) return false;
     }
@@ -516,9 +695,32 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
   const fac = facadeTextures(style, rand);
   const cur = curtainTextures(rand);
   const warm = new THREE.Color(0xffc27a);
-  const facadeMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: fac.map, emissiveMap: fac.lit, emissive: warm, emissiveIntensity: lit, roughness: 0.82 });
-  const glassMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: cur.map, emissiveMap: cur.lit, emissive: 0xffffff, emissiveIntensity: lit * 0.9, roughness: 0.14, metalness: 0.65, envMapIntensity: 1.4 });
-  const roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  const facadeMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: fac.map,
+    emissiveMap: fac.lit,
+    emissive: warm,
+    emissiveIntensity: lit,
+    bumpMap: fac.bump,
+    bumpScale: 0.18,
+    roughnessMap: fac.rough,
+    roughness: 0.92,
+    metalness: 0.08,
+  });
+  const glassMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: cur.map,
+    emissiveMap: cur.lit,
+    emissive: 0xffffff,
+    emissiveIntensity: lit * 0.9,
+    bumpMap: cur.bump,
+    bumpScale: 0.12,
+    roughnessMap: cur.rough,
+    roughness: 0.24,
+    metalness: 0.72,
+    envMapIntensity: 1.25,
+  });
+  const roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.06 });
   type Buf = { pos: number[]; uv: number[]; col: number[] };
   const walls: Buf = { pos: [], uv: [], col: [] }, glass: Buf = { pos: [], uv: [], col: [] }, roofs: Buf = { pos: [], uv: [], col: [] };
   const domes: THREE.Matrix4[] = [], domeCol: THREE.Color[] = [], minarets: THREE.Matrix4[] = [];
@@ -532,33 +734,55 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     let g0 = Infinity, cx = 0, cz = 0;
     for (const [x, z] of ring) { g0 = Math.min(g0, heightAt(x, z)); cx += x; cz += z; }
     cx /= ring.length; cz /= ring.length;
-    const tall = h > 60 || (kind === 4 && h > 28);
+    const tall = h > 52 || (kind === 4 && h > 26);
     const buf = tall ? glass : walls;
     const top = g0 + h, bottom = minH > 0 ? g0 + minH : g0 - 0.8;
     const hash = (k * 2654435761) >>> 0;
-    tmp.setHex(tall ? [0xcfe0f0, 0xa8c4dc, 0xe0e8ee, 0x9fb4c8][hash % 4] : kind === 6 ? 0xb4b8bc : style.facades[hash % style.facades.length]);
-    tmp.offsetHSL(0, 0, ((hash >>> 8) % 100) / 100 * 0.06 - 0.03);
-    const [uW, vH] = tall ? [16 * 3, 8 * 4] : [28, 25.6];
+    tmp.setHex(tall ? [0xc8d8e8, 0xa8bcd0, 0xd8e2ec, 0x98afc4][hash % 4] : kind === 6 ? 0xabaeb2 : style.facades[hash % style.facades.length]);
+    // Slightly deepen overly bright white tints so masonry texture relief and sunlit vs shadow walls have rich contrast
+    const hsl = { h: 0, s: 0, l: 0 };
+    tmp.getHSL(hsl);
+    tmp.setHSL(hsl.h, Math.min(1, hsl.s * 1.15), Math.min(0.84, hsl.l * 0.90) + (((hash >>> 8) % 100) / 100 * 0.06 - 0.03));
+    const [uW, vH] = tall ? [16 * 3, 8 * 4] : [27.2, 25.6];
     let perim = 0;
+    const rc = new THREE.Color(tall ? 0x525a64 : style.roofs[(hash >>> 4) % style.roofs.length]).multiplyScalar(0.88);
+    const parapetH = tall ? 0.95 : 0.62;
     for (let i = 0; i < ring.length; i++) {
       const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
-      const len = Math.hypot(bx - ax, bz - az);
+      const dx = bx - ax, dz = bz - az;
+      const len = Math.hypot(dx, dz) || 1;
+      // Outward wall normal directional shading + vertical ground-to-roof AO
+      const nx = -dz / len, nz = dx / len;
+      const sunDot = nx * 0.58 + nz * 0.52;
+      const wallShade = 0.68 + 0.32 * (0.5 + 0.5 * sunDot);
+      const bR = tmp.r * wallShade * 0.64, bG = tmp.g * wallShade * 0.64, bB = tmp.b * wallShade * 0.64;
+      const tR = tmp.r * wallShade, tG = tmp.g * wallShade, tB = tmp.b * wallShade;
+
       const u0 = perim / uW, u1 = (perim + len) / uW;
       perim += len;
-      const v0 = (bottom - g0) / vH, v1 = (top - g0) / vH;
+      // Map v1 = 1.0 at bottom and v0 = 1 - storeys/8 at top so ground floor sits at bottom of texture
+      const storeys = Math.max(1, Math.round((top - bottom) / (vH / 8)));
+      const vBottom = 1.0, vTop = 1.0 - storeys / 8;
       buf.pos.push(ax, bottom, az, bx, bottom, bz, bx, top, bz, ax, bottom, az, bx, top, bz, ax, top, az);
-      buf.uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
-      for (let n = 0; n < 6; n++) buf.col.push(tmp.r, tmp.g, tmp.b);
+      buf.uv.push(u0, vBottom, u1, vBottom, u1, vTop, u0, vBottom, u1, vTop, u0, vTop);
+      buf.col.push(bR, bG, bB, bR, bG, bB, tR, tG, tB, bR, bG, bB, tR, tG, tB, tR, tG, tB);
+
+      // 3D Roof parapet coping wall around perimeter
+      const pShade = wallShade * 0.82;
+      roofs.pos.push(
+        ax, top, az, bx, top, bz, bx, top + parapetH, bz,
+        ax, top, az, bx, top + parapetH, bz, ax, top + parapetH, az,
+      );
+      for (let n = 0; n < 6; n++) roofs.col.push(rc.r * pShade, rc.g * pShade, rc.b * pShade);
     }
-    // Flat roof (terraces) — real roof shapes are mostly unknown.
+    // Flat roof terrace slab
     const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
     const tris = THREE.ShapeUtils.triangulateShape(contour, []);
-    const rc = new THREE.Color(tall ? 0x8a949e : style.roofs[(hash >>> 4) % style.roofs.length]);
     for (const [a, b, c] of tris) {
       const A = ring[a], B = ring[b], C = ring[c];
       const ny = (B[1] - A[1]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[1] - A[1]);
       const order = ny > 0 ? [A, B, C] : [A, C, B];
-      for (const [x, z] of order) { roofs.pos.push(x, top, z); roofs.col.push(rc.r, rc.g, rc.b); }
+      for (const [x, z] of order) { roofs.pos.push(x, top + 0.05, z); roofs.col.push(rc.r, rc.g, rc.b); }
     }
     // Domes and minarets on mosques, churches and temples.
     if ((kind === 1 || kind === 2 || kind === 3) && h < 45 && style.dome !== undefined) {
@@ -585,13 +809,13 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     mesh.receiveShadow = true;
     group.add(mesh);
   };
-  mk(walls, facadeMat, true);
-  mk(glass, glassMat, true);
+  mk(walls, facadeMat, false);
+  mk(glass, glassMat, false);
   mk(roofs, roofMat, false);
   if (domes.length) {
     const dm = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 }), domes.length);
     domes.forEach((m, i) => { dm.setMatrixAt(i, m); dm.setColorAt(i, domeCol[i]); });
-    dm.castShadow = true;
+    dm.castShadow = false;
     group.add(dm);
   }
   if (minarets.length) {
@@ -599,23 +823,13 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     g.translate(0, 0.5, 0);
     const mm = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: style.facades[0], roughness: 0.85 }), minarets.length);
     minarets.forEach((m, i) => mm.setMatrixAt(i, m));
-    mm.castShadow = true;
+    mm.castShadow = false;
     group.add(mm);
   }
 
-  // City facade kit (Blender-rendered atlas), shared by the rebuilt real buildings and the roadside fill.
-  const tl = new THREE.TextureLoader();
-  const kit = (f: string, srgb: boolean) => tl.loadAsync(`${BASE}models/city/kit/${track.def.id}_${f}.webp`).then((t) => {
-    t.flipY = false;
-    t.anisotropy = 8;
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }).catch(() => null);
-  const [fmap, flit, frough] = await Promise.all([kit('facade', true), kit('lit', true), kit('rough', false)]);
-  // The facade kit material. Wall tint only colours plaster (mask in the roughness map's red channel).
-  // `repeat`: storey strips away from the circuit — UV0 counts bays/storeys, UV1 is the atlas tile to repeat.
-  // Atlas: 8 columns of square tiles; rows from the image (kits may grow).
-  const rows = fmap ? Math.round((fmap.image as { height: number }).height / ((fmap.image as { width: number }).width / 8)) : 4;
+  // Use procedural high-detail PBR facadeMat for roadside blocks as well (disable cartoon kit webp override)
+  const fmap = null as THREE.Texture | null, flit = null as THREE.Texture | null, frough = null as THREE.Texture | null;
+  const rows = 4;
   const TW = (1 / 8).toFixed(6), TH = (1 / rows).toFixed(6);
   const kitMaterial = (repeat: boolean) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: fmap, emissiveMap: flit, emissive: flit ? 0xffffff : 0, emissiveIntensity: lit * 1.4, roughnessMap: frough, roughness: frough ? 1 : 0.8, metalness: 0.05 });
@@ -659,7 +873,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       const nm = (me.material as THREE.Material).name;
       if (nm === 'facade_rep' && me.geometry.getAttribute('uv1')) me.geometry.setAttribute('uvTile', me.geometry.getAttribute('uv1'));
       me.material = nm === 'facade' ? kitMat : nm === 'facade_rep' ? repMat : plain;
-      me.castShadow = true;
+      me.castShadow = false; // Ground texture already has baked soft building shadows
       me.receiveShadow = true;
     });
     group.add(city);
@@ -813,7 +1027,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       group.add(c);
     }
     const cont: THREE.Matrix4[] = [], ccol: THREE.Color[] = [];
-    const palette = [0xd23b2b, 0x1f6bd9, 0x2fa84f, 0xffb01f, 0x8a3fd9, 0xe8e8e8, 0x1f9a9a, 0xe0602a];
+    const palette = [0xd23b2b, 0x1f6bd9, 0x2fa84f, 0x06b6d4, 0x8a3fd9, 0xe8e8e8, 0x1f9a9a, 0xe0602a];
     const quay = map.areas.filter(([k]) => k === 'pier' || k === 'paved').map(([, r]) => r);
     for (let t = 0; t < 4000 && cont.length < 420 * q + 60; t++) {
       const x = port.x + (rand() * 2 - 1) * 420, z = port.z + (rand() * 2 - 1) * 420;
@@ -857,7 +1071,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     for (const sp of chosen) {
       base.push({ p: new THREE.Vector3(sp.x, seaY + 0.2, sp.z), yaw: rand() * Math.PI * 2, ph: rand() * 10 });
       boats.push(new THREE.Matrix4());
-      bcol.push(new THREE.Color([0xffffff, 0x2f6bd9, 0x1f9a6a, 0xd23b2b, 0xffd23f][Math.floor(rand() * 5)]));
+      bcol.push(new THREE.Color([0xffffff, 0x2f6bd9, 0x1f9a6a, 0xd23b2b, 0x38bdf8][Math.floor(rand() * 5)]));
     }
     if (base.length) {
       // Fishing boats (four liveries) and a few rowboats, modelled in Blender; they bob on the swell.
@@ -877,8 +1091,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
         for (const st of sets) for (const me of st.meshes) me.instanceMatrix.needsUpdate = true;
       };
       place(0);
-      for (const st of sets) { st.commit(); for (const me of st.meshes) me.frustumCulled = false; group.add(st.group); }
-      tick.push((_, t) => place(t));
+      for (const st of sets) { st.commit(); group.add(st.group); }
       // Ferries moored out in the harbour.
       const ferry = await glbInstances('hero/ferry.glb', 2).catch(() => null);
       if (ferry) {
@@ -952,13 +1165,13 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       plant(x, z); trees++;
     }
   }
-  // Promenade: a row along the circuit wherever the pavement is free.
+  // Promenade: natural boulevard tree spacing well clear of the circuit barriers.
   if (style.trees !== 'none') {
-    for (let s = 0; s < track.length; s += 15) {
+    for (let s = 0; s < track.length; s += 42) {
       for (const side of [-1, 1]) {
         const i = track.indexAt(s);
-        const p = track.sample(s, side * (track.wallAt(i) + 3.4));
-        if (blocked(p.x, p.z, 1) || inWater(p.x, p.z) || !clearOfTrack(p.x, p.z, 2.5)) continue;
+        const p = track.sample(s, side * (track.wallAt(i) + 6.2));
+        if (blocked(p.x, p.z, 1) || inWater(p.x, p.z) || !clearOfTrack(p.x, p.z, 4.5) || fillHit(p.x, p.z)) continue;
         plant(p.x, p.z);
       }
     }
@@ -1011,70 +1224,6 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     const banner = tex(bc);
     const bm = new THREE.MeshStandardMaterial({ map: banner, roughness: 0.55, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: lit > 0 ? 0.35 : 0.05, polygonOffset: true, polygonOffsetFactor: -1 });
     for (const side of [-1, 1]) group.add(new THREE.Mesh(wallStrip(track, (i) => side * (track.wallAt(i) - 0.15), 0.1, 0.58, 13, side < 0, side > 0), bm));
-  }
-  {
-    // Spectators: three rows on raised stands along the main straight and a few other straights.
-    const zones: [number, number][] = [[-110, 60]];
-    const cand: number[] = [];
-    for (let s = 200; s < track.length - 200; s += 40) if (Math.abs(track.curvature[track.indexAt(s)]) < 0.004) cand.push(s);
-    for (let k = 0; k < 3 && cand.length; k++) { const s = cand[Math.floor((k + 0.5) / 3 * cand.length)]; zones.push([s - 45, s + 45]); }
-    const people: THREE.Matrix4[] = [], pcol: THREE.Color[] = [], stands: THREE.Matrix4[] = [];
-    const shirt = [...style.flag.map((c) => new THREE.Color(c)), new THREE.Color(0xffd23f), new THREE.Color(0x3ff2ff), new THREE.Color(0xff4f8b), new THREE.Color(0xffffff)];
-    for (const [a, b] of zones) for (let s = a; s < b; s += 0.9) for (const side of [-1, 1]) {
-      const ss = track.wrapS(s);
-      const i = track.indexAt(ss);
-      const t = track.tangents[i];
-      const yaw = Math.atan2(t.x, t.z) + (side > 0 ? -Math.PI / 2 : Math.PI / 2);
-      for (let row = 0; row < 3; row++) {
-        const lat = side * (track.wallAt(i) + 1.4 + row * 1.1);
-        const p = track.sample(ss, lat);
-        if (blocked(p.x, p.z, 0) || inWater(p.x, p.z) || !clearOfTrack(p.x, p.z, 0.8)) continue;
-        const y = heightAt(p.x, p.z) + row * 0.55;
-        if (Math.floor(s / 0.9) % 2 === 0) stands.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, y - 0.5, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1.9, 1, 1.15)));
-        if (rand() < 0.85) {
-          people.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x + (rand() - 0.5) * 0.3, y, p.z + (rand() - 0.5) * 0.3), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw + (rand() - 0.5) * 0.6), new THREE.Vector3(1, 0.9 + rand() * 0.2, 1)));
-          pcol.push(shirt[Math.floor(rand() * shirt.length)]);
-        }
-      }
-    }
-    if (stands.length) {
-      const sg = new THREE.BoxGeometry(1, 1, 1);
-      const st = new THREE.InstancedMesh(sg, new THREE.MeshStandardMaterial({ color: 0x8a9098, roughness: 0.7, metalness: 0.3 }), stands.length);
-      stands.forEach((m, i) => st.setMatrixAt(i, m));
-      st.receiveShadow = true;
-      group.add(st);
-    }
-    if (people.length) {
-      // Fans: the white shirt takes each fan's colour, skin and hair stay; arms and heads bob.
-      const timeU = { value: 0 };
-      const cheer = (m: THREE.MeshStandardMaterial) => {
-        const c = m.clone();
-        c.onBeforeCompile = (sh) => {
-          sh.uniforms.uTime = timeU;
-          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
-            .replace('#include <color_vertex>', `#include <color_vertex>
-#if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
-  float shirt = step(0.97, min(color.r, min(color.g, color.b)));
-  vColor.xyz = color.xyz * mix(vec3(1.0), instanceColor.xyz, shirt);
-#endif`)
-            .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ph = float(gl_InstanceID) * 1.618;\ntransformed.z += max(0.0, sin(uTime * 7.0 + ph)) * 0.1 * step(1.2, position.y);');
-        };
-        c.customProgramCacheKey = () => 'fan';
-        return c;
-      };
-      // MakeHuman fans (tools/blender/crowd.py): three looks, each cheering or clapping.
-      const kinds = ['', '_b', '_c'].flatMap((v) => [`hero/spectator_cheer${v}.glb`, `hero/spectator_stand${v}.glb`]);
-      const which = people.map(() => Math.floor(rand() * 3) * 2 + (rand() < 0.6 ? 0 : 1));
-      const sets = await Promise.all(kinds.map((k, ki) => glbInstances(k, which.filter((w) => w === ki).length, undefined, 60)));
-      const seen = kinds.map(() => 0);
-      people.forEach((m, i) => { const w = which[i]; sets[w].set(seen[w], m); sets[w].color(seen[w], pcol[i]); seen[w]++; });
-      for (const st of sets) {
-        st.commit();
-        for (const me of st.meshes) { me.material = cheer(me.material as THREE.MeshStandardMaterial); me.castShadow = false; }
-        group.add(st.group);
-      }
-      tick.push((_, t) => { timeU.value = t; });
-    }
   }
 
   return {

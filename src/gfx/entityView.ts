@@ -12,8 +12,8 @@ function padTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 64; c.height = 128;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#ff7a00'; g.fillRect(0, 0, 64, 128);
-  g.fillStyle = '#ffe14d';
+  g.fillStyle = '#0f172a'; g.fillRect(0, 0, 64, 128);
+  g.fillStyle = '#38bdf8';
   for (const y of [8, 72]) { g.beginPath(); g.moveTo(32, y); g.lineTo(60, y + 40); g.lineTo(46, y + 40); g.lineTo(32, y + 20); g.lineTo(18, y + 40); g.lineTo(4, y + 40); g.closePath(); g.fill(); }
   padTex = new THREE.CanvasTexture(c);
   padTex.colorSpace = THREE.SRGBColorSpace;
@@ -24,7 +24,7 @@ function padTexture(): THREE.CanvasTexture {
 
 // Holographic power-up pod (Master Spec §2): fresnel shell with scan lines, hex icon, ground ring.
 const holoMat = new THREE.ShaderMaterial({
-  uniforms: { time: { value: 0 }, c1: { value: new THREE.Color(0x3ff2ff) }, c2: { value: new THREE.Color(0xffd23f) } },
+  uniforms: { time: { value: 0 }, c1: { value: new THREE.Color(0x38bdf8) }, c2: { value: new THREE.Color(0xf43f5e) } },
   vertexShader: `varying vec3 vN; varying vec3 vV; varying float vY;
     void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = position.y; gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `uniform float time; uniform vec3 c1; uniform vec3 c2; varying vec3 vN; varying vec3 vV; varying float vY;
@@ -44,9 +44,9 @@ function podIconMat(): THREE.SpriteMaterial {
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
   const hex = (r: number) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.closePath(); };
-  hex(54); g.fillStyle = 'rgba(20,16,42,0.55)'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#ffd23f'; g.stroke();
+  hex(54); g.fillStyle = 'rgba(15,23,42,0.72)'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#38bdf8'; g.stroke();
   g.font = '900 72px "Arial Black", system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 8; g.strokeStyle = '#1a1426'; g.strokeText('?', 64, 68); g.fillStyle = '#fff6d0'; g.fillText('?', 64, 68);
+  g.lineWidth = 8; g.strokeStyle = '#090d16'; g.strokeText('?', 64, 68); g.fillStyle = '#f8fafc'; g.fillText('?', 64, 68);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   podIcon = new THREE.SpriteMaterial({ map: t, depthWrite: false, toneMapped: false });
@@ -223,11 +223,11 @@ export function makeEntityMesh(e: Entity, track: Track, ownerModel?: THREE.Objec
     }
     case 'container': {
       const yaw = Math.atan2(e.dir.x, e.dir.z);
-      const box = add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 6), M([0xd23b2b, 0x1f6bd9, 0x2fa84f, 0xffb01f][e.id % 4], { metalness: 0.3, roughness: 0.5 })));
+      const box = add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 6), M([0xd23b2b, 0x1f6bd9, 0x2fa84f, 0x06b6d4][e.id % 4], { metalness: 0.3, roughness: 0.5 })));
       box.rotation.y = yaw;
       box.position.y = 1.3;
       box.name = 'box';
-      const warn = new THREE.Mesh(new THREE.RingGeometry(2.4, 3, 32), glow(0xffd23f, 0.8));
+      const warn = new THREE.Mesh(new THREE.RingGeometry(2.4, 3, 32), glow(0xf43f5e, 0.8));
       warn.rotation.x = -Math.PI / 2; warn.position.y = 0.1; warn.name = 'warn';
       g.add(warn);
       break;

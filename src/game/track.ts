@@ -6,26 +6,31 @@ import { buildLoop } from '../path';
 import { REAL_TRACKS, type RealTrack } from '../data/realTracks';
 
 export const SAMPLES = 2400;
-export const RUNOFF = 6.5;
+export const RUNOFF = 2.6;
+export const DEFAULT_RACE_LAPS = 4;
 const START_FLAT = 70;
-const JUMP_LEN = 15;
-const JUMP_DROP = 3;
-const JUMP_HEIGHT = 2.3;
-const TARGET_LENGTH = 1900;
+const JUMP_LEN = 22;
+const JUMP_DROP = 22;
+const JUMP_HEIGHT = 1.65;
+export const TARGET_LENGTH = 2120;
 
 interface Feature { at: number; amp: number; width: number }
 
-/** Deterministic hairpins/dents per track so every layout has real corners. */
+/** Deterministic hairpins, S-bends, and braking zones per track so every layout has demanding corners. */
 export function trackFeatures(id: string): Feature[] {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
-  const count = 3 + Math.floor(rnd() * 2);
+  const count = 6;
   const out: Feature[] = [];
   for (let i = 0; i < count; i++) {
-    const at = ((i + 0.25 + rnd() * 0.5) / count) * Math.PI * 2;
-    const out_ = rnd() < 0.6;
-    out.push({ at, amp: out_ ? 0.32 + rnd() * 0.18 : -(0.16 + rnd() * 0.08), width: out_ ? 0.2 + rnd() * 0.06 : 0.22 + rnd() * 0.05 });
+    const at = ((i + 0.18 + rnd() * 0.55) / count) * Math.PI * 2;
+    const out_ = (i % 2 === 0) ? true : rnd() < 0.45;
+    out.push({
+      at,
+      amp: out_ ? 0.42 + rnd() * 0.22 : -(0.24 + rnd() * 0.14),
+      width: out_ ? 0.13 + rnd() * 0.045 : 0.14 + rnd() * 0.05,
+    });
   }
   return out;
 }
@@ -71,23 +76,21 @@ export class Track {
     this.sectors = this.real ? this.real.sectors.map((s) => ({ at: s.at, name: s.name })) : def.sectors;
     let loop: THREE.Vector3[];
     if (this.real) {
-      // Real streets at real scale: only corners tighter than the barriers allow get rounded off.
-      const maxHalf = Math.max(...this.real.half);
+      // Keep 1:1 alignment with real OpenStreetMap street centerlines so roads never clip 3D city buildings
       const control: [number, number][] = [];
       for (let i = 0; i < this.real.path.length; i += 2) control.push([this.real.path[i], this.real.path[i + 1]]);
       if (reverse) control.reverse();
-      loop = buildLoop(control, SAMPLES, maxHalf + RUNOFF + 6);
+      loop = buildLoop(control, SAMPLES, 12.5);
     } else {
-      const maxHalf = Math.max(def.halfWidth, ...def.sectors.map((s) => s.halfWidth ?? 0));
       const features = trackFeatures(def.id);
       const shape = (R: number): [number, number][] => {
         const control: [number, number][] = [];
-        const n = 160;
+        const n = 180;
         for (let i = 0; i < n; i++) {
           const th = (i / n) * Math.PI * 2;
           let r = 1;
-          for (const [k, a, ph] of def.lobes) r += a * Math.sin(k * th + ph);
-          // Peninsulas (hairpins) and dents (tight S-bends).
+          for (const [k, a, ph] of def.lobes) r += a * 1.28 * Math.sin(k * th + ph);
+          // Deep hairpins and technical S-bends.
           for (const f of features) {
             let d = th - f.at;
             while (d > Math.PI) d -= Math.PI * 2;
@@ -99,9 +102,9 @@ export class Track {
         if (reverse) control.reverse();
         return control;
       };
-      const minR = maxHalf + RUNOFF + 6;
+      const minR = 9.8;
       loop = buildLoop(shape(def.radius), SAMPLES, minR);
-      // Scale to the target lap length (~1.9 km).
+      // Scale to the calibrated 3-minute race target lap length (~2.12 km = ~60s/lap).
       const len0 = loop.reduce((n, p, i) => n + p.distanceTo(loop[(i + 1) % SAMPLES]), 0);
       loop = buildLoop(shape(def.radius * (TARGET_LENGTH / len0)), SAMPLES, minR);
     }
@@ -166,16 +169,34 @@ export class Track {
 
   private buildProfile(): void {
     const { def, length: L } = this;
+    const smoothCircular = (arr: number[], windowMeters: number): number[] => {
+      const w = Math.max(2, Math.round(windowMeters / Math.max(L / SAMPLES, 0.25)));
+      const out = new Array<number>(SAMPLES);
+      let sum = 0;
+      for (let k = -w; k <= w; k++) sum += arr[(k + SAMPLES) % SAMPLES];
+      const span = w * 2 + 1;
+      for (let i = 0; i < SAMPLES; i++) {
+        out[i] = sum / span;
+        sum += arr[(i + w + 1) % SAMPLES] - arr[(i - w + SAMPLES) % SAMPLES];
+      }
+      return out;
+    };
+
     if (this.real) {
       const r = this.real;
       const idx = this.realIndex();
       const n = r.elev.length;
       const order = r.sectors.map((s, i) => ({ at: s.at, i })).sort((a, b) => a.at - b.at);
       const rawW: number[] = [];
+      const rawY: number[] = [];
       for (let i = 0; i < SAMPLES; i++) {
         const j = idx[i];
-        this.points[i].y = r.elev[j];
-        rawW.push(r.half[j]);
+        rawY.push(r.elev[j]);
+        const ta = this.tangents[(i - 4 + SAMPLES) % SAMPLES];
+        const tb = this.tangents[(i + 4) % SAMPLES];
+        const turnMag = Math.abs(ta.x * tb.z - ta.z * tb.x);
+        const cornerNarrow = Math.min(0.8, turnMag * 3.5);
+        rawW.push(THREE.MathUtils.clamp(r.half[j] * 0.96 - cornerNarrow, 7.6, 11.2));
         // Weather surfaces (snow, wet, sand) cover the asphalt; cobbles and dirt stay what the street is.
         const real = r.surface[j];
         this.surfaces.push(real === 'asphalt' && ['snow', 'wet', 'sand'].includes(def.surface) ? def.surface : real);
@@ -184,12 +205,21 @@ export class Track {
         for (const o of order) if (f >= o.at) cur = o.i;
         this.sectorAt.push(cur);
       }
-      const win = Math.round(30 / (L / SAMPLES));
+      // 3-pass wide circular Gaussian-like smoothing eliminates all nearest-neighbor stair-step artifacts
+      const pass1 = smoothCircular(rawY, 56);
+      const pass2 = smoothCircular(pass1, 34);
+      const smoothY = smoothCircular(pass2, 18);
+      const baseStartY = smoothY[0];
       for (let i = 0; i < SAMPLES; i++) {
-        let sum = 0;
-        for (let k = -win; k <= win; k++) sum += rawW[(i + k + SAMPLES) % SAMPLES];
-        this.width.push(sum / (win * 2 + 1));
+        const s = this.dist[i];
+        const dStart = Math.min(s, L - s);
+        const blend = THREE.MathUtils.smoothstep(dStart, START_FLAT * 0.35, START_FLAT * 1.45);
+        this.points[i].y = baseStartY + (smoothY[i] - baseStartY) * blend;
       }
+
+      const smoothW = smoothCircular(rawW, 24);
+      for (let i = 0; i < SAMPLES; i++) this.width.push(smoothW[i]);
+
       this.jumpsS.push(...def.jumps.map((jf) => (this.reverse ? (1 - jf) : jf) * L));
       this.addJumps();
       return;
@@ -209,7 +239,11 @@ export class Track {
       const f = s / L;
       const sec = sectorOf(f);
       this.sectorAt.push(sec.i);
-      rawW.push(sec.s.halfWidth ?? def.halfWidth);
+      const ta = this.tangents[(i - 4 + SAMPLES) % SAMPLES];
+      const tb = this.tangents[(i + 4) % SAMPLES];
+      const turnMag = Math.abs(ta.x * tb.z - ta.z * tb.x);
+      const baseW = (sec.s.halfWidth ?? def.halfWidth) * 0.85 - Math.min(1.2, turnMag * 6.0);
+      rawW.push(THREE.MathUtils.clamp(baseW, 5.2, 7.0));
       this.surfaces.push(sec.s.surface ?? def.surface);
       // Rolling hills, flattened around the start/finish straight.
       const { amp, count, phase } = def.hills;
@@ -219,17 +253,13 @@ export class Track {
       y *= THREE.MathUtils.smoothstep(dStart, START_FLAT * 0.5, START_FLAT * 1.6);
       this.points[i].y = y;
     }
-    // Smooth width changes over ~30 m.
-    const win = Math.round(30 / (L / SAMPLES));
-    for (let i = 0; i < SAMPLES; i++) {
-      let sum = 0;
-      for (let k = -win; k <= win; k++) sum += rawW[(i + k + SAMPLES) % SAMPLES];
-      this.width.push(sum / (win * 2 + 1));
-    }
+    // Smooth width changes over ~24 m.
+    const smoothW = smoothCircular(rawW, 24);
+    for (let i = 0; i < SAMPLES; i++) this.width.push(smoothW[i]);
     this.addJumps();
   }
 
-  /** Kicker ramps: a short climb then a sharp drop, so cars launch off the lip. */
+  /** Smooth motorsport crest rollers so cars get airtime at speed without stair-step ledges in the asphalt. */
   private addJumps(): void {
     const L = this.length;
     for (const js of this.jumpsS) {
@@ -238,8 +268,11 @@ export class Track {
         if (d < -L / 2) d += L;
         if (d > L / 2) d -= L;
         let h = 0;
-        if (d >= 0 && d < JUMP_LEN) h = JUMP_HEIGHT * Math.pow(d / JUMP_LEN, 1.4);
-        else if (d >= JUMP_LEN && d < JUMP_LEN + JUMP_DROP) h = JUMP_HEIGHT * (1 - (d - JUMP_LEN) / JUMP_DROP);
+        if (d >= 0 && d < JUMP_LEN) {
+          h = JUMP_HEIGHT * 0.5 * (1 - Math.cos((Math.PI * d) / JUMP_LEN));
+        } else if (d >= JUMP_LEN && d < JUMP_LEN + JUMP_DROP) {
+          h = JUMP_HEIGHT * 0.5 * (1 + Math.cos((Math.PI * (d - JUMP_LEN)) / JUMP_DROP));
+        }
         this.points[i].y += h;
       }
     }
@@ -268,15 +301,15 @@ export class Track {
       for (let k = -sm; k <= sm; k++) sum += raw[(i + k + n) % n];
       this.line.push(sum / (sm * 2 + 1));
     }
-    // Safe cornering speed from radius (lateral grip ~26 m/s² arcade), worst case over the next 60 m.
-    const radiusSpeed = this.curvature.map((c) => Math.sqrt(26 / Math.max(Math.abs(c), 1e-4)));
-    const ahead = Math.round(60 / (this.length / n));
+    // Safe cornering speed from radius (lateral grip ~30 m/s² race pace), worst case over the next 55 m.
+    const radiusSpeed = this.curvature.map((c) => Math.sqrt(30 / Math.max(Math.abs(c), 1e-4)));
+    const ahead = Math.round(55 / (this.length / n));
     for (let i = 0; i < n; i++) {
       let v = Infinity;
       for (let k = 0; k < ahead; k++) {
         const d = (k * this.length) / n;
-        // Allow braking: v² ≤ v_corner² + 2·a·d with a ≈ 18 m/s².
-        v = Math.min(v, Math.sqrt(radiusSpeed[(i + k) % n] ** 2 + 2 * 18 * d));
+        // Allow late race braking: v² ≤ v_corner² + 2·a·d with a ≈ 24 m/s².
+        v = Math.min(v, Math.sqrt(radiusSpeed[(i + k) % n] ** 2 + 2 * 24 * d));
       }
       this.safeSpeed.push(v);
     }

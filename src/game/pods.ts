@@ -34,7 +34,7 @@ export function usePod(race: Race, k: Kart, pod: PodId): void {
       race.spawn('mine', behind(k, 3.5), k.forward, { owner: k, life: 45, radius: 1.8, arm: 0.6 });
       break;
     case 'kinetic-wave':
-      race.emit({ type: 'ring', pos: k.pos.clone(), color: 0xffd23f, size: 12 });
+      race.emit({ type: 'ring', pos: k.pos.clone(), color: 0x38bdf8, size: 12 });
       for (const o of race.near(k, 12)) {
         if (o.protectedNow) continue;
         const n = o.pos.clone().sub(k.pos).setY(0).normalize();
@@ -128,7 +128,7 @@ export function usePod(race: Race, k: Kart, pod: PodId): void {
       const l = race.leader(k);
       if (l && l !== k && !l.protectedNow) {
         if (l.has('reflect')) { l.fx.get('reflect')!.t = 0; race.emit({ type: 'msg', text: 'BLOCKED!', color: '#7fe9ff', kart: l }); }
-        else { l.addFx('chute', 5); if (l.isPlayer) race.emit({ type: 'msg', text: 'PARACHUTE! TOP SPEED DOWN', color: '#ffb01f' }); }
+        else { l.addFx('chute', 5); if (l.isPlayer) race.emit({ type: 'msg', text: 'PARACHUTE! TOP SPEED DOWN', color: '#f43f5e' }); }
       }
       break;
     }
@@ -149,7 +149,7 @@ export function usePod(race: Race, k: Kart, pod: PodId): void {
       if (target === k || !target) target = race.active.find((o) => o.place === 2 && o !== k) ?? null;
       if (target) {
         race.spawn('mine', target.pos.clone(), k.forward, { owner: k, target, life: 5, radius: 1, data: { bomb: 1 } });
-        race.emit({ type: 'msg', text: target.isPlayer ? 'TICK-TOCK! BUMP SOMEONE!' : 'TICK-TOCK BOMB ON THE LEADER', color: '#ffb01f' });
+        race.emit({ type: 'msg', text: target.isPlayer ? 'PROXIMITY CORE! BUMP SOMEONE!' : 'PROXIMITY CORE ON THE LEADER', color: '#f43f5e' });
       }
       break;
     }

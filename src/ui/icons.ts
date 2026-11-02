@@ -66,32 +66,32 @@ const ICONS: Record<string, string> = {
   tuning: P('M14.7 3.3a5 5 0 0 0-6.6 6.2L2.5 15.1a2 2 0 0 0 0 2.8l3.6 3.6a2 2 0 0 0 2.8 0l5.6-5.6a5 5 0 0 0 6.2-6.6l-3.1 3.1-3.3-.8-.8-3.3z'),
   badge: P('M12 2l2.6 2 3.3-.3.9 3.2 2.9 1.6-1.1 3.1 1.1 3.1-2.9 1.6-.9 3.2-3.3-.3L12 22l-2.6-2-3.3.3-.9-3.2-2.9-1.6 1.1-3.1-1.1-3.1 2.9-1.6.9-3.2 3.3.3z') + star(12, 12, 5, DK),
   relic: C(12, 12, 10) + C(12, 12, 7.5, '#000') + S('M12 12V6.8M12 12l3.6 2.2', 2),
-  // ---- power-up pods
-  'plasma-nitro': P('M12 2c1 4 6 5.5 6 11a6 6 0 0 1-12 0c0-3 2-4.5 2.5-7 1.5 1.5 1.5 3 1.5 3s2-2.5 2-7z', '#ff7a1a') + P('M12 12c.6 2 3 2.7 3 5.4a3 3 0 0 1-6 0c0-1.6 1-2.2 1.3-3.5.7.7.8 1.5.8 1.5s.9-1.2.9-3.4z', '#ffe14a'),
-  'plasma-seeker': P('M20.5 3.5c-5 0-9 2.5-11.5 7l-3 .5-3 3 4 1 3 3 1 4 3-3 .5-3c4.5-2.5 7-6.5 7-11.5z', '#e8edf6') + C(15, 9, 2, '#3fa8ff') + P('M5.5 16l-3 5.5 5.5-3z', '#ff7a1a'),
+  // ---- power-up pods (zero yellow colors)
+  'plasma-nitro': P('M12 2c1 4 6 5.5 6 11a6 6 0 0 1-12 0c0-3 2-4.5 2.5-7 1.5 1.5 1.5 3 1.5 3s2-2.5 2-7z', '#06b6d4') + P('M12 12c.6 2 3 2.7 3 5.4a3 3 0 0 1-6 0c0-1.6 1-2.2 1.3-3.5.7.7.8 1.5.8 1.5s.9-1.2.9-3.4z', '#e0f2fe'),
+  'plasma-seeker': P('M20.5 3.5c-5 0-9 2.5-11.5 7l-3 .5-3 3 4 1 3 3 1 4 3-3 .5-3c4.5-2.5 7-6.5 7-11.5z', '#e8edf6') + C(15, 9, 2, '#38bdf8') + P('M5.5 16l-3 5.5 5.5-3z', '#f43f5e'),
   'gravity-well': S('M12 12m-1.6 0a1.6 1.6 0 1 0 3.2 0a3.6 3.6 0 1 0-7 1a5.6 5.6 0 1 0 10.4-3a7.6 7.6 0 1 0-12.2 8', 2.2).split('currentColor').join('#b48cff'),
-  'reflect-aegis': P('M12 2l8.5 3v6.5c0 5-3.6 8.8-8.5 10.5-4.9-1.7-8.5-5.5-8.5-10.5V5z', '#5fd2ff') + P('M12 5l5.5 2v4.5c0 3.4-2.3 6-5.5 7.3z', '#bff0ff'),
-  'pulse-mine': C(12, 13, 6.5, '#3a3f4a') + P('M12 2.5v4M12 19.5v2M3 13h3M18 13h3M5.6 6.6l2.3 2.3M16.1 17.1l1.6 1.6M18.4 6.6l-2.3 2.3M7.9 17.1l-1.6 1.6', 'none') + S('M12 3v3.6M3.5 13h3M17.5 13h3M5.9 6.9l2.2 2.2M18.1 6.9l-2.2 2.2', 2.2).split('currentColor').join('#3a3f4a') + C(12, 13, 2.3, '#ff3b3b'),
-  'kinetic-wave': star(12, 12, 10.5, '#ffb21f', -90) + star(12, 12, 5.5, '#fff3b0', -72),
-  'toxic-mist': P('M6.5 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 17.5 8a5.2 5.2 0 0 1 .5 10.5z', '#9ad66a') + C(9, 14, 1.4, '#4f8a2a') + C(14.5, 13, 1.1, '#4f8a2a'),
-  'mag-tether': P('M4 3h5v8a3 3 0 0 0 6 0V3h5v8a8 8 0 0 1-16 0z', '#ff3b4f') + R(4, 3, 5, 3.5, '#e8edf6') + R(15, 3, 5, 3.5, '#e8edf6'),
-  'overload-bolt': P('M13.5 2L4 13.5h6.5L9 22l11-12.5h-6.5z', '#ffe14a'),
+  'reflect-aegis': P('M12 2l8.5 3v6.5c0 5-3.6 8.8-8.5 10.5-4.9-1.7-8.5-5.5-8.5-10.5V5z', '#38bdf8') + P('M12 5l5.5 2v4.5c0 3.4-2.3 6-5.5 7.3z', '#e0f2fe'),
+  'pulse-mine': C(12, 13, 6.5, '#3a3f4a') + P('M12 2.5v4M12 19.5v2M3 13h3M18 13h3M5.6 6.6l2.3 2.3M16.1 17.1l1.6 1.6M18.4 6.6l-2.3 2.3M7.9 17.1l-1.6 1.6', 'none') + S('M12 3v3.6M3.5 13h3M17.5 13h3M5.9 6.9l2.2 2.2M18.1 6.9l-2.2 2.2', 2.2).split('currentColor').join('#3a3f4a') + C(12, 13, 2.3, '#f43f5e'),
+  'kinetic-wave': star(12, 12, 10.5, '#38bdf8', -90) + star(12, 12, 5.5, '#e0f2fe', -72),
+  'toxic-mist': P('M6.5 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 17.5 8a5.2 5.2 0 0 1 .5 10.5z', '#10b981') + C(9, 14, 1.4, '#065f46') + C(14.5, 13, 1.1, '#065f46'),
+  'mag-tether': P('M4 3h5v8a3 3 0 0 0 6 0V3h5v8a8 8 0 0 1-16 0z', '#f43f5e') + R(4, 3, 5, 3.5, '#e8edf6') + R(15, 3, 5, 3.5, '#e8edf6'),
+  'overload-bolt': P('M13.5 2L4 13.5h6.5L9 22l11-12.5h-6.5z', '#38bdf8'),
   'steel-spikes': P('M2 20l2.5-9L7 20zM7 20l2.5-12L12 20zM12 20l2.5-9L17 20zM17 20l2.5-12L22 20z', '#c8d0dc') + R(1.5, 19.5, 21, 2.5, '#6a7384'),
-  'frost-cannon': S('M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5', 2.3).split('currentColor').join('#9fe6ff'),
-  'piston-ram': R(2, 9, 9, 6, '#8a94a6', 1) + R(11, 10.5, 6, 3, '#c8d0dc') + R(17, 6, 5, 12, '#ff7a1a', 1),
-  'mud-splat': P('M12 4c1.5 0 2 2 3 2.5s3-1 4 .5-1 2.5-.5 3.5 3 1 2.5 3-3 1-3.5 2.5 1 3.5-.5 4.5-3-1-4.5-1-2.5 2.5-4 1.5 0-2.5-1.5-3.5-3.5.5-4-1 2-2.5 1.5-3.5-2.5-1.5-1.5-3 2.5 0 3.5-1-1-3 .5-4 2.5.5 3.5-1z', '#8a5a30'),
-  'glider-booster': P('M12 9L1 14l3 1 8-3 8 3 3-1z', '#ffd23f') + P('M10.5 5h3l1 9h-5z', '#e8edf6') + P('M10.5 14h3l-1.5 6z', '#ff7a1a'),
-  'double-pod': R(2, 8, 11, 11, '#ff4f8b', 2) + R(11, 4, 11, 11, '#ffd23f', 2) + R(15.5, 4, 2, 11, DK),
-  'slime-slick': P('M2 18c2-4 5-3 7-6s3-6 5-6 1 4 3 6 5 2 5 6-5 3-10 3-12 1-10-3z', '#5fe07a') + C(9, 15, 1.4, '#c8ffb0') + C(15, 12, 1, '#c8ffb0'),
-  'hack-drone': P('M3 12.5c0-2 4-3.5 9-3.5s9 1.5 9 3.5-4 3.5-9 3.5-9-1.5-9-3.5z', '#8a94a6') + P('M7.5 9.5a4.5 4.5 0 0 1 9 0z', '#3ff2ff') + C(7, 13, 1, '#ff3b3b') + C(12, 13.8, 1, '#ff3b3b') + C(17, 13, 1, '#ff3b3b'),
-  'concrete-barrier': R(2, 6, 9, 6, '#b8b2a6') + R(13, 6, 9, 6, '#a8a294') + R(2, 13, 5, 6, '#a8a294') + R(8, 13, 9, 6, '#b8b2a6') + R(18, 13, 4, 6, '#a8a294'),
-  'siphon-beam': R(6, 4, 12, 18, '#3a3f4a', 2) + R(10, 2, 4, 2.5, '#3a3f4a') + R(8, 13, 8, 7, '#5fe07a') + R(8, 6, 8, 6, '#20262f'),
-  'parachute-trap': P('M2 11a10 9 0 0 1 20 0c-1.5-1-3-1-4 0-1.5-1-3-1-4 0-1-1-3-1-4 0-1-1-2.5-1-4 0-1.5-1-3-1-4 0z', '#ff4f8b') + S('M3 11l9 9M21 11l-9 9M12 11v9', 1.2) + R(10, 19, 4, 3, '#e8edf6'),
-  'spring-board': S('M4 6l16 2.5L4 11l16 2.5L4 16l16 2.5', 2.6).split('currentColor').join('#ffd23f') + R(2, 19, 20, 3, '#8a94a6', 1),
+  'frost-cannon': S('M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5', 2.3).split('currentColor').join('#67e8f9'),
+  'piston-ram': R(2, 9, 9, 6, '#8a94a6', 1) + R(11, 10.5, 6, 3, '#c8d0dc') + R(17, 6, 5, 12, '#f97316', 1),
+  'mud-splat': P('M12 4c1.5 0 2 2 3 2.5s3-1 4 .5-1 2.5-.5 3.5 3 1 2.5 3-3 1-3.5 2.5 1 3.5-.5 4.5-3-1-4.5-1-2.5 2.5-4 1.5 0-2.5-1.5-3.5-3.5.5-4-1 2-2.5 1.5-3.5-2.5-1.5-1.5-3 2.5 0 3.5-1-1-3 .5-4 2.5.5 3.5-1z', '#6366f1'),
+  'glider-booster': P('M12 9L1 14l3 1 8-3 8 3 3-1z', '#38bdf8') + P('M10.5 5h3l1 9h-5z', '#e8edf6') + P('M10.5 14h3l-1.5 6z', '#f43f5e'),
+  'double-pod': R(2, 8, 11, 11, '#ec4899', 2) + R(11, 4, 11, 11, '#38bdf8', 2) + R(15.5, 4, 2, 11, DK),
+  'slime-slick': P('M2 18c2-4 5-3 7-6s3-6 5-6 1 4 3 6 5 2 5 6-5 3-10 3-12 1-10-3z', '#14b8a6') + C(9, 15, 1.4, '#99f6e4') + C(15, 12, 1, '#99f6e4'),
+  'hack-drone': P('M3 12.5c0-2 4-3.5 9-3.5s9 1.5 9 3.5-4 3.5-9 3.5-9-1.5-9-3.5z', '#8a94a6') + P('M7.5 9.5a4.5 4.5 0 0 1 9 0z', '#38bdf8') + C(7, 13, 1, '#f43f5e') + C(12, 13.8, 1, '#f43f5e') + C(17, 13, 1, '#f43f5e'),
+  'concrete-barrier': R(2, 6, 9, 6, '#94a3b8') + R(13, 6, 9, 6, '#64748b') + R(2, 13, 5, 6, '#64748b') + R(8, 13, 9, 6, '#94a3b8') + R(18, 13, 4, 6, '#64748b'),
+  'siphon-beam': R(6, 4, 12, 18, '#3a3f4a', 2) + R(10, 2, 4, 2.5, '#3a3f4a') + R(8, 13, 8, 7, '#10b981') + R(8, 6, 8, 6, '#20262f'),
+  'parachute-trap': P('M2 11a10 9 0 0 1 20 0c-1.5-1-3-1-4 0-1.5-1-3-1-4 0-1-1-3-1-4 0-1-1-2.5-1-4 0-1.5-1-3-1-4 0z', '#ec4899') + S('M3 11l9 9M21 11l-9 9M12 11v9', 1.2) + R(10, 19, 4, 3, '#e8edf6'),
+  'spring-board': S('M4 6l16 2.5L4 11l16 2.5L4 16l16 2.5', 2.6).split('currentColor').join('#38bdf8') + R(2, 19, 20, 3, '#8a94a6', 1),
   'web-launcher': S('M12 2v20M2 12h20M5 5l14 14M19 5L5 19', 1.3) + S('M12 6.5l4 1.5 1.5 4-1.5 4-4 1.5-4-1.5-1.5-4 1.5-4zM12 3.5l6 2.5 2.5 6-2.5 6-6 2.5-6-2.5-2.5-6 2.5-6z', 1.3),
   'phase-shift': P('M12 2a8 8 0 0 1 8 8v12l-2.7-2-2.6 2-2.7-2-2.7 2-2.6-2L4 22V10a8 8 0 0 1 8-8z', '#e8edf6') + C(9, 10, 1.6, '#16213c') + C(15, 10, 1.6, '#16213c'),
-  'tick-tock-bomb': C(11, 14, 7.5, '#3a3f4a') + R(12.5, 4, 3, 4, '#3a3f4a') + P('M15 4c1-2.5 3.5-2 4-1', 'none') + S('M15 4c1-2.5 3.5-2 4.5-1', 1.6).replace('currentColor', '#ffb21f') + C(19.8, 2.6, 1.4, '#ff5f1f') + C(11, 14, 4.2, '#e8edf6') + S('M11 14v-2.6M11 14l1.8 1.2', 1.5).split('currentColor').join('#16213c'),
-  'inferno-line': P('M4 21c-2-3 0-6 2-8 0 2 1 3 2 3-1-4 2-7 4-10 0 3 2 5 3 6 0-1 1-2 2-3 1 3 3 5 3 8z', '#ff5a1a') + P('M8 21c-1-2 0-4 1.5-5 0 1.5 1 2 1.5 2-.5-2.5 1-4.5 2.5-6 0 2 1.5 3.5 2 4.5.5-.5 1-1 1.5-2 .5 2 1.5 4 1 6.5z', '#ffd23f'),
+  'tick-tock-bomb': C(11, 14, 7.5, '#3a3f4a') + R(12.5, 4, 3, 4, '#3a3f4a') + P('M15 4c1-2.5 3.5-2 4-1', 'none') + S('M15 4c1-2.5 3.5-2 4.5-1', 1.6).replace('currentColor', '#f97316') + C(19.8, 2.6, 1.4, '#f43f5e') + C(11, 14, 4.2, '#e8edf6') + S('M11 14v-2.6M11 14l1.8 1.2', 1.5).split('currentColor').join('#16213c'),
+  'inferno-line': P('M4 21c-2-3 0-6 2-8 0 2 1 3 2 3-1-4 2-7 4-10 0 3 2 5 3 6 0-1 1-2 2-3 1 3 3 5 3 8z', '#f43f5e') + P('M8 21c-1-2 0-4 1.5-5 0 1.5 1 2 1.5 2-.5-2.5 1-4.5 2.5-6 0 2 1.5 3.5 2 4.5.5-.5 1-1 1.5-2 .5 2 1.5 4 1 6.5z', '#38bdf8'),
 };
 
 /** Inline SVG icon (24×24, currentColor). */
@@ -101,10 +101,13 @@ export function icon(name: string, cls = ''): string {
 
 // ---------- flags ----------
 
-/** Regional-indicator emoji flag ("🇩🇿") → ISO code ("DZ"). */
-export function isoOf(emojiFlag: string): string {
-  const cps = Array.from(emojiFlag).map((c) => c.codePointAt(0)! - 0x1f1e6 + 65);
-  return cps.length === 2 && cps.every((c) => c >= 65 && c <= 90) ? String.fromCharCode(...cps) : '';
+/** Resolves either a 2-letter ISO code ("DZ") or legacy regional indicator into uppercase ISO ("DZ"). */
+export function isoOf(val: string): string {
+  if (!val) return 'EU';
+  const trimmed = val.trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(trimmed)) return trimmed;
+  const cps = Array.from(val).map((c) => (c.codePointAt(0) ?? 0) - 0x1f1e6 + 65);
+  return cps.length === 2 && cps.every((c) => c >= 65 && c <= 90) ? String.fromCharCode(...cps) : 'EU';
 }
 
 const hb = (cols: string[]) => cols.map((c, i) => R(0, (i * 20) / cols.length, 30, 20 / cols.length + 0.05, c)).join('');
@@ -121,37 +124,45 @@ const FLAGS: Record<string, string> = {
   CA: R(0, 0, 30, 20, '#fff') + R(0, 0, 7.5, 20, '#d52b1e') + R(22.5, 0, 7.5, 20, '#d52b1e') + P('M15 4l1.2 2.4 1.6-.6-.4 3.4 2-1.6.6 1.6 2-.4-1 2.2 1 .8-4 2.6.4 1.4-3-.4V18h-.8v-2.8l-3 .4.4-1.4-4-2.6 1-.8-1-2.2 2 .4.6-1.6 2 1.6-.4-3.4 1.6.6z', '#d52b1e'),
   GB: unionJack(30, 20),
   MA: R(0, 0, 30, 20, '#c1272d') + `<polygon points="15,5.2 16.5,9.6 21,9.6 17.3,12.3 18.7,16.6 15,13.9 11.3,16.6 12.7,12.3 9,9.6 13.5,9.6" fill="none" stroke="#006233" stroke-width="1"/>`,
-  DE: hb(['#000', '#dd0000', '#ffce00']),
+  DE: hb(['#000', '#dd0000', '#f97316']),
   CR: R(0, 0, 30, 20, '#002b7f') + R(0, 3.33, 30, 13.33, '#fff') + R(0, 6.67, 30, 6.67, '#ce1126'),
   AU: R(0, 0, 30, 20, '#012169') + `<g>${unionJack(15, 10)}</g>` + star(7.5, 15, 2.4, '#fff') + star(22.5, 4.5, 1.3, '#fff') + star(19.5, 9, 1.3, '#fff') + star(25.5, 8, 1.3, '#fff') + star(22.5, 16, 1.4, '#fff'),
-  ZA: R(0, 0, 30, 10, '#de3831') + R(0, 10, 30, 10, '#002395') + P('M0 0l12 10L0 20z', '#fff') + P('M0 2.5l9.5 7.5L0 17.5z', '#ffb612') + P('M0 4l8 6-8 6z', '#000') + `<path d="M0 0l12 10L0 20M12 10h18" stroke="#fff" stroke-width="6" fill="none"/><path d="M0 0l12 10L0 20M12 10h18" stroke="#007a4d" stroke-width="3.6" fill="none"/>` + P('M0 4l8 6-8 6z', '#000'),
-  MN: vb(['#c4272f', '#015197', '#c4272f']) + R(3.6, 4, 2.8, 2.4, '#f9cf02') + C(5, 9, 1.4, '#f9cf02') + R(3.6, 11, 2.8, 5, '#f9cf02'),
+  ZA: R(0, 0, 30, 10, '#de3831') + R(0, 10, 30, 10, '#002395') + P('M0 0l12 10L0 20z', '#fff') + P('M0 2.5l9.5 7.5L0 17.5z', '#007a4d') + P('M0 4l8 6-8 6z', '#000') + `<path d="M0 0l12 10L0 20M12 10h18" stroke="#fff" stroke-width="6" fill="none"/><path d="M0 0l12 10L0 20M12 10h18" stroke="#007a4d" stroke-width="3.6" fill="none"/>` + P('M0 4l8 6-8 6z', '#000'),
+  MN: vb(['#c4272f', '#015197', '#c4272f']) + R(3.6, 4, 2.8, 2.4, '#f8fafc') + C(5, 9, 1.4, '#f8fafc') + R(3.6, 11, 2.8, 5, '#f8fafc'),
   SA: R(0, 0, 30, 20, '#006c35') + P('M7 7.5c2 1 4-1 6 0s4-1 6 0 3-.6 4 0M7 10c2 1 4-1 6 0s4-1 6 0 3-.6 4 0', 'none') + `<path d="M7 7.5c2 1 4-1 6 0s4-1 6 0 3-.6 4 0M7 10c2 1 4-1 6 0s4-1 6 0 3-.6 4 0" stroke="#fff" stroke-width="1" fill="none"/>` + R(8, 13.5, 14, 0.9, '#fff') + P('M22 13l2 1-2 1z', '#fff'),
-  ET: hb(['#078930', '#fcdd09', '#da121a']) + C(15, 10, 4.2, '#0f47af') + star(15, 10.2, 3, '#fcdd09'),
+  ET: hb(['#078930', '#38bdf8', '#da121a']) + C(15, 10, 4.2, '#0f47af') + star(15, 10.2, 3, '#f8fafc'),
   MX: vb(['#006847', '#fff', '#ce1126']) + C(15, 10, 2.8, '#8a5a2a') + P('M13 12h4l-2 2z', '#006847'),
-  BR: R(0, 0, 30, 20, '#009c3b') + P('M15 2.5L27 10 15 17.5 3 10z', '#ffdf00') + C(15, 10, 4.6, '#002776') + `<path d="M10.6 9.2c3-1 6-1 8.8.6" stroke="#fff" stroke-width="0.9" fill="none"/>`,
-  CN: R(0, 0, 30, 20, '#de2910') + star(5.5, 5.5, 3, '#ffde00') + star(10.5, 2.5, 1, '#ffde00') + star(12.5, 4.8, 1, '#ffde00') + star(12.5, 7.8, 1, '#ffde00') + star(10.5, 10, 1, '#ffde00'),
+  BR: R(0, 0, 30, 20, '#009c3b') + P('M15 2.5L27 10 15 17.5 3 10z', '#38bdf8') + C(15, 10, 4.6, '#002776') + `<path d="M10.6 9.2c3-1 6-1 8.8.6" stroke="#fff" stroke-width="0.9" fill="none"/>`,
+  CN: R(0, 0, 30, 20, '#de2910') + star(5.5, 5.5, 3, '#f8fafc') + star(10.5, 2.5, 1, '#f8fafc') + star(12.5, 4.8, 1, '#f8fafc') + star(12.5, 7.8, 1, '#f8fafc') + star(10.5, 10, 1, '#f8fafc'),
   FR: vb(['#002395', '#fff', '#ed2939']),
   AE: hb(['#00732f', '#fff', '#000']) + R(0, 0, 8, 20, '#ff0000'),
   US: Array.from({ length: 13 }, (_, i) => R(0, (i * 20) / 13, 30, 20 / 13 + 0.05, i % 2 ? '#fff' : '#b22234')).join('') + R(0, 0, 12, 10.77, '#3c3b6e') +
     Array.from({ length: 20 }, (_, i) => C(1.5 + (i % 5) * 2.25 + (Math.floor(i / 5) % 2) * 1.1, 1.6 + Math.floor(i / 5) * 2.4, 0.45, '#fff')).join(''),
   IT: vb(['#009246', '#fff', '#ce2b37']),
   GR: Array.from({ length: 9 }, (_, i) => R(0, (i * 20) / 9, 30, 20 / 9 + 0.05, i % 2 ? '#fff' : '#0d5eaf')).join('') + R(0, 0, 11.1, 11.1, '#0d5eaf') + R(4.44, 0, 2.22, 11.1, '#fff') + R(0, 4.44, 11.1, 2.22, '#fff'),
-  ES: R(0, 0, 30, 20, '#aa151b') + R(0, 5, 30, 10, '#f1bf00') + R(7, 7.5, 3.4, 5, '#aa151b', 0.8),
-  EG: hb(['#ce1126', '#fff', '#000']) + P('M15 8.2l2 1.6-.6 2.4h-2.8l-.6-2.4z', '#c09300'),
-  EU: R(0, 0, 30, 20, '#003399') + Array.from({ length: 12 }, (_, i) => star(15 + Math.cos((i * Math.PI) / 6) * 6, 10 + Math.sin((i * Math.PI) / 6) * 6, 1.1, '#ffcc00')).join(''),
+  ES: R(0, 0, 30, 20, '#aa151b') + R(0, 5, 30, 10, '#f97316') + R(7, 7.5, 3.4, 5, '#aa151b', 0.8),
+  EG: hb(['#ce1126', '#fff', '#000']) + P('M15 8.2l2 1.6-.6 2.4h-2.8l-.6-2.4z', '#94a3b8'),
+  MC: hb(['#ce1126', '#ffffff']),
+  NO: R(0, 0, 30, 20, '#ba0c2f') + R(8, 0, 5, 20, '#fff') + R(0, 7.5, 30, 5, '#fff') + R(9.25, 0, 2.5, 20, '#00205b') + R(0, 8.75, 30, 2.5, '#00205b'),
+  TR: R(0, 0, 30, 20, '#e30a17') + C(12, 10, 5, '#fff') + C(13.5, 10, 4, '#e30a17') + star(18, 10, 2.2, '#fff', 0),
+  IN: hb(['#ff671f', '#ffffff', '#046a38']) + C(15, 10, 2.6, '#06038d'),
+  KR: R(0, 0, 30, 20, '#fff') + C(15, 10, 4.8, '#cd2e3a') + P('M10.2 10a4.8 4.8 0 0 0 9.6 0 2.4 2.4 0 0 1-4.8 0 2.4 2.4 0 0 0-4.8 0z', '#0047a0'),
+  SG: hb(['#ef3340', '#ffffff']) + C(6.5, 5.2, 3.2, '#fff') + C(7.7, 5.2, 2.8, '#ef3340'),
+  AR: hb(['#74acdf', '#ffffff', '#74acdf']) + C(15, 10, 2.2, '#38bdf8'),
+  NZ: R(0, 0, 30, 20, '#00247d') + `<g>${unionJack(15, 10)}</g>` + star(22.5, 4.5, 1.4, '#cc142b') + star(19.5, 9, 1.4, '#cc142b') + star(25.5, 8.5, 1.4, '#cc142b') + star(22.5, 15.5, 1.5, '#cc142b'),
+  EU: R(0, 0, 30, 20, '#003399') + Array.from({ length: 12 }, (_, i) => star(15 + Math.cos((i * Math.PI) / 6) * 6, 10 + Math.sin((i * Math.PI) / 6) * 6, 1.1, '#38bdf8')).join(''),
 };
 
-/** A country flag as a small 3:2 SVG chip (takes the roster/track emoji flag). */
-export function flag(emojiFlag: string, cls = ''): string {
-  const code = isoOf(emojiFlag);
+/** A country flag as a small 3:2 SVG chip (takes ISO code or flag). */
+export function flag(codeOrFlag: string, cls = ''): string {
+  const code = isoOf(codeOrFlag);
   const body = FLAGS[code] ?? R(0, 0, 30, 20, '#8a94a6');
   return `<svg class="fl ${cls}" viewBox="0 0 30 20" aria-hidden="true"><clipPath id="fc-${code}"><rect width="30" height="20" rx="2"/></clipPath><g clip-path="url(#fc-${code})">${body}</g></svg>`;
 }
 
 /** Standalone flag SVG document (for drawing into canvases, e.g. car liveries). */
-export function flagSvg(emojiFlag: string): string {
-  const body = FLAGS[isoOf(emojiFlag)] ?? R(0, 0, 30, 20, '#8a94a6');
+export function flagSvg(codeOrFlag: string): string {
+  const body = FLAGS[isoOf(codeOrFlag)] ?? R(0, 0, 30, 20, '#8a94a6');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20" width="300" height="200">${body}</svg>`;
 }
 

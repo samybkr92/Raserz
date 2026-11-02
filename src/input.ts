@@ -1,11 +1,98 @@
 import type { Controls } from './game/kart';
 
-export type NavAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'pause' | 'tabL' | 'tabR';
+export type NavAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'pause' | 'tabL' | 'tabR' | 'camera';
 export type InputMode = 'keyboard' | 'gamepad' | 'touch';
+export type PadBrand = 'ps' | 'xbox' | 'switch';
 
-/** Keyboard + gamepad + touch merged into one Controls value, plus menu navigation events. */
+export interface PadLabels {
+  brandName: string;
+  confirm: string;
+  back: string;
+  pod: string;
+  ult: string;
+  nitro: string;
+  drift: string;
+  throttle: string;
+  brake: string;
+  cam: string;
+  pause: string;
+  tabL: string;
+  tabR: string;
+}
+
+export function padLabels(brand: PadBrand = 'xbox'): PadLabels {
+  if (brand === 'ps') {
+    return {
+      brandName: 'PlayStation DualSense / DualShock',
+      confirm: 'CROSS',
+      back: 'CIRCLE',
+      pod: 'SQUARE',
+      ult: 'TRIANGLE',
+      nitro: 'L1',
+      drift: 'R1',
+      throttle: 'R2',
+      brake: 'L2',
+      cam: 'R3 / TOUCH',
+      pause: 'OPTIONS',
+      tabL: 'L1',
+      tabR: 'R1',
+    };
+  }
+  if (brand === 'switch') {
+    return {
+      brandName: 'Nintendo Switch Pro Controller',
+      confirm: 'B',
+      back: 'A',
+      pod: 'Y',
+      ult: 'X',
+      nitro: 'L',
+      drift: 'R',
+      throttle: 'ZR',
+      brake: 'ZL',
+      cam: 'R-STICK',
+      pause: 'PLUS',
+      tabL: 'L',
+      tabR: 'R',
+    };
+  }
+  return {
+    brandName: 'Xbox Wireless / Console Controller',
+    confirm: 'A',
+    back: 'B',
+    pod: 'X',
+    ult: 'Y',
+    nitro: 'LB',
+    drift: 'RB',
+    throttle: 'RT',
+    brake: 'LT',
+    cam: 'R3 / VIEW',
+    pause: 'MENU',
+    tabL: 'LB',
+    tabR: 'RB',
+  };
+}
+
+function detectPadBrand(id: string): PadBrand {
+  const s = id.toLowerCase();
+  if (s.includes('054c') || s.includes('playstation') || s.includes('dualsense') || s.includes('dualshock') || s.includes('wireless controller')) {
+    return 'ps';
+  }
+  if (s.includes('057e') || s.includes('nintendo') || s.includes('switch') || s.includes('pro controller')) {
+    return 'switch';
+  }
+  return 'xbox';
+}
+
+/** Keyboard + Console Gamepad + Touch merged into one Controls value, plus menu navigation & haptic rumble. */
 export class Input {
   mode: InputMode = 'keyboard';
+  padConnected = false;
+  padName = '';
+  padBrand: PadBrand = 'xbox';
+  vibrationEnabled = true;
+  /** Normalized Right-Stick vector (-1..1) for 3D Showroom camera orbit/zoom. */
+  rightStick = { x: 0, y: 0 };
+
   private keys = new Set<string>();
   /** Keys pressed since the last poll — a tap shorter than one frame still counts. */
   private tapped = new Set<string>();
@@ -14,6 +101,7 @@ export class Input {
   private repeat = 0;
   private prevDir: NavAction | null = null;
   private listeners: ((a: NavAction) => void)[] = [];
+  private modeListeners: ((m: InputMode) => void)[] = [];
   private touch = { steer: 0, drift: false, item: false, ult: false, nitro: false, brake: false, active: false };
   private touchTap = { item: false, ult: false, nitro: false };
   private steerId: number | null = null;
@@ -23,6 +111,7 @@ export class Input {
   private tiltZero = 0;
   private tiltBound = false;
   private steerOrigin = 0;
+  private lastRumbleAt = 0;
 
   constructor(private readonly touchRoot: HTMLElement) {
     window.addEventListener('keydown', (e) => {
@@ -46,16 +135,70 @@ export class Input {
     window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('touchstart', () => this.setMode('touch'), { passive: true });
     window.addEventListener('mousedown', () => { if (this.mode === 'touch') return; this.setMode('keyboard'); });
+
+    window.addEventListener('gamepadconnected', (e: GamepadEvent) => {
+      this.padConnected = true;
+      this.padName = e.gamepad.id || 'Console Controller';
+      this.padBrand = detectPadBrand(this.padName);
+      this.setMode('gamepad');
+      this.rumble(0.35, 0.5, 120);
+    });
+    window.addEventListener('gamepaddisconnected', () => {
+      const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+      this.padConnected = pads.length > 0;
+      if (!this.padConnected && this.mode === 'gamepad') {
+        this.setMode('keyboard');
+      }
+    });
+
     this.bindTouch();
   }
 
   onNav(fn: (a: NavAction) => void): void { this.listeners.push(fn); }
+  onModeChange(fn: (m: InputMode) => void): void { this.modeListeners.push(fn); }
   private emit(a: NavAction): void { for (const fn of this.listeners) fn(a); }
+
+  get labels(): PadLabels {
+    return padLabels(this.padBrand);
+  }
 
   private setMode(m: InputMode): void {
     if (this.mode === m) return;
     this.mode = m;
     document.body.dataset.input = m;
+    for (const fn of this.modeListeners) fn(m);
+  }
+
+  /** Trigger dual-motor console controller haptic vibration if supported and enabled. */
+  rumble(strongMagnitude = 0.5, weakMagnitude = 0.5, durationMs = 120): void {
+    if (!this.vibrationEnabled) return;
+    const now = performance.now();
+    if (now - this.lastRumbleAt < 45) return;
+    this.lastRumbleAt = now;
+    try {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const pad of pads) {
+        if (!pad) continue;
+        const actuator = (pad as Gamepad & {
+          vibrationActuator?: {
+            playEffect?: (
+              type: string,
+              params: { startDelay: number; duration: number; weakMagnitude: number; strongMagnitude: number },
+            ) => Promise<unknown>;
+          };
+        }).vibrationActuator;
+        if (actuator?.playEffect) {
+          void actuator.playEffect('dual-rumble', {
+            startDelay: 0,
+            duration: durationMs,
+            weakMagnitude: Math.max(0, Math.min(1, weakMagnitude)),
+            strongMagnitude: Math.max(0, Math.min(1, strongMagnitude)),
+          });
+        }
+      }
+    } catch {
+      // Ignore browser haptic permission/actuator errors
+    }
   }
 
   private bindTouch(): void {
@@ -140,22 +283,46 @@ export class Input {
     const quick = { nitro: (this.tapped.has('shift') || this.tapped.has('n')) && !(k.has('shift') || k.has('n')), item: (this.tapped.has('e') || this.tapped.has('f')) && !(k.has('e') || k.has('f')), ult: (this.tapped.has('q') || this.tapped.has('r')) && !(k.has('q') || k.has('r')) };
     this.tapped.clear();
 
+    this.rightStick.x = 0;
+    this.rightStick.y = 0;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let anyPad = false;
     for (const pad of pads) {
       if (!pad) continue;
+      anyPad = true;
+      if (!this.padConnected || this.padName !== pad.id) {
+        this.padConnected = true;
+        this.padName = pad.id || 'Console Controller';
+        this.padBrand = detectPadBrand(this.padName);
+      }
       const b = (i: number) => !!pad.buttons[i]?.pressed;
       const v = (i: number) => pad.buttons[i]?.value ?? 0;
       const ax = pad.axes[0] ?? 0;
-      if (pad.buttons.some((x) => x.pressed) || Math.abs(ax) > 0.3) this.setMode('gamepad');
-      // Standard mapping: A0 B1 X2 Y3 LB4 RB5 LT6 RT7 Back8 Start9 D-pad 12-15.
-      steer += (Math.abs(ax) > 0.15 ? (ax - Math.sign(ax) * 0.15) / 0.85 : 0) + (b(15) ? 1 : 0) - (b(14) ? 1 : 0);
+      const rx = pad.axes[2] ?? 0;
+      const ry = pad.axes[3] ?? 0;
+      if (Math.abs(rx) > 0.16) this.rightStick.x = (rx - Math.sign(rx) * 0.16) / 0.84;
+      if (Math.abs(ry) > 0.16) this.rightStick.y = (ry - Math.sign(ry) * 0.16) / 0.84;
+      if (pad.buttons.some((x) => x.pressed) || Math.abs(ax) > 0.22 || Math.abs(rx) > 0.22 || Math.abs(ry) > 0.22) {
+        this.setMode('gamepad');
+      }
+      // Progressive steering curve with 0.12 deadzone for precision console thumbsticks
+      const stickSteer = Math.abs(ax) > 0.12
+        ? Math.sign(ax) * Math.pow((Math.abs(ax) - 0.12) / 0.88, 1.28)
+        : 0;
+      steer += stickSteer + (b(15) ? 1 : 0) - (b(14) ? 1 : 0);
+      // Analog RT/R2 (button 7) or Cross/A (button 0) for throttle; LT/L2 (button 6) or Circle/B (button 1) for brake
       throttle += Math.max(v(7), b(0) ? 1 : 0) - Math.max(v(6), b(1) ? 1 : 0);
+      // RB/R1 (button 5) or handbrake triggers drift
       if (b(5)) drift = true;
-      if (b(4)) nitro = true;
+      // LB/L1 (button 4) or L3 (button 10) triggers Nitro
+      if (b(4) || b(10)) nitro = true;
+      // X / Square (button 2) fires Pod
       if (b(2)) item = true;
+      // Y / Triangle (button 3) fires Ultimate
       if (b(3)) ult = true;
       this.padNav(pad, dt);
     }
+    this.padConnected = anyPad;
     if (this.touch.active) {
       steer += this.steerMode === 'tilt' ? this.tiltSteer() : this.touch.steer;
       throttle += this.touch.brake ? -1 : 1;
@@ -179,16 +346,17 @@ export class Input {
     if (edge(0)) this.emit('confirm');
     if (edge(1)) this.emit('back');
     if (edge(9)) this.emit('pause');
+    if (edge(8) || edge(11)) this.emit('camera');
     if (edge(4)) this.emit('tabL');
     if (edge(5)) this.emit('tabR');
     const ax = pad.axes[0] ?? 0, ay = pad.axes[1] ?? 0;
     let dir: NavAction | null = null;
-    if (p[12] || ay < -0.6) dir = 'up';
-    else if (p[13] || ay > 0.6) dir = 'down';
-    else if (p[14] || ax < -0.6) dir = 'left';
-    else if (p[15] || ax > 0.6) dir = 'right';
-    if (dir !== this.prevDir) { if (dir) this.emit(dir); this.repeat = 0.4; }
-    else if (dir) { this.repeat -= dt; if (this.repeat <= 0) { this.emit(dir); this.repeat = 0.15; } }
+    if (p[12] || ay < -0.55) dir = 'up';
+    else if (p[13] || ay > 0.55) dir = 'down';
+    else if (p[14] || ax < -0.55) dir = 'left';
+    else if (p[15] || ax > 0.55) dir = 'right';
+    if (dir !== this.prevDir) { if (dir) this.emit(dir); this.repeat = 0.36; }
+    else if (dir) { this.repeat -= dt; if (this.repeat <= 0) { this.emit(dir); this.repeat = 0.14; } }
     this.prevDir = dir;
     this.prevPad = p;
   }

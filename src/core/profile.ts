@@ -14,7 +14,7 @@ export interface CarState {
   cls: PowerClass;
   /** Upgrade levels per class (engine swaps keep each class's own tuning). */
   levels: Record<number, Levels>;
-  cosmetics: Record<CosmeticSlot, string>;
+  cosmetics: Record<CosmeticSlot, string> & { paintColor?: string };
 }
 
 export interface Trophies {
@@ -55,7 +55,7 @@ export interface Profile {
   campaign: { cleared: Record<number, number>; bosses: number[]; samyBeaten: boolean };
   trophies: Trophies;
   stats: Stats;
-  settings: { quality: 'auto' | 'low' | 'medium' | 'high'; muted: boolean; name?: string; steer?: 'drag' | 'tilt' };
+  settings: { quality: 'auto' | 'low' | 'medium' | 'high' | 'ultra'; muted: boolean; name?: string; steer?: 'drag' | 'tilt' };
   /** Active tournament snapshot (resumable). */
   tournament: unknown | null;
 }
@@ -83,7 +83,7 @@ export function newProfile(): Profile {
     campaign: { cleared: {}, bosses: [], samyBeaten: false },
     trophies: { badges: [], cups: [], intercontinental: false, worldCup: false, leagues: [], chronoRelic: false },
     stats: { races: 0, wins: 0, podiums: 0, coinsEarned: 0, hits: 0, ultimates: 0, busts: 0, bestLaps: {} },
-    settings: { quality: 'auto', muted: false },
+    settings: { quality: 'ultra', muted: false },
     tournament: null,
   };
 }
@@ -95,7 +95,13 @@ export function loadProfile(storage: Storage | null = safeStorage()): Profile {
     const raw = storage?.getItem(KEY);
     if (raw) {
       const p = JSON.parse(raw) as Profile;
-      if (p.version === 3) return { ...newProfile(), ...p };
+      if (p.version === 3) {
+        const merged = { ...newProfile(), ...p };
+        if (!merged.settings.quality || merged.settings.quality === 'auto') {
+          merged.settings.quality = 'ultra';
+        }
+        return merged;
+      }
     }
   } catch { /* corrupted or unavailable */ }
   return newProfile();

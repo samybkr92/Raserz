@@ -1,5 +1,4 @@
-// Driver outfits (the garage's four skins): recolour a paddock person's clothes, keeping the fabric detail.
-// Paddock people (tools/blender/people.py) name their materials <driver>_<asset>: tops, bottoms and shoes.
+// Driver outfits (the garage's four skins): recolour a paddock person's clothes with realistic fabric sheen.
 import * as THREE from 'three';
 
 const BODY = /_(skin|hair|eyes|eyebrows|eyelashes|teeth|tongue)$/;
@@ -8,15 +7,14 @@ const BOTTOMS = /(trousers|jeans|pants|shorts|skirt)/;
 
 /** Outfit n (1..3) as [top, bottom] colours; outfit 0 is the person's own clothes. */
 export function outfitColours(n: number, paint: number): [number, number] | null {
-  if (n === 1) return [0x1c1d21, 0x3a3e46]; // Street: black tee, grey denim
-  if (n === 2) return [0x18224a, 0x0e1020]; // Midnight: navy on black
-  if (n === 3) return [0xf4f4f0, paint]; // Signature: white over the driver's colour
+  if (n === 1) return [0x181a20, 0x353a44]; // Street: carbon black tee, slate denim
+  if (n === 2) return [0x142048, 0x0c0e1c]; // Midnight: deep navy over obsidian
+  if (n === 3) return [0xf4f5f8, paint];    // Signature: crisp white team top over driver livery
   return null;
 }
 
 const meanLum = new WeakMap<object, number>();
 
-/** Average luminance of a texture (8 x 8 sample), so a tinted fabric keeps its weave but takes the new colour. */
 function lumOf(tex: THREE.Texture): number {
   const img = tex.image as CanvasImageSource & { width: number; height: number };
   const hit = meanLum.get(img);
@@ -31,14 +29,27 @@ function lumOf(tex: THREE.Texture): number {
     let sum = 0;
     for (let i = 0; i < d.length; i += 4) sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
     lum = Math.max(0.04, sum / 64);
-  } catch { /* image not readable: keep the default */ }
+  } catch { /* image not readable: keep default */ }
   meanLum.set(img, lum);
   return lum;
 }
 
-function dyed(src: THREE.MeshStandardMaterial, colour: number): THREE.MeshStandardMaterial {
-  const mat = src.clone();
-  mat.color.setHex(colour);
+function dyed(src: THREE.MeshStandardMaterial, colour: number): THREE.MeshPhysicalMaterial {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: colour,
+    map: src.map,
+    normalMap: src.normalMap,
+    roughnessMap: src.roughnessMap,
+    roughness: 0.58,
+    metalness: 0.04,
+    sheen: 0.72,
+    sheenRoughness: 0.44,
+    sheenColor: new THREE.Color(colour).lerp(new THREE.Color(0xffffff), 0.45),
+    envMapIntensity: 0.95,
+    side: src.side,
+    vertexColors: src.vertexColors,
+  });
+  mat.name = src.name;
   if (mat.map) {
     const ref = lumOf(mat.map);
     mat.onBeforeCompile = (shader) => {
@@ -49,7 +60,7 @@ function dyed(src: THREE.MeshStandardMaterial, colour: number): THREE.MeshStanda
         diffuseColor.a *= texel.a;
       #endif`);
     };
-    mat.customProgramCacheKey = () => `outfit${ref.toFixed(4)}`;
+    mat.customProgramCacheKey = () => `outfit-pbr-${ref.toFixed(4)}`;
   }
   return mat;
 }
@@ -62,7 +73,10 @@ export function dressOutfit(root: THREE.Object3D, n: number, paint: number): voi
     if (!m.isSkinnedMesh) return;
     const orig = (m.userData.ownMaterial ??= m.material) as THREE.MeshStandardMaterial;
     const name = orig.name ?? '';
-    if (!cols || BODY.test(name) || SHOES.test(name)) { m.material = orig; return; }
+    if (!cols || BODY.test(name) || SHOES.test(name)) {
+      m.material = orig;
+      return;
+    }
     m.material = dyed(orig, BOTTOMS.test(name) ? cols[1] : cols[0]);
   });
 }

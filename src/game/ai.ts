@@ -32,54 +32,61 @@ export class AIDriver {
     const c: Controls = { throttle: 1, steer: 0, drift: false, nitro: false, item: false, ult: false };
     if (k.busted) return c;
 
-    // Rubber banding toward the player keeps the pack together (light in boss races).
+    // Medium difficulty rubber-banding: keeps the pack competitive without outrunning the player's car.
     const player = race.player;
     const gap = player.raceDist - k.raceDist;
     const boss = race.cfg.format === 'boss';
-    const diff = boss ? 1 : 1 + (race.cfg.difficulty ?? 0) * 0.03;
-    k.data.band = THREE.MathUtils.clamp(1 + gap * (boss ? 0.0003 : 0.0009), boss ? 0.95 : 0.92, boss ? 1.02 : 1.1) * diff;
+    const diff = boss ? 0.96 : 0.92 + (race.cfg.difficulty ?? 0.35) * 0.04;
+    k.data.band = THREE.MathUtils.clamp(1 + gap * (boss ? 0.00045 : 0.0007), 0.86, boss ? 1.01 : 1.02) * diff;
 
-    // Look ahead along the racing line, dodging hazards.
-    const look = 10 + Math.max(k.speed, 0) * 0.5;
+    // Look ahead along the racing line, with individual multi-lane spacing and active overtaking.
+    const look = 11 + Math.max(k.speed, 0) * 0.44;
     const s = k.hit.s + look;
     const idx = t.indexAt(s);
-    let lane = t.line[idx] + Math.sin(this.seed * 1.7 + race.time * 0.13) * 1.2;
+    const personalLane = ((this.seed % 5) - 2) * 0.85 + Math.sin(this.seed * 1.7 + race.time * 0.18) * 0.75;
+    let lane = t.line[idx] + personalLane;
+    // Active overtaking: pull out of the car ahead's wake to pass cleanly instead of ramming
+    const carAhead = race.ahead(k, 18);
+    if (carAhead) {
+      const sidePass = carAhead.hit.lateral > 0 ? -1 : 1;
+      lane = carAhead.hit.lateral + sidePass * 3.1;
+    }
     for (const e of race.entities) {
       if (e.dead || !['mine', 'slick', 'spikes', 'barrier', 'spring', 'trail', 'well', 'container'].includes(e.kind) || e.owner === k) continue;
       const h = t.query(e.pos.x, e.pos.z, e.hint);
       const ds = t.deltaS(k.hit.s, h.s);
-      if (ds > 4 && ds < look + 25 && Math.abs(h.lateral - lane) < e.radius + 2.5) {
-        lane = h.lateral + (h.lateral > 0 ? -1 : 1) * (e.radius + 3.5);
+      if (ds > 3 && ds < look + 28 && Math.abs(h.lateral - lane) < e.radius + 2.4) {
+        lane = h.lateral + (h.lateral > 0 ? -1 : 1) * (e.radius + 3.2);
       }
     }
-    const half = t.halfWidthAt(idx) - 1.5;
+    const half = t.halfWidthAt(idx) - 1.3;
     lane = THREE.MathUtils.clamp(lane, -half, half);
     if (k.has('blind')) lane += Math.sin(race.time * 3 + this.seed) * 4;
     const target = t.sample(s, lane, this.tmp);
     let d = Math.atan2(target.x - k.pos.x, target.z - k.pos.z) - k.heading;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
-    c.steer = THREE.MathUtils.clamp(-d * 2.6, -1, 1);
+    c.steer = THREE.MathUtils.clamp(-d * 2.9, -1, 1);
 
-    // Corner speed: lift/brake when faster than the track's safe speed ahead.
-    const safe = t.safeSpeed[t.indexAt(k.hit.s + 4)] * (k.isPlayer ? 1 : Number(k.data.band ?? 1)) * 1.05;
-    if (k.speed > safe + 3) c.throttle = -0.5;
-    else if (k.speed > safe) c.throttle = 0.2;
+    // Corner speed: brake for technical chicanes & hairpins; stay on throttle through sweepers.
+    const safe = t.safeSpeed[t.indexAt(k.hit.s + 6)] * (k.isPlayer ? 1 : Number(k.data.band ?? 1)) * 1.1;
+    if (k.speed > safe + 5.5) c.throttle = -0.35;
+    else if (k.speed > safe + 1.8) c.throttle = 0.55;
 
-    // Drift through real bends; release on over-rotation.
+    // Drift through real bends; release on over-rotation for drift boost exit.
     const corner = Math.abs(d);
     const bend = Math.abs(t.curvature[idx]);
-    if (!k.drifting && k.speed > 16 && (corner > 0.3 || (bend > 0.02 && corner > 0.15))) this.driftHold = 0.5 + corner;
+    if (!k.drifting && k.speed > 15 && (corner > 0.26 || (bend > 0.018 && corner > 0.14))) this.driftHold = 0.55 + corner;
     if (k.drifting) {
       this.driftHold -= dt;
       const over = Math.sign(c.steer) !== 0 && Math.sign(c.steer) !== k.driftDir && corner > 0.12;
       if (over) this.driftHold = 0;
-      c.drift = !over && (this.driftHold > 0 || (corner > 0.15 && k.driftLevel < 2));
-      c.steer = THREE.MathUtils.clamp(c.steer * 1.2, -1, 1);
+      c.drift = !over && (this.driftHold > 0 || (corner > 0.14 && k.driftLevel < 2));
+      c.steer = THREE.MathUtils.clamp(c.steer * 1.25, -1, 1);
     } else c.drift = this.driftHold > 0;
 
-    // Nitro on straights.
-    if (k.nitro >= 0.66 && bend < 0.006 && corner < 0.1 && k.boostTime <= 0) c.nitro = true;
+    // Nitro on straights and corner exits.
+    if (k.nitro >= 0.34 && bend < 0.009 && corner < 0.14 && k.boostTime <= 0) c.nitro = true;
 
     // Stuck recovery.
     const disabled = k.has('timestop') || k.has('zerog');
@@ -102,11 +109,11 @@ export class AIDriver {
     const behind = race.active.some((o) => o !== k && k.raceDist - o.raceDist > 0 && k.raceDist - o.raceDist < 20);
     const threatened = race.entities.some((e) => !e.dead && e.target === k && ['seeker', 'hackdrone', 'mud', 'web'].includes(e.kind));
     let use = false;
-    switch (pod.kind) {
+    switch (pod.kind as string) {
       case 'boost': use = Math.abs(k.steerVis) < 0.3 || pod.id === 'mag-tether' && !!ahead; break;
-      case 'seeker': case 'attack': use = !!ahead || pod.id === 'kinetic-wave' && race.near(k, 12).length > 0 || pod.id === 'piston-ram' && race.near(k, 7).length > 0; break;
+      case 'projectile': case 'melee': case 'seeker': case 'attack': use = !!ahead || pod.id === 'kinetic-wave' && race.near(k, 12).length > 0 || pod.id === 'piston-ram' && race.near(k, 7).length > 0; break;
       case 'hazard': use = behind || pod.id === 'gravity-well' && !!ahead; break;
-      case 'defense': use = threatened || k.place === 1 || pod.id === 'phase-shift'; break;
+      case 'shield': case 'defense': use = threatened || k.place === 1 || pod.id === 'phase-shift'; break;
       case 'global': use = k.place > 3; break;
       case 'utility': use = true; break;
     }

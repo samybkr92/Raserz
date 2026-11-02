@@ -85,10 +85,10 @@ function maqamEchahid(): THREE.Group {
 
 function crane(): THREE.Group {
   const g = new THREE.Group();
-  const yellow = mat(0xffb01f, { rough: 0.5, metal: 0.3 });
-  for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) g.add(mesh(new THREE.BoxGeometry(0.8, 26, 0.8), yellow, x, 13, z));
-  g.add(mesh(new THREE.BoxGeometry(8, 1.5, 8), yellow, 0, 26, 0));
-  const boom = mesh(new THREE.BoxGeometry(1.2, 1.2, 34), yellow, 0, 27.5, -10);
+  const steelCyan = mat(0x0284c7, { rough: 0.5, metal: 0.3 });
+  for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) g.add(mesh(new THREE.BoxGeometry(0.8, 26, 0.8), steelCyan, x, 13, z));
+  g.add(mesh(new THREE.BoxGeometry(8, 1.5, 8), steelCyan, 0, 26, 0));
+  const boom = mesh(new THREE.BoxGeometry(1.2, 1.2, 34), steelCyan, 0, 27.5, -10);
   g.add(boom);
   g.add(mesh(new THREE.BoxGeometry(4, 3, 4), mat(0x2b2b3a), 0, 28.5, 4));
   return g;
@@ -96,7 +96,7 @@ function crane(): THREE.Group {
 
 function containerStack(rand: Rand): THREE.Group {
   const g = new THREE.Group();
-  const colors = [0xd23b2b, 0x1f6bd9, 0x2fa84f, 0xffb01f, 0x8a3fd9, 0xe8e8e8];
+  const colors = [0xd23b2b, 0x1f6bd9, 0x2fa84f, 0x06b6d4, 0x8a3fd9, 0xe8e8e8];
   for (let x = 0; x < 3; x++) for (let y = 0; y < 1 + Math.floor(rand() * 3); y++) {
     g.add(mesh(new THREE.BoxGeometry(2.6, 2.6, 6), mat(colors[Math.floor(rand() * colors.length)], { rough: 0.6, metal: 0.2 }), x * 2.8, 1.3 + y * 2.6, 0));
   }
@@ -166,7 +166,7 @@ function pyramid(size: number): THREE.Mesh {
 function obelisk(h: number): THREE.Group {
   const g = new THREE.Group();
   g.add(mesh(new THREE.CylinderGeometry(0.9, 1.3, h, 4), mat(0xd8b070), 0, h / 2, 0));
-  g.add(mesh(new THREE.ConeGeometry(1.0, 2, 4), mat(0xffd23f, { metal: 0.6, rough: 0.3 }), 0, h + 1, 0));
+  g.add(mesh(new THREE.ConeGeometry(1.0, 2, 4), mat(0x38bdf8, { metal: 0.6, rough: 0.3 }), 0, h + 1, 0));
   return g;
 }
 
@@ -230,7 +230,7 @@ function torii(): THREE.Group {
 
 function neonSign(rand: Rand): THREE.Group {
   const g = new THREE.Group();
-  const cols = [0xff3fa4, 0x2fe0ff, 0xffe14d, 0x7dff6a, 0xb45cff];
+  const cols = [0xff3fa4, 0x2fe0ff, 0x38bdf8, 0x7dff6a, 0xb45cff];
   const c = cols[Math.floor(rand() * cols.length)];
   const h = 10 + rand() * 18;
   const w = 8 + rand() * 6, d = 8 + rand() * 6;
@@ -359,7 +359,7 @@ function volcano(): THREE.Group {
 
 function papelPicado(track: Track, h: HeightFn): THREE.Group {
   const g = new THREE.Group();
-  const cols = [0xff3fa4, 0xffb01f, 0x2fe0ff, 0x7dff6a, 0xb45cff];
+  const cols = [0xff3fa4, 0x06b6d4, 0x2fe0ff, 0x7dff6a, 0xb45cff];
   for (let k = 0; k < 10; k++) {
     const s = (k / 10) * track.length + 30;
     const i = track.indexAt(s);
@@ -420,14 +420,14 @@ function arc(): THREE.Group {
 }
 
 function favela(rand: Rand): THREE.Group {
-  return cubeHouse(rand, [0xff8a5a, 0xffd23f, 0x5fc8ff, 0x7dff6a, 0xff5fa2, 0xf4ecdc]);
+  return cubeHouse(rand, [0xff8a5a, 0x38bdf8, 0x5fc8ff, 0x7dff6a, 0xff5fa2, 0xf4ecdc]);
 }
 
 function carnivalFloat(rand: Rand): THREE.Group {
   const g = new THREE.Group();
-  const c = [0xff3fa4, 0xffd23f, 0x1fbf6a, 0x2fe0ff][Math.floor(rand() * 4)];
+  const c = [0xff3fa4, 0x06b6d4, 0x1fbf6a, 0x2fe0ff][Math.floor(rand() * 4)];
   g.add(mesh(new THREE.BoxGeometry(5, 2, 12), mat(c, { rough: 0.4 }), 0, 1.5, 0));
-  g.add(mesh(new THREE.SphereGeometry(3, 16, 12), mat(0xffd23f, { metal: 0.6, rough: 0.3 }), 0, 5, 2));
+  g.add(mesh(new THREE.SphereGeometry(3, 16, 12), mat(0x38bdf8, { metal: 0.6, rough: 0.3 }), 0, 5, 2));
   g.add(mesh(new THREE.ConeGeometry(1.4, 5, 8), mat(c, { emissive: c, ei: 0.6 }), 0, 6, -3));
   return g;
 }
@@ -465,7 +465,7 @@ function stoneChurch(): THREE.Group {
 function stupa(): THREE.Group {
   const g = new THREE.Group();
   g.add(mesh(new THREE.SphereGeometry(8, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffffff, { rough: 0.6 }), 0, 0, 0));
-  g.add(mesh(new THREE.ConeGeometry(2, 9, 12), mat(0xffd23f, { metal: 0.6, rough: 0.3 }), 0, 12, 0));
+  g.add(mesh(new THREE.ConeGeometry(2, 9, 12), mat(0x38bdf8, { metal: 0.6, rough: 0.3 }), 0, 12, 0));
   return g;
 }
 
@@ -608,8 +608,8 @@ function koutoubia(): THREE.Group {
   }
   g.add(mesh(new THREE.BoxGeometry(6.5, 10, 6.5), stone, 0, 75, 0));
   g.add(mesh(new THREE.SphereGeometry(3.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x2f8a5a, { rough: 0.5 }), 0, 80, 0));
-  const gold = mat(0xffc93a, { rough: 0.25, metal: 0.9 });
-  for (const [y, r] of [[85, 1.4], [87.5, 1.1], [89.5, 0.8]] as const) g.add(mesh(new THREE.SphereGeometry(r, 12, 8), gold, 0, y, 0));
+  const spireMat = mat(0x10b981, { rough: 0.25, metal: 0.9 });
+  for (const [y, r] of [[85, 1.4], [87.5, 1.1], [89.5, 0.8]] as const) g.add(mesh(new THREE.SphereGeometry(r, 12, 8), spireMat, 0, y, 0));
   return g;
 }
 
@@ -648,7 +648,7 @@ function faisaliah(): THREE.Group {
   const frame = mesh(new THREE.CylinderGeometry(1.2, 30, 267, 4), glass, 0, 133.5, 0);
   frame.rotation.y = Math.PI / 4;
   g.add(frame);
-  g.add(mesh(new THREE.SphereGeometry(12, 24, 16), mat(0xffcc55, { rough: 0.2, metal: 0.9, emissive: 0xffaa33, ei: 0.25 }), 0, 200, 0));
+  g.add(mesh(new THREE.SphereGeometry(12, 24, 16), mat(0x38bdf8, { rough: 0.2, metal: 0.9, emissive: 0x06b6d4, ei: 0.35 }), 0, 200, 0));
   return g;
 }
 

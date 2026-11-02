@@ -1,0 +1,337 @@
+@import "tailwindcss";
+
+:root {
+  --font-head: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+  --font-mono: 'Chakra Petch', monospace;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000000;
+  color: #ffffff;
+  font-family: var(--font-body);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  z-index: 1;
+}
+
+.font-head {
+  font-family: var(--font-head);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek scrollbars for menu panels */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #030305;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.24);
+  border-radius: 0px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #00e5ff;
+}
+
+/* Forza Motorsport / Asphalt Pure-Black Obsidian UI Surfaces */
+.carbon-panel {
+  background: linear-gradient(180deg, rgba(6, 6, 9, 0.94) 0%, rgba(2, 2, 4, 0.97) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 0px !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+}
+
+.carbon-card {
+  background: linear-gradient(180deg, rgba(12, 12, 16, 0.92) 0%, rgba(4, 4, 7, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 0px !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(8px);
+}
+
+.carbon-card:hover {
+  border-color: rgba(0, 229, 255, 0.65);
+  background: linear-gradient(180deg, rgba(18, 19, 25, 0.95) 0%, rgba(8, 9, 13, 0.98) 100%);
+}
+
+.console-blade {
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  border-radius: 0 !important;
+}
+
+button:focus-visible,
+[data-pad-focus="true"] {
+  outline: 2px solid #00e5ff !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.5) !important;
+}
+
+/* Screen FX Overlays driven by RaceView */
+#fx-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+  transition: background 0.2s, opacity 0.2s, box-shadow 0.2s;
+}
+#fx-overlay.flare {
+  background: radial-gradient(circle, rgba(248, 250, 252, 0.98), rgba(224, 242, 254, 0.92));
+}
+#fx-overlay.mud {
+  background:
+    radial-gradient(circle at 30% 40%, rgba(90, 60, 30, 0.95) 0 12%, transparent 13%),
+    radial-gradient(circle at 65% 55%, rgba(90, 60, 30, 0.95) 0 16%, transparent 17%),
+    radial-gradient(circle at 48% 25%, rgba(90, 60, 30, 0.9) 0 9%, transparent 10%),
+    radial-gradient(circle at 75% 30%, rgba(90, 60, 30, 0.9) 0 7%, transparent 8%);
+}
+#fx-overlay.smoke {
+  background: radial-gradient(ellipse, rgba(140, 190, 110, 0.75), rgba(90, 130, 70, 0.85));
+}
+#fx-overlay.dust {
+  background: radial-gradient(ellipse, rgba(230, 190, 120, 0.65), rgba(200, 150, 80, 0.85));
+}
+#fx-overlay.zerog {
+  box-shadow: inset 0 0 120px 30px rgba(155, 92, 255, 0.6);
+}
+#fx-overlay.busted {
+  box-shadow: inset 0 0 120px 30px rgba(255, 79, 139, 0.55);
+}
+#fx-overlay.timestop {
+  box-shadow: inset 0 0 180px 60px rgba(63, 242, 255, 0.55);
+  background: radial-gradient(circle at 50% 46%, transparent 0 30%, rgba(10, 40, 60, 0.25) 70%);
+}
+#fx-overlay.timestop::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(56vh, 56vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid rgba(160, 250, 255, 0.35);
+  background: repeating-conic-gradient(rgba(160, 250, 255, 0.45) 0 1deg, transparent 1deg 30deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 86%, #000 87%);
+  mask: radial-gradient(circle, transparent 0 86%, #000 87%);
+}
+#fx-overlay.timestop::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 3px;
+  height: min(24vh, 24vw);
+  background: linear-gradient(rgba(160, 250, 255, 0.9), rgba(160, 250, 255, 0));
+  transform-origin: 50% 100%;
+  transform: translate(-50%, -100%) rotate(0deg);
+  animation: clockhand 1s steps(12) infinite;
+}
+@keyframes clockhand {
+  to { transform: translate(-50%, -100%) rotate(360deg); }
+}
+body.timestop #game {
+  filter: grayscale(1) sepia(0.35) hue-rotate(150deg) saturate(1.6) contrast(1.15) brightness(1.05);
+}
+#fx-overlay.frost {
+  box-shadow: inset 0 0 140px 40px rgba(190, 240, 255, 0.75);
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(200, 245, 255, 0.35) 75%, rgba(230, 252, 255, 0.7) 100%);
+}
+
+/* Screen-space sun lens flare */
+#lensflare {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  opacity: 0;
+  mix-blend-mode: screen;
+  transition: opacity 0.15s;
+  overflow: hidden;
+}
+#lensflare i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  will-change: transform;
+}
+#lensflare .glow {
+  background: radial-gradient(circle, var(--c) 0, rgba(186, 230, 253, 0.12) 35%, transparent 70%);
+}
+#lensflare .core {
+  background: radial-gradient(circle, #fff 0, var(--c) 30%, transparent 70%);
+}
+#lensflare .disc {
+  background: radial-gradient(circle, var(--c) 0 55%, transparent 72%);
+}
+#lensflare .ring {
+  background: radial-gradient(circle, transparent 0 58%, var(--c) 64%, transparent 74%);
+}
+
+/* Pre-race drone broadcast letterbox bars */
+body.drone::before,
+body.drone::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 8vh;
+  background: #040508;
+  z-index: 19;
+  pointer-events: none;
+}
+body.drone::before { top: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+body.drone::after { bottom: 0; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+
+/* Touch controls overlay */
+#touch {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+}
+#touch.hidden {
+  display: none !important;
+}
+#touch > *, .touch-buttons > * {
+  pointer-events: auto;
+}
+.steer-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 42vw;
+  height: 70vh;
+}
+.steer-base {
+  position: absolute;
+  left: calc(36px + var(--sl));
+  bottom: calc(150px + var(--sb));
+  width: 160px;
+  height: 60px;
+  background: rgba(8, 10, 16, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 30px;
+  display: grid;
+  place-items: center;
+}
+.steer-knob {
+  width: 50px;
+  height: 50px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.05s;
+}
+.steer-hint {
+  position: absolute;
+  left: calc(52px + var(--sl));
+  bottom: calc(124px + var(--sb));
+  font: 700 12px var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #d4d4d8;
+}
+body[data-steer='tilt'] .steer-base { display: none; }
+body[data-steer='tilt'] .steer-hint { font-size: 0; }
+body[data-steer='tilt'] .steer-hint::after { content: 'TILT TO STEER'; font-size: 12px; }
+
+.touch-buttons {
+  position: absolute;
+  right: calc(18px + var(--sr));
+  bottom: calc(18px + var(--sb));
+  display: grid;
+  grid-template-columns: 72px 72px 98px;
+  grid-template-rows: 72px 98px;
+  gap: 10px;
+  align-items: end;
+}
+.tbtn {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(10, 12, 18, 0.88);
+  color: #fff;
+  font: 700 15px var(--font-head);
+  letter-spacing: 0.06em;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.tbtn.down {
+  background: #06b6d4;
+  color: #020617;
+  border-color: #fff;
+}
+.btn-ult { grid-column: 3; grid-row: 1; justify-self: center; }
+.btn-item { grid-column: 2; grid-row: 1; }
+.btn-nitro { grid-column: 1; grid-row: 1; }
+.btn-brake { grid-column: 1; grid-row: 2; }
+.touch-buttons .btn-drift {
+  grid-column: 2 / span 2;
+  grid-row: 2;
+  width: 100%;
+  height: 98px;
+  border-radius: 24px;
+  font-size: 24px;
+  letter-spacing: 0.12em;
+}
+.btn-pause {
+  position: absolute;
+  left: calc(50% + 68px);
+  top: calc(18px + var(--st));
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(10, 12, 18, 0.88);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+
+@keyframes pop-scale {
+  0% { transform: scale(1.65); opacity: 0; }
+  60% { transform: scale(0.95); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.animate-pop {
+  animation: pop-scale 0.35s ease-out forwards;
+}

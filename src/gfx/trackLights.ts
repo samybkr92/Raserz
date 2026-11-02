@@ -108,7 +108,7 @@ function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.M
 
 const glowMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
 
-export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | 'medium' | 'high', lampPosts = true): TrackLights {
+export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | 'medium' | 'high' | 'ultra', lampPosts = true): TrackLights {
   const group = new THREE.Group();
   group.name = 'atmo-lights';
   const sources: Source[] = [];
@@ -210,7 +210,7 @@ export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | '
     const flags: THREE.Matrix4[] = [], flagCol: THREE.Color[] = [];
     const tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.45, 0, 0), new THREE.Vector3(0.45, 0, 0), new THREE.Vector3(0, -0.9, 0)]);
     tri.computeVertexNormals();
-    const fiesta = [0xff3ad8, 0xff8a1f, 0xffd23f, 0x3ff2ff, 0x7dff6a, 0x9b5cff].map((c) => new THREE.Color(c));
+    const fiesta = [0xff3ad8, 0x38bdf8, 0x06b6d4, 0x3ff2ff, 0x7dff6a, 0x9b5cff].map((c) => new THREE.Color(c));
     for (let s = 12; s < L; s += 30 * dense) {
       const { t, wall } = frame(s);
       const A = track.sample(s, -(wall + 0.5)), B = track.sample(s, wall + 0.5);
@@ -290,7 +290,7 @@ export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | '
       }
       for (const m of [
         instanced(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.6 }), boxes),
-        instanced(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd08a).multiplyScalar(1.6), toneMapped: false }), wins),
+        instanced(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x38bdf8).multiplyScalar(1.6), toneMapped: false }), wins),
       ]) if (m) group.add(m);
     }
   }
@@ -298,7 +298,7 @@ export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | '
   // ---------- searchlights (Riviera: Eiffel Tower beam) ----------
   const beams: { mesh: THREE.Mesh; phase: number }[] = [];
   if (a.lights.includes('searchlight')) {
-    const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff2c0).multiplyScalar(0.5), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
+    const beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xe0f2fe).multiplyScalar(0.5), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
     const geo = new THREE.ConeGeometry(14, 420, 24, 1, true);
     geo.translate(0, -210, 0);
     geo.rotateX(Math.PI);
@@ -354,8 +354,8 @@ export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | '
   if (poolMesh) group.add(poolMesh);
   if (streakMesh) group.add(streakMesh);
 
-  // ---------- real point lights that follow the camera ----------
-  const nLights = !night || !sources.length ? 0 : quality === 'high' ? 8 : quality === 'medium' ? 5 : 2;
+  // ---------- real point lights that follow the camera (capped at 2 for zero shader lag) ----------
+  const nLights = !night || !sources.length ? 0 : quality === 'ultra' || quality === 'high' ? 2 : quality === 'medium' ? 1 : 0;
   const lights: THREE.PointLight[] = [];
   for (let i = 0; i < nLights; i++) {
     const l = new THREE.PointLight(0xffffff, 0, 34, 2);
@@ -366,13 +366,30 @@ export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | '
   return {
     group,
     update(_dt, time, cam) {
-      if (lights.length) {
-        const near = sources.map((src) => ({ src, d: src.pos.distanceToSquared(cam) })).sort((x, y) => x.d - y.d).slice(0, lights.length);
-        near.forEach(({ src }, i) => { lights[i].position.copy(src.pos); lights[i].color.copy(src.color); lights[i].intensity = 24 * src.power; });
+      if (lights.length && sources.length) {
+        let best0 = 0, bestD0 = Infinity, best1 = 0, bestD1 = Infinity;
+        for (let i = 0; i < sources.length; i++) {
+          const d = sources[i].pos.distanceToSquared(cam);
+          if (d < bestD0) {
+            bestD1 = bestD0; best1 = best0;
+            bestD0 = d; best0 = i;
+          } else if (d < bestD1) {
+            bestD1 = d; best1 = i;
+          }
+        }
+        const s0 = sources[best0];
+        lights[0].position.copy(s0.pos);
+        lights[0].color.copy(s0.color);
+        lights[0].intensity = 22 * s0.power;
+        if (lights.length > 1) {
+          const s1 = sources[best1];
+          lights[1].position.copy(s1.pos);
+          lights[1].color.copy(s1.color);
+          lights[1].intensity = 18 * s1.power;
+        }
       }
       if (flames.length) (flames[0].material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(time * 23) * 0.08 + Math.sin(time * 37) * 0.07;
       for (const sg of signs) {
-        // Neon buzz: occasional flicker.
         const flick = Math.sin(time * 2.3 + sg.phase) > 0.97 ? 0.35 : 1;
         (sg.mesh.material as THREE.MeshBasicMaterial).color.setScalar(sg.base * flick);
       }

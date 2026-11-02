@@ -30,15 +30,8 @@ export class RaceView {
     this.wet = atmosphereFor(race.track.def.id).wet;
   }
 
-  async build(density: number, quality: 'low' | 'medium' | 'high' = 'medium'): Promise<void> {
+  async build(density: number, quality: 'low' | 'medium' | 'high' | 'ultra' = 'ultra'): Promise<void> {
     this.trackView = await buildTrackView(this.race.track, density, quality);
-    // Wet tracks mirror the cars, lamps and neon in the road (high quality: it renders the scene twice).
-    if (quality === 'high' && this.trackView.wet.mats.length) {
-      const m = new WetMirror(0.5);
-      for (const { mat, wet } of this.trackView.wet.mats) m.attach(mat, wet);
-      for (const o of this.trackView.wet.flat) m.hide(o);
-      this.mirror = m;
-    }
     this.group.add(this.trackView.group, this.effects.group);
     for (const k of this.race.karts) {
       const v = new KartView(k, this.group, !!this.race.track.def.palette.night);
@@ -100,7 +93,7 @@ export class RaceView {
       if (k.drifting && k.driftLevel > 0 && Math.random() < 0.8) for (const w of wheels) this.effects.spark(w.clone().setY(ground + 0.3), DRIFT_COLORS[k.driftLevel], 3);
       const dustC = k.onRoad ? SURFACE_DUST[k.surface] : SURFACE_DUST.dirt;
       if ((k.drifting || !k.onRoad || k.surface === 'dirt' || k.surface === 'sand' || k.surface === 'snow') && Math.abs(k.speed) > 8 && Math.random() < (k.surface === 'snow' ? (k.drifting ? 0.08 : 0.02) : k.drifting ? 0.3 : 0.12)) this.effects.dust(wheels[Math.random() < 0.5 ? 0 : 1].clone().setY(ground), dustC, 1, 0.45);
-      if (k.wallHit > 0.2) this.effects.spark(k.pos.clone().setY(k.pos.y + 0.8), 0xffe14d, 6, 3);
+      if (k.wallHit > 0.2) this.effects.spark(k.pos.clone().setY(k.pos.y + 0.8), 0x38bdf8, 6, 3);
       // Wet tracks: water spray off the rear tyres.
       // (Not for the player's own kart: the camera sits right in that spray.)
       if (this.wet >= 0.5 && !k.isPlayer && k.onRoad && Math.abs(k.speed) > 12 && Math.random() < 0.25) this.effects.dust(wheels[Math.random() < 0.5 ? 0 : 1].clone().setY(ground + 0.1), 0xdfe8ff, 1, 0.16);
@@ -108,7 +101,7 @@ export class RaceView {
       // Slipstream: wisps of air streaming past the car in the tow.
       if (k.has('draft') && Math.random() < (k.isPlayer ? 0.7 : 0.2)) this.effects.dust(k.pos.clone().addScaledVector(right, (Math.random() - 0.5) * 3.2).setY(ground + 0.4 + Math.random() * 1.1), 0xe6efff, 1, 0.1);
       // Boost: sparks scraping off the under-tray behind the car.
-      if (k.boostTime > 0 && !k.airborne && k.speed > 15 && Math.random() < 0.55) this.effects.spark(back.clone().setY(ground + 0.12), Math.random() < 0.5 ? 0xffe2b0 : 0xff8a3a, 2.2, 2);
+      if (k.boostTime > 0 && !k.airborne && k.speed > 15 && Math.random() < 0.55) this.effects.spark(back.clone().setY(ground + 0.12), Math.random() < 0.5 ? 0x38bdf8 : 0xf43f5e, 2.2, 2);
       if (k.landImpact > 0.5) this.effects.dust(k.pos.clone().setY(ground), dustC, 4, 1.1);
     }
     for (const e of race.entities) {

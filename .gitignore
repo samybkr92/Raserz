@@ -6,3 +6,5 @@ tools/maps/cache/
 assets/imports/
 tools/blender/cache/
 __pycache__/
+.playwright-cli/
+public/raserz.bundle

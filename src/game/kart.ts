@@ -50,9 +50,9 @@ export const SURFACE: Record<Surface, { grip: number; speed: number; dust: numbe
 };
 
 const G = 24;
-const DRIFT_LEVELS = [0.8, 1.7, 2.8];
-const DRIFT_BOOST = [0, 0.7, 1.15, 1.7];
-export const DRIFT_COLORS = [0xffffff, 0x3fb6ff, 0xff9a1f, 0xc35cff];
+const DRIFT_LEVELS = [0.65, 1.4, 2.3];
+const DRIFT_BOOST = [0, 0.85, 1.35, 1.9];
+export const DRIFT_COLORS = [0xffffff, 0x38bdf8, 0xf43f5e, 0xc084fc];
 export const RADIUS = 1.4;
 export const ULT_SECONDS = 5;
 
@@ -133,11 +133,11 @@ export class Kart {
     this.isPlayer = setup.isPlayer;
     const { levels: lv, car, driver, cls } = setup;
     const talent = 1 + (driver.stat - 350) * 0.0015;
-    const ai = setup.isPlayer ? 1 : setup.skill;
-    this.topSpeed = (19 + cls * 0.021 + lv.speed * 1.1) * (car.feel.speed ?? 1) * ai;
-    this.accel = (14 + cls * 0.012 + lv.accel * 1.4) * car.feel.accel * talent;
-    this.turnRate = 2.15 * (1 + lv.handling * 0.04) * car.feel.handling * talent;
-    this.grip = 8.5 * (1 + lv.handling * 0.05);
+    const ai = setup.isPlayer ? 1.06 : setup.skill;
+    this.topSpeed = (29.5 + cls * 0.022 + lv.speed * 1.25) * (car.feel.speed ?? 1) * ai;
+    this.accel = (23.0 + cls * 0.015 + lv.accel * 1.55) * car.feel.accel * (setup.isPlayer ? Math.max(talent, 1.05) : talent * ai);
+    this.turnRate = 2.75 * (1 + lv.handling * 0.048) * car.feel.handling * talent;
+    this.grip = 14.2 * (1 + lv.handling * 0.065);
     this.armor = lv.armor;
     this.mass = car.feel.weight;
   }
@@ -170,7 +170,7 @@ export class Kart {
   get maxSpeed(): number {
     let m = this.topSpeed * SURFACE[this.surface].speed;
     if (!this.onRoad && !this.has('glide') && !this.has('wallghost')) m *= 0.6;
-    if (this.boostTime > 0) m *= 1.3 * this.boostMul;
+    if (this.boostTime > 0) m *= Math.min(1.24, 1.16 * this.boostMul);
     if (this.has('shrink')) m *= 0.7;
     if (this.has('speedcap')) m *= this.fxv('speedcap');
     if (this.has('chute')) m *= 0.62;
@@ -269,16 +269,17 @@ export class Kart {
 
     // Longitudinal.
     if (traction) {
-      if (this.boostTime > 0) this.speed += this.accel * 2.2 * dt;
-      else if (throttle > 0) {
+      if (this.boostTime > 0) {
+        if (this.speed < max) this.speed = Math.min(max, this.speed + this.accel * 1.65 * dt);
+      } else if (throttle > 0) {
         const a = this.accel * (this.speed < max * 0.5 ? 1.25 : 1);
         if (this.speed < max * throttle) this.speed += a * throttle * dt;
       } else if (throttle < 0) {
-        if (this.speed > 0.5) this.speed -= 34 * -throttle * dt;
+        if (this.speed > 0.5) this.speed -= 36 * -throttle * dt;
         else this.speed = Math.max(this.speed - this.accel * 0.6 * -throttle * dt, -9);
       }
       this.speed -= this.speed * (throttle === 0 ? 0.8 : 0.12) * dt;
-      if (this.speed > max) this.speed = Math.max(max, this.speed - (this.speed - max) * 3 * dt - 5 * dt);
+      if (this.speed > max) this.speed = Math.max(max, this.speed - (this.speed - max) * 4.5 * dt - 6 * dt);
       // Hills: gravity along the slope (softened for arcade feel).
       const slope = (track.heightAt(this.hit.s + 2) - track.heightAt(this.hit.s - 2)) / 4;
       const along = fwd.x * this.hit.tangent.x + fwd.z * this.hit.tangent.z;
@@ -287,42 +288,53 @@ export class Kart {
     if (busted) this.speed *= Math.exp(-3.5 * dt);
     if (glide) this.speed = Math.max(this.speed, max * 0.95);
 
-    // Drift.
+    // Drift: initiate with a crisp suspension compression hop (never set airborne=true or traction drops to 0!).
     const canDrift = !busted && !this.airborne && !this.has('nodrift');
-    if (canDrift && c.drift && !this.drifting && Math.abs(steer) > 0.25 && this.speed > 12) {
+    if (canDrift && c.drift && !this.drifting && Math.abs(steer) > 0.16 && this.speed > 9.5) {
       this.drifting = true;
       this.driftDir = Math.sign(steer);
       this.driftTime = 0;
-      if (!this.airborne) { this.vy = 3.2; this.airborne = true; }
+      this.landImpact = 0.28; // visual suspension hop without killing ground traction
     }
-    if (this.drifting && (!c.drift || this.speed < 8 || !canDrift && !this.airborne)) {
+    if (this.drifting && (!c.drift || this.speed < 7.5 || (!canDrift && !this.airborne))) {
       const lvl = this.driftLevel;
       this.cancelDrift();
-      if (lvl > 0) this.boost(DRIFT_BOOST[lvl], 1 + lvl * 0.03);
+      if (lvl > 0) this.boost(DRIFT_BOOST[lvl], 1 + lvl * 0.04);
     }
 
-    // Steering.
-    const handling = (this.airborne ? 0.3 : 1) * (zeroG ? 0.15 : 1);
-    const speedFactor = THREE.MathUtils.clamp(Math.abs(this.speed) / 7, throttle !== 0 ? 0.35 : 0, 1);
+    // Steering & Centrifugal Cornering Dynamics.
+    const handling = (this.airborne ? 0.52 : 1) * (zeroG ? 0.15 : 1);
+    const speedFactor = THREE.MathUtils.clamp(Math.abs(this.speed) / 6.0, throttle !== 0 ? 0.45 : 0, 1);
+    // Clipping the inside apex curb gives a subtle motorsport tyre-bite bonus
+    const onCurb = Math.abs(Math.abs(this.hit.lateral) - half) < 1.05;
+    const curbBite = onCurb ? 1.08 : 1.0;
     let yaw: number;
     if (this.drifting) {
-      const tight = steer * this.driftDir;
-      yaw = this.driftDir * this.turnRate * (0.8 + 0.42 * tight);
-      this.driftTime += dt * (0.75 + 0.35 * Math.max(tight, 0));
+      const tight = steer * this.driftDir; // +1 = steering into corner, -1 = counter-steering out
+      yaw = this.driftDir * this.turnRate * (0.74 + 0.58 * tight) * curbBite;
+      this.driftTime += dt * (0.95 + 0.48 * Math.max(tight, 0));
       this.driftLevel = DRIFT_LEVELS.filter((x) => this.driftTime >= x).length;
-      this.nitro = Math.min(1, this.nitro + 0.1 * dt);
-      this.ult = Math.min(1, this.ult + 0.03 * dt);
+      this.nitro = Math.min(1, this.nitro + 0.15 * dt);
+      this.ult = Math.min(1, this.ult + 0.045 * dt);
+      // Controlled rear-end slip angle while drifting
+      lateral += -this.driftDir * Math.abs(this.speed) * 0.14 * dt;
     } else {
-      const damp = 1 - 0.32 * THREE.MathUtils.clamp(this.speed / 40, 0, 1);
-      yaw = steer * this.turnRate * speedFactor * damp * Math.sign(this.speed || 1);
+      const highSpeedUndersteer = 1 - 0.15 * THREE.MathUtils.clamp((this.speed - 18.0) / 28, 0, 1);
+      yaw = steer * this.turnRate * speedFactor * highSpeedUndersteer * curbBite * Math.sign(this.speed || 1);
     }
     if (zeroG) yaw = 2.5;
     this.heading -= yaw * handling * dt;
 
-    // Lateral grip.
-    let grip = (this.drifting ? 2.0 : this.grip) * surf.grip * this.fxv('grip', 1);
-    if (!this.onRoad) grip *= 0.8;
-    if (traction) lateral *= Math.exp(-grip * dt);
+    // Lateral grip & tyre scrub.
+    let grip = (this.drifting ? 4.4 : this.grip) * surf.grip * this.fxv('grip', 1);
+    if (!this.onRoad) grip *= 0.78;
+    if (traction) {
+      lateral *= Math.exp(-grip * dt);
+      // Scrub forward speed when sliding heavily sideways outside a drift boost
+      if (Math.abs(lateral) > 2.0 && this.boostTime <= 0) {
+        this.speed -= Math.min(Math.abs(lateral) * 0.28, 5.2) * dt;
+      }
+    }
 
     // Safety net: no impulse stack-up may fling a kart faster than any real knockback.
     lateral = THREE.MathUtils.clamp(lateral, -40, 40);
@@ -334,27 +346,37 @@ export class Kart {
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.z * dt;
 
-    // Barriers.
+    // Barriers: real friction & impact slowdown so wall-riding is never faster than clean cornering.
     track.query(this.pos.x, this.pos.z, this.hit.index, this.hit);
     const limit = track.wallAt(this.hit.index) - RADIUS;
     if (Math.abs(this.hit.lateral) > limit) {
       const side = Math.sign(this.hit.lateral);
       this.pos.addScaledVector(this.hit.right, -side * (Math.abs(this.hit.lateral) - limit));
       const into = (this.vel.x * this.hit.right.x + this.vel.z * this.hit.right.z) * side;
+      if (!this.has('wallghost')) {
+        // Continuous wall-scraping friction drag
+        const scrapeDrag = Math.exp(-2.8 * dt);
+        this.speed *= scrapeDrag;
+        this.vel.multiplyScalar(scrapeDrag);
+      }
       if (into > 0) {
-        this.vel.addScaledVector(this.hit.right, -side * into * 1.3);
-        if (!this.has('wallghost')) this.vel.multiplyScalar(into > 8 ? 0.82 : 0.96);
-        if (into > 6) { this.wallHit = 0.25; this.hurt(into * 0.8); }
-        if (into > 10) this.cancelDrift();
+        this.vel.addScaledVector(this.hit.right, -side * into * 1.32);
+        if (!this.has('wallghost')) {
+          const hitMul = into > 7 ? 0.74 : into > 3.2 ? 0.85 : 0.93;
+          this.vel.multiplyScalar(hitMul);
+          this.speed *= hitMul;
+        }
+        if (into > 4.5) { this.wallHit = 0.28; this.hurt(into * 0.85); }
+        if (into > 7.5) this.cancelDrift();
       }
       const facing = (nf.x * this.hit.right.x + nf.z * this.hit.right.z) * side;
-      if (facing > 0.15) {
+      if (facing > 0.18) {
         const t = this.hit.tangent;
         const dir = nf.x * t.x + nf.z * t.z >= 0 ? 1 : -1;
         let d = Math.atan2(t.x * dir, t.z * dir) - this.heading;
         while (d > Math.PI) d -= Math.PI * 2;
         while (d < -Math.PI) d += Math.PI * 2;
-        this.heading += d * Math.min(1, 7 * dt);
+        this.heading += d * Math.min(1, 5.2 * dt);
       }
     }
 

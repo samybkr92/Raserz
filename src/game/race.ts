@@ -64,7 +64,7 @@ export type RaceEvent =
 export interface ResultEntry { driverId: string; name: string; time: number; estimated: boolean; eliminated: boolean; isPlayer: boolean; kart: Kart }
 export interface RaceResult { entries: ResultEntry[]; playerPlace: number; success?: boolean; chronoLeft?: number; bestLap?: number }
 
-const COUNTDOWN = 3.6;
+const COUNTDOWN = 2.4;
 
 export class Race {
   readonly cfg: RaceConfig;
@@ -100,7 +100,7 @@ export class Race {
     order.forEach((setup, i) => {
       const k = new Kart(i, setup);
       const row = Math.floor(i / 2), col = i % 2;
-      k.placeAt(this.track, -10 - row * 8 - col * 3, col ? 4 : -4);
+      k.placeAt(this.track, -12 - row * 9.5 - col * 3.5, col ? 2.8 : -2.8);
       this.karts.push(k);
       if (!setup.isPlayer && !setup.remote) this.ais.push(new AIDriver(k, this, i));
     });
@@ -116,21 +116,21 @@ export class Race {
   // ---------- setup ----------
 
   private estLap(): number {
-    return this.track.length / (this.player.topSpeed * 0.8);
+    return this.track.length / (this.player.topSpeed * 0.76);
   }
 
   private chronoStart(): number {
-    return Math.round(this.estLap() * 0.34);
+    return Math.round(this.estLap() * 0.36);
   }
 
   private buildTrackFeatures(): void {
     const t = this.track;
-    for (const s of t.spots(3, 0.12)) {
-      const pos = t.sample(s, ((Math.round(s) % 3) - 1) * 3.5);
+    for (const s of t.spots(4, 0.12)) {
+      const pos = t.sample(s, ((Math.round(s) % 3) - 1) * 2.8);
       this.spawn('pad', pos, t.tangents[t.indexAt(s)].clone(), { life: Infinity, radius: 3.4, data: { s } });
     }
     if (this.cfg.pods && this.cfg.format !== 'chrono') {
-      for (const s of t.spots(4, 0.3)) {
+      for (const s of t.spots(5, 0.28)) {
         const w = t.halfWidthAt(t.indexAt(s));
         for (const lat of [-0.66, -0.22, 0.22, 0.66]) {
           this.spawn('podbox', t.sample(s, lat * w).add(new THREE.Vector3(0, 1.3, 0)), new THREE.Vector3(), { life: Infinity, radius: 2.4, data: { respawn: 0 } });
@@ -246,7 +246,7 @@ export class Race {
       if (this.countdown <= 0) {
         this.phase = 'racing';
         this.emit({ type: 'countdown', n: 0 });
-        if (this.rockets.has(this.player)) { this.player.boost(1.1); this.emit({ type: 'msg', text: 'ROCKET START!', color: '#ffd23f' }); }
+        if (this.rockets.has(this.player)) { this.player.boost(1.2); this.emit({ type: 'msg', text: 'ROCKET LAUNCH!', color: '#38bdf8' }); }
         for (const ai of this.ais) if (Math.random() < 0.35) ai.kart.boost(0.8);
       }
       return;
@@ -368,7 +368,7 @@ export class Race {
     k.ultTime = ULT_SECONDS;
     activateUltimate(this, k);
     this.emit({ type: 'ult', kart: k });
-    if (k.isPlayer) this.emit({ type: 'msg', text: k.driver.ultimateName.toUpperCase() + '!', color: '#ffd23f' });
+    if (k.isPlayer) this.emit({ type: 'msg', text: k.driver.ultimateName.toUpperCase() + '!', color: '#38bdf8' });
   }
 
   private onLap(k: Kart, lap: number): void {
@@ -376,7 +376,7 @@ export class Race {
     k.lapTimes.push(t);
     k.lapStart = this.time;
     this.emit({ type: 'lap', kart: k, lap });
-    if (k.isPlayer && lap === this.laps && this.cfg.format !== 'elimination') this.emit({ type: 'msg', text: 'FINAL LAP!', color: '#ffd23f' });
+    if (k.isPlayer && lap === this.laps && this.cfg.format !== 'elimination') this.emit({ type: 'msg', text: 'FINAL LAP!', color: '#f43f5e' });
     if (k.isPlayer && this.cfg.format !== 'elimination' && lap <= this.laps) this.emit({ type: 'msg', text: 'ULTIMATE RE-ARMED', color: '#3ff2ff' });
   }
 
@@ -442,7 +442,7 @@ export class Race {
     if (bomb && !b.has('ghost')) {
       bomb.target = b;
       a.bumpCooldown = b.bumpCooldown = 0.8;
-      this.emit({ type: 'msg', text: 'BOMB PASSED!', color: '#ffb01f' });
+      this.emit({ type: 'msg', text: 'CORE PASSED!', color: '#f43f5e' });
     }
   }
 
@@ -487,7 +487,7 @@ export class Race {
         do pod = this.rollPod(k); while (pod === 'double-pod');
         k.slots.push(pod);
       }
-      if (k.isPlayer) this.emit({ type: 'msg', text: 'DOUBLE POD!', color: '#ffd23f' });
+      if (k.isPlayer) this.emit({ type: 'msg', text: 'TWIN CORE!', color: '#38bdf8' });
     } else {
       k.slots.push(pod);
     }
@@ -502,7 +502,7 @@ export class Race {
         k.finished = true;
         k.finishTime = this.time;
         k.slots = [];
-        if (k.isPlayer) this.emit({ type: 'msg', text: 'FINISH!', color: '#ffd23f' });
+        if (k.isPlayer) this.emit({ type: 'msg', text: 'CHECKERED FLAG!', color: '#38bdf8' });
       }
     }
     const order = [...this.karts].sort((a, b) => {
@@ -599,7 +599,7 @@ function stepEntity(race: Race, e: Entity, dt: number): void {
       for (const k of race.active) {
         if (!touching(k)) continue;
         e.data.respawn = 3;
-        race.emit({ type: 'burst', pos: e.pos.clone(), color: 0xffd23f, n: 12 });
+        race.emit({ type: 'burst', pos: e.pos.clone(), color: 0x38bdf8, n: 12 });
         race.givePod(k);
         break;
       }
@@ -737,7 +737,7 @@ function stepEntity(race: Race, e: Entity, dt: number): void {
         e.data.y = Math.max(0, Number(e.data.y) - 40 * dt * (1.4 - Number(e.data.timer)));
         if (Number(e.data.timer) <= 0 || Number(e.data.y) <= 0) {
           e.data.state = 2; e.data.timer = 5; e.data.y = 0;
-          race.emit({ type: 'ring', pos: e.pos.clone(), color: 0xffd23f, size: 6 });
+          race.emit({ type: 'ring', pos: e.pos.clone(), color: 0xf43f5e, size: 6 });
           for (const k of race.active) if (touching(k, 3)) race.strike(k, undefined, 'bust');
         }
       } else if (e.data.state === 2) {

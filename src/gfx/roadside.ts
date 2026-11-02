@@ -124,14 +124,43 @@ function blockMeshes(ctx: FillCtx, blocks: Block[]): void {
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [], tile: number[] = [], col: number[] = [];
   const rpos: number[] = [], rnrm: number[] = [], rcol: number[] = [];
   const pick = (t: Tile, lit: boolean): [number, number] => { const [c, r] = T[t][lit ? 1 : 0]; return [c / COLS, (r + 1) / ROWS]; };
-  const quad = (a: XZ, b: XZ, y0: number, y1: number, bays: number, reps: number, tl: [number, number], c: THREE.Color) => {
+  const quad = (
+    a: XZ,
+    b: XZ,
+    y0: number,
+    y1: number,
+    bays: number,
+    reps: number,
+    tl: [number, number],
+    c: THREE.Color,
+    baseY: number,
+    topY: number,
+  ) => {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
     // Outward normal for counter-clockwise rings in (x, z): right-hand side of the edge.
     const nx = dz / L, nz = -dx / L;
+    const sunDot = nx * 0.58 + nz * 0.52;
+    const wallShade = 0.68 + 0.32 * (0.5 + 0.5 * sunDot);
+    const span = Math.max(4, topY - baseY);
+    const ao0 = 0.62 + 0.38 * THREE.MathUtils.clamp((y0 - baseY) / span, 0, 1);
+    const ao1 = 0.62 + 0.38 * THREE.MathUtils.clamp((y1 - baseY) / span, 0, 1);
+    const s0 = wallShade * ao0, s1 = wallShade * ao1;
+
     // Wound so the front face looks along the outward normal (rings have positive area).
     const P = [[a[0], y0, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]]];
-    const U = [[0, 1], [bays, 1 - reps], [bays, 1], [0, 1], [0, 1 - reps], [bays, 1 - reps]];
-    for (let k = 0; k < 6; k++) { pos.push(...P[k]); nrm.push(nx, 0, nz); uv.push(...U[k]); tile.push(...tl); col.push(c.r, c.g, c.b); }
+    const S = [s0, s1, s0, s0, s1, s1];
+    // Map to 8x8 PBR architectural facade texture (bays / 8 horizontally, reps / 8 vertically)
+    const uMax = bays / 8;
+    const vBot = y0 <= baseY + GROUND + 0.5 ? 1.0 : 0.875;
+    const vTop = vBot - reps / 8;
+    const U = [[0, vBot], [uMax, vTop], [uMax, vBot], [0, vBot], [0, vTop], [uMax, vTop]];
+    for (let k = 0; k < 6; k++) {
+      pos.push(...P[k]);
+      nrm.push(nx, 0, nz);
+      uv.push(...U[k]);
+      tile.push(...tl);
+      col.push(c.r * S[k], c.g * S[k], c.b * S[k]);
+    }
   };
   const slab = (q: XZ[], y: number, t: number, c: THREE.Color) => {
     // Roof: a slab 0.6 m proud of the walls so the skyline has a crisp lip.
@@ -143,7 +172,7 @@ function blockMeshes(ctx: FillCtx, blocks: Block[]): void {
       const a = o[i], b = o[(i + 1) % 4];
       const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = dz / L, nz = -dx / L;
       for (const [px, py, pz] of [[a[0], y, a[1]], [b[0], y + t, b[1]], [b[0], y, b[1]], [a[0], y, a[1]], [a[0], y + t, a[1]], [b[0], y + t, b[1]]]) {
-        rpos.push(px, py, pz); rnrm.push(nx, 0, nz); rcol.push(c.r * 0.8, c.g * 0.8, c.b * 0.8);
+        rpos.push(px, py, pz); rnrm.push(nx, 0, nz); rcol.push(c.r * 0.78, c.g * 0.78, c.b * 0.78);
       }
     }
   };
@@ -153,6 +182,10 @@ function blockMeshes(ctx: FillCtx, blocks: Block[]): void {
     for (const [x, z] of b.q) g0 = Math.min(g0, ctx.ground(x, z));
     const base = g0 - 1.2, top = g0 + b.h;
     const tower = b.kind === 'tower', office = b.kind === 'office';
+    // Tone down overly white facade tints so masonry relief and shadow sides read clearly
+    const hsl = { h: 0, s: 0, l: 0 };
+    b.tint.getHSL(hsl);
+    b.tint.setHSL(hsl.h, Math.min(1, hsl.s * 1.15), Math.min(0.82, hsl.l * 0.88));
     // Storey bands: shop floor, upper storeys (grouped on towers), top storey.
     const bands: [number, number, number, 'ground' | 'upper' | 'top'][] = [];
     let y = g0 + GROUND;
@@ -174,7 +207,7 @@ function blockMeshes(ctx: FillCtx, blocks: Block[]): void {
         if (kind === 'ground') t = tower || office ? 'shop' : front ? (rand() < 0.5 ? 'awning' : rand() < 0.4 ? 'arcade' : 'shop') : rand() < 0.5 ? 'shop' : 'small';
         else if (kind === 'top') t = tower ? 'curtainTop' : office ? 'officeTop' : 'top';
         else t = tower ? 'curtain' : office ? 'office' : resTile;
-        quad(a, c, y0, y1, bays, reps, pick(t, lit), b.tint);
+        quad(a, c, y0, y1, bays, reps, pick(t, lit), b.tint, base, y);
       }
     }
     slab(b.q, y, 0.8, b.roof);
@@ -193,7 +226,7 @@ function blockMeshes(ctx: FillCtx, blocks: Block[]): void {
     g.setAttribute('uvTile', new THREE.Float32BufferAttribute(tile, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const m = new THREE.Mesh(g, ctx.wallMat);
-    m.castShadow = true;
+    m.castShadow = false;
     m.receiveShadow = true;
     ctx.group.add(m);
   }
@@ -202,17 +235,17 @@ function blockMeshes(ctx: FillCtx, blocks: Block[]): void {
     g.setAttribute('position', new THREE.Float32BufferAttribute(rpos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(rnrm, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(rcol, 3));
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
-    m.castShadow = true;
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.08 }));
+    m.castShadow = false;
     m.receiveShadow = true;
     ctx.group.add(m);
   }
   if (extras.length) {
     const box = new THREE.BoxGeometry(1, 1, 1);
     box.translate(0, 0.5, 0);
-    const im = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0xb8b8b4, roughness: 0.7, metalness: 0.3 }), extras.length);
+    const im = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0x9aa2ad, roughness: 0.52, metalness: 0.45 }), extras.length);
     extras.forEach((m, i) => im.setMatrixAt(i, m));
-    im.castShadow = true;
+    im.castShadow = false;
     ctx.group.add(im);
   }
 }
