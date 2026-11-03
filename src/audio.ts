@@ -59,7 +59,37 @@ export class Audio {
 
   private rumble: AudioBuffer | null = null;
 
+  private hiss: AudioBuffer | null = null;
+
   /** Thunder: a sharp crack that rolls into a long low rumble (brown noise through a closing low-pass). */
+  /** Tyres cutting through standing water: a short hiss of white noise through a band-pass. */
+  splash(power = 1): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (!this.hiss) {
+      const n = Math.round(ctx.sampleRate * 0.8);
+      this.hiss = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = this.hiss.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.hiss;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.7;
+    bp.frequency.setValueAtTime(2600, t);
+    bp.frequency.exponentialRampToValueAtTime(900, t + 0.6);
+    const g = ctx.createGain();
+    const v = 0.22 * Math.min(1, power);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    src.connect(bp).connect(g).connect(this.master);
+    src.start(t);
+    src.stop(t + 0.8);
+  }
+
   thunder(power = 1, delay = 0): void {
     const ctx = this.ctx;
     if (!ctx) return;

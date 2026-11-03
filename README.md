@@ -8,12 +8,16 @@ Leagues. Runs in the browser on PC, tablet and phone and installs like an app (P
 ## Play / develop
 
 ```bash
-npm install
-npm run dev        # dev server
-npm test           # unit + race-simulation tests
-npm run build      # production build in dist/
-npm run preview    # serve the production build
+bun install        # or: npm install
+bun run dev        # dev server on http://localhost:3000
+bun run test       # unit + race-simulation tests
+bun run build      # production build in dist/
+bunx vite preview  # serve the production build on http://localhost:4173
 ```
+
+Graphics: Settings → Low / Medium / High / Ultra (Ultra adds live car reflections, the wet-road mirror and 4K
+shadows; the resolution adapts to hold a steady frame rate). Press **F3** in a race for frame rate, frame time,
+resolution scale, draw calls and triangles.
 
 Install on a device: Safari → Share → Add to Home Screen · Chrome → ⋮ → Install app.
 

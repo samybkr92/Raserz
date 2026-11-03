@@ -228,6 +228,9 @@ export class GameEngine {
           this.cycleCameraMode();
         } else if (k === 'm') {
           this.setMuted(!this.profile.settings.muted);
+        } else if (e.key === 'F3') {
+          e.preventDefault();
+          this.stage.togglePerf();
         } else if ((e.key === 'Enter' || e.key === ' ') && this.mode === 'menu' && this.screen === 'title') {
           e.preventDefault();
           this.enterFromTitle();
@@ -469,6 +472,14 @@ export class GameEngine {
       this.save();
     }
     return done;
+  }
+
+  /** Braking-line assist: off, only where the car must slow, or the full racing line. */
+  setAssist(a: 'off' | 'braking' | 'full'): void {
+    this.profile.settings.assist = a;
+    if (this.view?.brakingLine) this.view.brakingLine.mode = a;
+    this.save();
+    this.emitChange();
   }
 
   setMuted(m: boolean): void {
@@ -937,6 +948,8 @@ export class GameEngine {
     const view = new RaceView(race);
     try {
       await view.build(this.stage.density, this.stage.quality);
+      if (view.brakingLine) view.brakingLine.mode = this.profile.settings.assist ?? 'braking';
+      view.onSplash = (power) => { if (this.mode === 'race') this.audio.splash(power); };
     } catch (err) {
       console.error('race build failed', err);
       this.mode = 'menu';

@@ -70,6 +70,8 @@ export class Kart {
   landImpact = 0;
   onRoad = true;
   surface: Surface = 'asphalt';
+  /** Depth 0..1 of standing water under the kart (aquaplaning). */
+  puddle = 0;
   pitch = 0;
   roll = 0;
   steerVis = 0;
@@ -260,6 +262,9 @@ export class Kart {
     let lateral = this.vel.x * right.x + this.vel.z * right.z;
     const max = this.maxSpeed;
     const traction = this.airborne || zeroG ? 0 : 1;
+    // Standing water: with speed the tyres ride up on it (aquaplaning) and lose grip and steering bite.
+    this.puddle = traction ? track.puddleAt(this.hit.s, this.hit.lateral) : 0;
+    const aqua = this.puddle * THREE.MathUtils.clamp((Math.abs(this.speed) - 20) / 25, 0, 1);
 
     // Nitro: tap to burn one bar.
     if (c.nitro && !busted && this.nitro >= 0.33 && !this.has('nonitro')) {
@@ -279,6 +284,7 @@ export class Kart {
         else this.speed = Math.max(this.speed - this.accel * 0.6 * -throttle * dt, -9);
       }
       this.speed -= this.speed * (throttle === 0 ? 0.8 : 0.12) * dt;
+      if (this.puddle > 0) this.speed -= this.speed * 0.35 * this.puddle * dt;
       if (this.speed > max) this.speed = Math.max(max, this.speed - (this.speed - max) * 4.5 * dt - 6 * dt);
       // Hills: gravity along the slope (softened for arcade feel).
       const slope = (track.heightAt(this.hit.s + 2) - track.heightAt(this.hit.s - 2)) / 4;
@@ -323,13 +329,15 @@ export class Kart {
       yaw = steer * this.turnRate * speedFactor * highSpeedUndersteer * curbBite * Math.sign(this.speed || 1);
     }
     if (zeroG) yaw = 2.5;
-    this.heading -= yaw * handling * dt;
+    this.heading -= yaw * handling * (1 - 0.35 * aqua) * dt;
 
     // Lateral grip & tyre scrub.
     let grip = (this.drifting ? 4.4 : this.grip) * surf.grip * this.fxv('grip', 1);
     if (!this.onRoad) grip *= 0.78;
+    grip *= 1 - 0.5 * aqua;
     if (traction) {
       lateral *= Math.exp(-grip * dt);
+      lateral += Math.sin(raceTime * 6.3 + this.id * 1.7) * aqua * 2.5 * dt;
       // Scrub forward speed when sliding heavily sideways outside a drift boost
       if (Math.abs(lateral) > 2.0 && this.boostTime <= 0) {
         this.speed -= Math.min(Math.abs(lateral) * 0.28, 5.2) * dt;

@@ -104,7 +104,7 @@ function studioFloorTex(): THREE.CanvasTexture {
     g.strokeRect(X(-2.8), Z(-3.8), 5.6 * PX, 7.6 * PX);
 
     g.fillStyle = 'rgba(255,255,255,0.55)';
-    g.font = `700 ${0.32 * PX}px "Chakra Petch", sans-serif`;
+    g.font = `700 ${0.32 * PX}px "Barlow Semi Condensed", sans-serif`;
     g.textAlign = 'center';
     g.fillText('FORZA WORKS LAB  ·  TELEMETRY BAY 01', X(0), Z(4.25));
   });

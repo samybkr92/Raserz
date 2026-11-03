@@ -7,6 +7,7 @@ import { SAMPLES } from '../game/track';
 import { chunkByCell, instanceProp, loadGLB } from './assets';
 import { waterNormal } from './textures';
 import { makeFacadeMaterial, pickFacadeStyle, facadeStoreys } from './facade';
+import { impostorTrees, type TreeSpot } from './impostor';
 import { cityLandmark, portCranes } from './landmarks';
 import { FILL, fillRoadside } from './roadside';
 import type { Atmosphere } from '../data/atmosphere';
@@ -132,6 +133,13 @@ const TREE_MODELS: Record<Style['trees'], [string, number, number][]> = {
   cypress: [['hero/tree_cypress.glb', 0.8, 1.3], ['hero/tree_cypress.glb', 0.9, 1.4], ['hero/tree_broad_b.glb', 0.8, 1.1], ['hero/palm_b.glb', 0.9, 1.1]],
   acacia: [['hero/tree_acacia.glb', 0.8, 1.3], ['hero/palm_b.glb', 0.85, 1.1]],
   none: [['hero/tree_broad_b.glb', 0.5, 0.7]],
+};
+
+// Realistic baked trees (impostors, src/gfx/impostor.ts) where a city's trees are broad-leaved: name, height range (m).
+const IMPOSTOR_TREES: Partial<Record<Style['trees'], [string, number, number][]>> = {
+  broad: [['jacaranda', 9, 13], ['jacaranda', 8, 11], ['small', 5.5, 7.5]],
+  tropical: [['island', 6, 9], ['jacaranda', 8, 11]],
+  none: [['small', 4, 6]],
 };
 
 // ---------- helpers ----------
@@ -1049,7 +1057,15 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     'hero/tree_broad_b.glb': 'hero/tree_broad_lo.glb', 'hero/tree_tropical.glb': 'hero/tree_broad_lo.glb', 'hero/tree_cypress.glb': 'hero/tree_cypress_lo.glb',
     'hero/tree_acacia.glb': 'hero/tree_acacia_lo.glb',
   };
+  const impostorSet = IMPOSTOR_TREES[style.trees];
+  const impostorSpots = new Map<string, TreeSpot[]>();
   const plant = (x: number, z: number, scale = 1) => {
+    if (impostorSet) {
+      const [name, h0, h1] = impostorSet[Math.floor(rand() * impostorSet.length)];
+      if (!impostorSpots.has(name)) impostorSpots.set(name, []);
+      impostorSpots.get(name)!.push({ x, y: heightAt(x, z) - 0.1, z, yaw: rand() * Math.PI * 2, height: (h0 + rand() * (h1 - h0)) * scale });
+      return;
+    }
     const [hi, a, b] = models[Math.floor(rand() * models.length)];
     const hq = track.query(x, z);
     const d = Math.abs(hq.lateral) - track.wallAt(hq.index);
@@ -1105,6 +1121,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       }
     }
   }
+  for (const [name, spots] of impostorSpots) group.add(impostorTrees(name, spots));
   await Promise.all([...byModel].map(async ([key, ms]) => {
     const [model, far] = key.split('|');
     const g = await instanceProp(model, ms, 140);

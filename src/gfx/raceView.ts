@@ -9,6 +9,8 @@ import { CarProbe } from './carProbe';
 import { KartView } from './kartView';
 import { Effects } from './effects';
 import { makeEntityMesh, updateEntityMesh } from './entityView';
+import { buildPuddles, type PuddleView } from './puddles';
+import { BrakingLine } from './brakingLine';
 
 const SURFACE_DUST: Record<string, number> = { dirt: 0xb8915a, sand: 0xe8c890, snow: 0xffffff, wet: 0xc8d8e8, cobble: 0xd8d0c0, asphalt: 0xe8e8f0 };
 
@@ -25,6 +27,12 @@ export class RaceView {
   /** Wet-road reflection (set on wet tracks at high quality; the stage renders it each frame). */
   mirror: WetMirror | null = null;
   private reticles: THREE.Sprite[] = [];
+  private puddles: PuddleView | null = null;
+  /** Braking-line assist ahead of the player (mode set from the player's settings). */
+  brakingLine: BrakingLine | null = null;
+  /** Fires when a kart near the camera hits standing water (audio). */
+  onSplash: ((power: number) => void) | null = null;
+  private splashT = 0;
   private reticleMat: THREE.SpriteMaterial | null = null;
 
   constructor(readonly race: Race) {
@@ -34,6 +42,10 @@ export class RaceView {
   async build(density: number, quality: 'low' | 'medium' | 'high' | 'ultra' = 'ultra'): Promise<void> {
     this.trackView = await buildTrackView(this.race.track, density, quality);
     this.group.add(this.trackView.group, this.effects.group);
+    this.puddles = buildPuddles(this.race.track, atmosphereFor(this.race.track.def.id).weather.includes('rain'));
+    if (this.puddles) this.group.add(this.puddles.mesh);
+    this.brakingLine = new BrakingLine(this.race.track);
+    this.group.add(this.brakingLine.mesh);
     for (const k of this.race.karts) {
       const v = new KartView(k, this.group, !!this.race.track.def.palette.night);
       this.karts.push(v);
@@ -48,6 +60,13 @@ export class RaceView {
         const m = new WetMirror(0.5);
         for (const { mat, wet: w } of wet.mats) m.attach(mat, w);
         for (const o of wet.flat) m.hide(o);
+        if (this.puddles) {
+          // Puddles are the sharpest mirrors of all.
+          m.attach(this.puddles.mat, 1.1);
+          this.puddles.mat.customProgramCacheKey = () => 'raserz-puddle-mirror';
+          m.hide(this.puddles.mesh);
+        }
+        if (this.brakingLine) m.hide(this.brakingLine.mesh);
         this.mirror = m;
       }
       const pv = this.karts.find((v) => v.kart.isPlayer);
@@ -95,6 +114,9 @@ export class RaceView {
     const race = this.race;
     this.trackView?.update(dt, this.time, this.camera);
     if (this.mirror) this.mirror.planeY = race.track.heightAt(race.player.hit.s) + 0.03;
+    this.puddles?.update(this.time);
+    this.brakingLine?.update(race.player, race.phase !== 'done');
+    this.splashT -= dt;
     for (const v of this.karts) {
       const k = v.kart;
       const ground = race.track.heightAt(k.hit.s);
@@ -117,6 +139,15 @@ export class RaceView {
       // (Not for the player's own kart: the camera sits right in that spray.)
       // The spray is unlit: at night it takes the dark of the street, not a white glow.
       if (this.wet >= 0.5 && !k.isPlayer && k.onRoad && Math.abs(k.speed) > 12 && Math.random() < 0.25) this.effects.dust(wheels[Math.random() < 0.5 ? 0 : 1].clone().setY(ground + 0.1), this.race.track.def.palette.night ? 0x4a525c : 0xdfe8ff, 1, 0.16);
+      // Standing water: a sheet of spray off every tyre, and a hiss when it is close to the camera.
+      if (k.puddle > 0.12 && Math.abs(k.speed) > 9) {
+        const night = this.race.track.def.palette.night;
+        for (const w of wheels) if (Math.random() < 0.75) this.effects.dust(w.clone().setY(ground + 0.2), night ? 0x5a636e : 0xe8f0fa, k.isPlayer ? 1 : 2, 0.35 + k.puddle * 0.5);
+        if (this.splashT <= 0 && (k.isPlayer || camD < 30)) {
+          this.splashT = 0.45;
+          this.onSplash?.(k.puddle * Math.min(1, Math.abs(k.speed) / 30) * (k.isPlayer ? 1 : 0.6));
+        }
+      }
       if (k.boostTime > 0 && Math.random() < (k.isPlayer ? 0.12 : 0.3)) this.effects.dust(back.clone().setY(k.pos.y + 0.6), 0x9fdcff, 1, k.isPlayer ? 0.22 : 0.35);
       // Slipstream: wisps of air streaming past the car in the tow.
       if (k.has('draft') && Math.random() < (k.isPlayer ? 0.7 : 0.2)) this.effects.dust(k.pos.clone().addScaledVector(right, (Math.random() - 0.5) * 3.2).setY(ground + 0.4 + Math.random() * 1.1), 0xe6efff, 1, 0.1);

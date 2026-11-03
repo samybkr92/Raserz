@@ -60,6 +60,14 @@ export class AIDriver {
         lane = h.lateral + (h.lateral > 0 ? -1 : 1) * (e.radius + 3.2);
       }
     }
+    // Most drivers read the standing water and keep their tyres out of the deep puddles.
+    if (k.isPlayer || this.seed % 3 !== 0) for (const p of t.puddles) {
+      const ds = t.deltaS(k.hit.s, p.s);
+      if (p.deep > 0.75 && ds > 2 && ds < look + 20 && Math.abs(p.lat - lane) < p.w / 2 + 1.4) {
+        const dir = Math.abs(p.lat) > 2 ? -Math.sign(p.lat) : lane >= p.lat ? 1 : -1;
+        lane = p.lat + dir * (p.w / 2 + 2);
+      }
+    }
     const half = t.halfWidthAt(idx) - 1.3;
     lane = THREE.MathUtils.clamp(lane, -half, half);
     if (k.has('blind')) lane += Math.sin(race.time * 3 + this.seed) * 4;

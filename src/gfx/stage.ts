@@ -29,7 +29,7 @@ const PRESETS: Record<Quality, Preset> = {
   low: { pr: 1.0, shadow: 1024, shadowSpan: 34, post: null, density: 0.5, exposureMul: 1.0, envMul: 0.9, reflections: false },
   medium: { pr: 1.35, shadow: 2048, shadowSpan: 42, post: { ao: false, bloom: true, msaa: 0 }, density: 0.8, exposureMul: 1.0, envMul: 1.0, reflections: false },
   high: { pr: 1.6, shadow: 2048, shadowSpan: 48, post: { ao: 'medium', bloom: true, msaa: 4 }, density: 1.0, exposureMul: 1.0, envMul: 1.05, reflections: false },
-  ultra: { pr: 2.0, shadow: 4096, shadowSpan: 60, post: { ao: 'high', bloom: true, msaa: 4 }, density: 1.15, exposureMul: 1.0, envMul: 1.1, reflections: true },
+  ultra: { pr: 1.75, shadow: 4096, shadowSpan: 60, post: { ao: 'high', bloom: true, msaa: 4 }, density: 1.15, exposureMul: 1.0, envMul: 1.1, reflections: true },
 };
 
 /** `?gpu=1` treats a software rasteriser like a real GPU (full effects): used to capture review frames. */
@@ -301,7 +301,7 @@ export class Stage {
     const targetPr = this.isSoftwareGl
       ? 1.0
       : this.quality === 'ultra'
-        ? Math.min(Math.max(dpr, 2.0), pr.pr)
+        ? Math.min(Math.max(dpr, 1.5), pr.pr)
         : this.quality === 'high'
           ? Math.min(Math.max(dpr, 1.5), pr.pr)
           : this.quality === 'medium'
@@ -341,6 +341,27 @@ export class Stage {
   private frameMs = 16;
   private lastFrame = 0;
   private lastScaleChange = 0;
+
+  // F3: frame rate, frame time and the dynamic resolution scale, top right.
+  private perfEl: HTMLDivElement | null = null;
+  private perfAt = 0;
+
+  togglePerf(): void {
+    if (this.perfEl) { this.perfEl.remove(); this.perfEl = null; return; }
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;right:12px;top:64px;z-index:60;padding:6px 10px;border-radius:6px;background:rgba(5,5,6,0.85);'
+      + 'border:1px solid rgba(255,255,255,0.12);color:#f4f5f7;font:600 12px/1.4 "Plus Jakarta Sans",sans-serif;pointer-events:none;white-space:pre';
+    document.body.appendChild(el);
+    this.perfEl = el;
+  }
+
+  private updatePerf(now: number): void {
+    if (!this.perfEl || now - this.perfAt < 400) return;
+    this.perfAt = now;
+    const info = this.renderer.info.render;
+    this.perfEl.textContent = `${Math.round(1000 / Math.max(this.frameMs, 1))} fps · ${this.frameMs.toFixed(1)} ms\n`
+      + `${this.quality} · resolution ${Math.round(this.dynScale * 100)}% · ${info.calls} draws · ${(info.triangles / 1e6).toFixed(2)} M tris`;
+  }
 
   private adaptResolution(now: number): void {
     if (this.lastFrame) this.frameMs += (Math.min(now - this.lastFrame, 100) - this.frameMs) * 0.05;
@@ -840,6 +861,10 @@ export class Stage {
     const now = performance.now();
     const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, 0.1) : 1 / 60;
     this.adaptResolution(now);
+    this.updatePerf(now);
+    // Count every pass of the frame (post, probe, mirror) in the F3 overlay, not just the last one.
+    this.renderer.info.autoReset = false;
+    this.renderer.info.reset();
     this.updateFlare();
     if (this.reflections) {
       this.probe?.update(this.renderer, this.scene);

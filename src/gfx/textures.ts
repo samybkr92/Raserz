@@ -206,14 +206,14 @@ export function textTexture(text: string, bg: string, fg: string, w = 1024, h = 
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   if (subtext) {
-    g.font = `800 ${Math.round(h * 0.44)}px "Chakra Petch", "Barlow Semi Condensed", system-ui, sans-serif`;
+    g.font = `800 ${Math.round(h * 0.44)}px "Barlow Semi Condensed", system-ui, sans-serif`;
     g.fillStyle = fg;
     g.fillText(text, w / 2, h * 0.40);
-    g.font = `700 ${Math.round(h * 0.19)}px "Chakra Petch", system-ui, sans-serif`;
+    g.font = `700 ${Math.round(h * 0.19)}px "Plus Jakarta Sans", system-ui, sans-serif`;
     g.fillStyle = '#38bdf8';
     g.fillText(subtext, w / 2, h * 0.76);
   } else {
-    g.font = `800 ${Math.round(h * 0.52)}px "Chakra Petch", "Barlow Semi Condensed", system-ui, sans-serif`;
+    g.font = `800 ${Math.round(h * 0.52)}px "Barlow Semi Condensed", system-ui, sans-serif`;
     g.fillStyle = fg;
     g.fillText(text, w / 2, h * 0.52);
   }

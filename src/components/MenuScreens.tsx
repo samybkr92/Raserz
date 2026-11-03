@@ -823,6 +823,11 @@ export const SettingsScreen: React.FC<MenuProps> = ({ engine }) => {
             ))}
           </div>
         </Field>
+        <Field label="Driving line" aside={<span className="rz-small">Chevrons on the road turn red where you need to brake</span>}>
+          <Segmented<'off' | 'braking' | 'full'> value={s.assist ?? 'braking'} onChange={(a) => engine.setAssist(a)} options={[
+            { id: 'off', label: 'Off' }, { id: 'braking', label: 'Braking zones' }, { id: 'full', label: 'Full line' },
+          ]} />
+        </Field>
         <button type="button" className="rz-item" onClick={() => engine.setMuted(!s.muted)}>
           <GameIcon name={s.muted ? 'mute' : 'sound'} className="w-5 h-5" /><span className="rz-grow rz-h3" style={{ fontSize: 17 }}>Sound</span><span className="rz-small">{s.muted ? 'Off' : 'On'}</span>
         </button>

@@ -55,7 +55,7 @@ export interface Profile {
   campaign: { cleared: Record<number, number>; bosses: number[]; samyBeaten: boolean };
   trophies: Trophies;
   stats: Stats;
-  settings: { quality: 'auto' | 'low' | 'medium' | 'high' | 'ultra'; muted: boolean; name?: string; steer?: 'drag' | 'tilt' };
+  settings: { quality: 'auto' | 'low' | 'medium' | 'high' | 'ultra'; muted: boolean; name?: string; steer?: 'drag' | 'tilt'; assist?: 'off' | 'braking' | 'full' };
   /** Active tournament snapshot (resumable). */
   tournament: unknown | null;
 }

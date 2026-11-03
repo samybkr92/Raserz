@@ -9,3 +9,6 @@ Raserz in Blender by tools/blender/*.py.
 People: the paddock drivers (paddock/*.glb), and the trackside fans (hero/spectator_*.glb) are built from MakeHuman community data (base mesh, targets, skeleton, weights,
 skins, hair, clothes) with tools/blender/human.py. That data is CC0, except a few CC-BY 4.0 clothes
 credited in paddock/LICENSE.txt. Fetch it with tools/fetch_makehuman.sh.
+
+Tree impostors (hero/impostor_*.webp, baked by tools/blender/impostor.py) — Poly Haven models, CC0 1.0:
+jacaranda_tree, tree_small_02, island_tree_02 (https://polyhaven.com).

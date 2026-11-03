@@ -4,6 +4,10 @@ import * as THREE from 'three';
 import type { TrackDef, Surface, Sector } from '../data/tracks';
 import { buildLoop } from '../path';
 import { REAL_TRACKS, type RealTrack } from '../data/realTracks';
+import { atmosphereFor } from '../data/atmosphere';
+
+/** Standing water on a wet road: an ellipse len x w metres at lap distance s, lateral offset lat. */
+export interface Puddle { s: number; lat: number; len: number; w: number; deep: number }
 
 export const SAMPLES = 2400;
 export const RUNOFF = 2.6;
@@ -67,6 +71,10 @@ export class Track {
   /** AI racing line lateral offset and target speed. */
   readonly line: number[] = [];
   readonly safeSpeed: number[] = [];
+  /** Fastest speed each sample itself can be taken at (no braking look-ahead): the braking-line assist. */
+  readonly cornerSpeed: number[] = [];
+  /** Standing water on wet tracks (aquaplaning in kart physics, mirror pools in the view). */
+  readonly puddles: Puddle[] = [];
   readonly jumpsS: number[] = [];
   length = 0;
   private grid = new Map<string, number[]>();
@@ -316,6 +324,49 @@ export class Track {
       }
       this.safeSpeed.push(v);
     }
+    for (let i = 0; i < n; i++) {
+      let v = Infinity;
+      for (let k = -3; k <= 3; k++) v = Math.min(v, radiusSpeed[(i + k + n) % n]);
+      this.cornerSpeed.push(v);
+    }
+    // Standing water only where it is actually raining (a damp sunset street stays a mirror, not a lake).
+    const atmo = atmosphereFor(this.def.id);
+    this.buildPuddles(atmo.weather.includes('rain') ? atmo.wet : 0, this.def.id);
+  }
+
+  /** Puddles on wet tracks: most gather along the edges, one in three spreads across the racing line. */
+  private buildPuddles(wet: number, id: string): void {
+    if (wet < 0.55) return;
+    let seed = 7;
+    for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const count = Math.round((this.length / 160) * wet);
+    for (let p = 0; p < count; p++) {
+      const s = 80 + ((p + rnd() * 0.7) / count) * (this.length - 160);
+      if (this.jumpsS.some((j) => Math.abs(this.deltaS(j, s)) < 35)) continue;
+      const i = this.indexAt(s);
+      const half = this.width[i];
+      const len = 6 + rnd() * 10, w = 2.4 + rnd() * 3;
+      const across = rnd() < 0.34;
+      const side = rnd() < 0.5 ? -1 : 1;
+      const lat = across
+        ? THREE.MathUtils.clamp(this.line[i] + (rnd() - 0.5) * 2.5, -half + w / 2, half - w / 2)
+        : side * Math.max(0, half - w / 2 - 0.4 - rnd() * 1.6);
+      this.puddles.push({ s, lat, len, w, deep: 0.65 + rnd() * 0.35 });
+    }
+  }
+
+  /** Water depth 0..1 under a point of the road (0 when dry). */
+  puddleAt(s: number, lat: number): number {
+    let d = 0;
+    for (const p of this.puddles) {
+      const a = this.deltaS(p.s, s) / (p.len / 2);
+      if (a > 1 || a < -1) continue;
+      const b = (lat - p.lat) / (p.w / 2);
+      const q = a * a + b * b;
+      if (q < 1) d = Math.max(d, p.deep * Math.sqrt(1 - q));
+    }
+    return d;
   }
 
   private segLen(i: number): number {

@@ -3,7 +3,7 @@
 
 :root {
   --font-head: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
-  --font-mono: 'Chakra Petch', monospace;
+  --font-mono: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
   --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --sl: env(safe-area-inset-left, 0px);
   --sr: env(safe-area-inset-right, 0px);

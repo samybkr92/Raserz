@@ -575,7 +575,7 @@ function buildBarrierPostsAndChevrons(track: Track, night: boolean): THREE.Group
       cx.lineWidth = 6;
       cx.strokeRect(3, 3, 122, 74);
       cx.fillStyle = '#ffffff';
-      cx.font = '900 42px "Chakra Petch", monospace';
+      cx.font = '900 42px "Barlow Semi Condensed", sans-serif';
       cx.textAlign = 'center';
       cx.textBaseline = 'middle';
       cx.fillText(label, 64, 42);

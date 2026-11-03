@@ -98,7 +98,7 @@ export const DriverTelemetryChart: React.FC<DriverTelemetryChartProps> = ({ driv
               <PolarGrid stroke="#262626" />
               <PolarAngleAxis
                 dataKey="subject"
-                tick={{ fill: '#e5e5e5', fontSize: 10, fontFamily: 'Chakra Petch, monospace', fontWeight: 600 }}
+                tick={{ fill: '#e5e5e5', fontSize: 10, fontFamily: 'Barlow Semi Condensed, sans-serif', fontWeight: 600 }}
               />
               <PolarRadiusAxis
                 angle={30}
@@ -133,19 +133,19 @@ export const DriverTelemetryChart: React.FC<DriverTelemetryChartProps> = ({ driv
             <BarChart data={data} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
               <XAxis
                 dataKey="subject"
-                tick={{ fill: '#a3a3a3', fontSize: 9, fontFamily: 'Chakra Petch, monospace' }}
+                tick={{ fill: '#a3a3a3', fontSize: 9, fontFamily: 'Barlow Semi Condensed, sans-serif' }}
                 axisLine={{ stroke: '#333' }}
                 tickLine={false}
               />
               <YAxis
                 domain={[60, 100]}
-                tick={{ fill: '#737373', fontSize: 9, fontFamily: 'Chakra Petch, monospace' }}
+                tick={{ fill: '#737373', fontSize: 9, fontFamily: 'Barlow Semi Condensed, sans-serif' }}
                 axisLine={{ stroke: '#333' }}
                 tickLine={false}
               />
               <Tooltip content={customTooltip} />
               <Legend
-                wrapperStyle={{ fontSize: 10, fontFamily: 'Chakra Petch, monospace', paddingTop: 4 }}
+                wrapperStyle={{ fontSize: 10, fontFamily: 'Barlow Semi Condensed, sans-serif', paddingTop: 4 }}
                 iconSize={8}
               />
               <Bar name={driver.name} dataKey="driver" fill="#ff2b3d" radius={[2, 2, 0, 0]} />
