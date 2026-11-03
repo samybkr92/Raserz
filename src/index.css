@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./ui/rz.css";
 
 :root {
   --font-head: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;

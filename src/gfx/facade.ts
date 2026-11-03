@@ -221,9 +221,15 @@ export function makeFacadeMaterial(o: FacadeOptions): THREE.MeshStandardMaterial
             // Street level: shopfronts with dark frames, a fascia sign, a door every few bays.
             float shop = fRect(cell, vec2(0.08, 0.06), vec2(0.92, 0.72));
             float fascia = fRect(cell, vec2(0.04, 0.78), vec2(0.96, 0.92));
-            vec3 signC = 0.5 + 0.5 * cos(6.2831 * (fHash(cellId * 3.1 + seed) + vec3(0.0, 0.33, 0.67)));
-            col = mix(col, signC * 0.55, fascia);
-            fEmit += signC * fascia * uNight * 0.9 * step(0.45, fHash(cellId + 9.0));
+            // Shopfront colours: classic streets keep painted-wood greens, burgundies, navy and black; the modern and
+            // Asian streets get brighter signs (which light up at night).
+            float sh = fHash(vec2(floor(f.x / (bay * 2.0)), seed * 17.0));
+            vec3 classic = sh < 0.25 ? vec3(0.06, 0.16, 0.11) : sh < 0.5 ? vec3(0.26, 0.05, 0.07) : sh < 0.75 ? vec3(0.05, 0.07, 0.16) : vec3(0.04);
+            vec3 bright = 0.5 + 0.5 * cos(6.2831 * (sh + vec3(0.0, 0.33, 0.67)));
+            bool modernSt = st == 3 || st == 5;
+            vec3 signC = modernSt ? bright * 0.6 : classic;
+            col = mix(col, signC, fascia);
+            fEmit += (modernSt ? bright : vec3(1.0, 0.86, 0.64) * 0.35) * fascia * uNight * 0.9 * step(0.45, fHash(cellId + 9.0));
             col = mix(col, vec3(0.08), fRect(cell, vec2(0.06, 0.04), vec2(0.94, 0.74)) - shop);
             glass = shop;
             if (st == 0) glass *= step(0.25, roomSeed); // closed shutters on some shops

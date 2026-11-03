@@ -82,56 +82,25 @@ export function App() {
         </div>
       </div>
 
-      {/* Loading & Rival Duel Overlay */}
+      {/* Loading, and the rival duel card before story races */}
       {(!engine || engine.mode === 'loading') && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-black p-6">
+        <div className="rz-screen rz-scrim-full" style={{ zIndex: 50, background: 'var(--rz-bg)', placeItems: 'center', gridTemplateRows: '1fr auto' }}>
           {engine?.duelInfo ? (
-            <div className="carbon-panel p-8 max-w-2xl w-full flex flex-col items-center text-center gap-4 border-t-2 border-t-[#ff1e38]">
-              <div className="font-mono-tech text-xs font-bold tracking-[0.28em] text-[#00e5ff] uppercase">
-                CHAPTER {engine.duelInfo.chapterIndex} · {engine.duelInfo.chapterTitle}
+            <div className="rz-col" style={{ alignItems: 'center', textAlign: 'center', gap: 18, maxWidth: 860 }}>
+              <span className="rz-eyebrow">Chapter {engine.duelInfo.chapterIndex} · {engine.duelInfo.chapterTitle}</span>
+              <div className="rz-row" style={{ gap: 28, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <span className="rz-h0" style={{ fontSize: 'clamp(48px, 7vw, 96px)', paddingBottom: 8, borderBottom: `4px solid ${engine.duelInfo.heroColor}` }}>{engine.duelInfo.heroName}</span>
+                <span className="rz-h2 rz-red" style={{ fontStyle: 'italic' }}>vs</span>
+                <span className="rz-h0" style={{ fontSize: 'clamp(48px, 7vw, 96px)', paddingBottom: 8, borderBottom: `4px solid ${engine.duelInfo.rivalColor}` }}>{engine.duelInfo.rivalName}</span>
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-6 my-2">
-                <span
-                  className="font-head font-extrabold text-5xl sm:text-6xl uppercase text-white pb-1.5 border-b-4"
-                  style={{ borderBottomColor: engine.duelInfo.heroColor }}
-                >
-                  {engine.duelInfo.heroName}
-                </span>
-                <span className="font-head font-extrabold text-2xl text-[#ff1e38] italic">VS</span>
-                <span
-                  className="font-head font-extrabold text-5xl sm:text-6xl uppercase text-white pb-1.5 border-b-4"
-                  style={{ borderBottomColor: engine.duelInfo.rivalColor }}
-                >
-                  {engine.duelInfo.rivalName}
-                </span>
-              </div>
-              {engine.duelInfo.quote && (
-                <blockquote className="text-base italic text-neutral-300 max-w-lg">
-                  “{engine.duelInfo.quote}”
-                </blockquote>
-              )}
+              {engine.duelInfo.quote && <p className="rz-quote" style={{ fontSize: 18, textAlign: 'left' }}>“{engine.duelInfo.quote}”</p>}
             </div>
           ) : (
-            <div className="flex flex-col items-center text-center gap-2">
-              <div className="font-mono-tech text-xs font-bold tracking-[0.45em] text-[#00e5ff] uppercase">
-                WORLD SERIES HYPERWORKS
-              </div>
-              <div className="font-head font-black italic text-6xl sm:text-8xl tracking-wider text-white">
-                RASER<span className="text-[#ff1e38]">Z</span>
-              </div>
-            </div>
+            <h1 className="rz-h0">RASER<b>Z</b></h1>
           )}
-
-          <div className="flex flex-col items-center gap-2.5 w-full max-w-xs">
-            <div className="w-full h-1.5 bg-neutral-900 overflow-hidden border border-white/15">
-              <div
-                className="h-full bg-[#00e5ff] transition-all duration-200"
-                style={{ width: `${engine?.loadingProgress ?? 30}%` }}
-              />
-            </div>
-            <div className="font-mono-tech text-xs font-bold tracking-[0.22em] text-neutral-400 uppercase">
-              {engine?.loadingLabel ?? 'LOADING TELEMETRY…'}
-            </div>
+          <div className="rz-col" style={{ alignItems: 'center', gap: 10, width: 'min(320px, 80vw)' }}>
+            <div className="rz-bar red" style={{ width: '100%', height: 3 }}><i style={{ width: `${engine?.loadingProgress ?? 30}%` }} /></div>
+            <span className="rz-eyebrow">{engine?.loadingLabel ?? 'Loading'}</span>
           </div>
         </div>
       )}

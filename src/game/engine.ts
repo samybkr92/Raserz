@@ -544,7 +544,8 @@ export class GameEngine {
       };
       const isPaddock = this.garageBackdrop === 'paddock' && this.screen !== 'shop';
       if (!isPaddock) {
-        await this.showroomView.studioGarage(previewSetup, hq).then(done);
+        const withDriver = this.screen === 'hero' || (this.screen === 'garage' && this.garageTab === 'drivers');
+        await this.showroomView.studioGarage(previewSetup, hq, withDriver).then(done);
       } else {
         await this.showroomView.garage(previewSetup, hq, others, focusId).then(done);
       }

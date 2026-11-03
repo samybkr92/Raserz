@@ -135,13 +135,13 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
         const dirLabel = maxC > 0 ? 'RIGHT' : 'LEFT';
         const arrow = maxC > 0 ? '>>' : '<<';
         if (jumpAhead !== undefined) {
-          paceHtml = `<div class="inline-flex items-center gap-2 px-3 py-1 bg-black/95 border border-purple-400/70 text-purple-300 font-mono-tech text-xs font-extrabold tracking-[0.18em] uppercase shadow-lg"><span>^^ CREST JUMP</span><span class="text-white/80">${Math.round(t.deltaS(p.hit.s, jumpAhead))}M</span></div>`;
+          paceHtml = `<div class="inline-flex items-center gap-2 px-3 py-1 bg-black/95 border border-white/40 text-white font-hudnum text-xs font-extrabold tracking-[0.18em] uppercase shadow-lg"><span>^^ CREST JUMP</span><span class="text-white/80">${Math.round(t.deltaS(p.hit.s, jumpAhead))}M</span></div>`;
         } else if (signChanges >= 1 && absC > 0.015) {
-          paceHtml = `<div class="inline-flex items-center gap-2 px-3 py-1 bg-black/95 border border-[#00e5ff]/70 text-[#00e5ff] font-mono-tech text-xs font-extrabold tracking-[0.18em] uppercase shadow-lg"><span>&lt;&gt; CHICANE ${dirLabel}</span><span class="text-white/80">${peakDist}M</span></div>`;
+          paceHtml = `<div class="inline-flex items-center gap-2 px-3 py-1 bg-black/95 border border-white/40 text-white font-hudnum text-xs font-extrabold tracking-[0.18em] uppercase shadow-lg"><span>&lt;&gt; CHICANE ${dirLabel}</span><span class="text-white/80">${peakDist}M</span></div>`;
         } else if (absC > 0.032) {
-          paceHtml = `<div class="inline-flex items-center gap-2 px-3.5 py-1 bg-black/95 border border-[#ff1e38] text-[#ff1e38] font-mono-tech text-xs font-extrabold tracking-[0.18em] uppercase shadow-lg"><span>${arrow} HAIRPIN ${dirLabel}</span><span class="text-white">${peakDist}M</span></div>`;
+          paceHtml = `<div class="inline-flex items-center gap-2 px-3.5 py-1 bg-black/95 border border-[#ff2b3d] text-[#ff2b3d] font-hudnum text-xs font-extrabold tracking-[0.18em] uppercase shadow-lg"><span>${arrow} HAIRPIN ${dirLabel}</span><span class="text-white">${peakDist}M</span></div>`;
         } else if (absC > 0.018) {
-          paceHtml = `<div class="inline-flex items-center gap-2 px-3 py-1 bg-black/95 border border-white/40 text-white font-mono-tech text-xs font-bold tracking-[0.16em] uppercase shadow-md"><span>${maxC > 0 ? '>' : '<'} APEX ${dirLabel}</span><span class="text-[#00e5ff]">${peakDist}M</span></div>`;
+          paceHtml = `<div class="inline-flex items-center gap-2 px-3 py-1 bg-black/95 border border-white/40 text-white font-hudnum text-xs font-bold tracking-[0.16em] uppercase shadow-md"><span>${maxC > 0 ? '>' : '<'} APEX ${dirLabel}</span><span class="text-[#a2a7af]">${peakDist}M</span></div>`;
         }
         if (lastPaceHtml.current !== paceHtml) {
           lastPaceHtml.current = paceHtml;
@@ -180,11 +180,11 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
                 : 'bg-black/90 text-neutral-200 border-white/12'
             }">
               <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-mono-tech w-4 text-right ${isMe ? 'text-black font-extrabold' : 'text-neutral-400'}">${k.place}</span>
+                <span class="font-hudnum w-4 text-right ${isMe ? 'text-black font-extrabold' : 'text-neutral-400'}">${k.place}</span>
                 <i class="w-1 h-3.5 shrink-0" style="background:${hex}"></i>
                 <span class="truncate uppercase font-head text-xs tracking-wider">${label}</span>
               </div>
-              <span class="font-mono-tech text-[10px] tabular-nums ${isMe ? 'text-black font-bold' : 'text-neutral-400'}">${statusText}</span>
+              <span class="font-hudnum text-[10px] tabular-nums ${isMe ? 'text-black font-bold' : 'text-neutral-400'}">${statusText}</span>
             </div>`;
           }
           if (boardRef.current.innerHTML !== html) {
@@ -213,13 +213,13 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
             const hex = '#' + def.color.toString(16).padStart(6, '0');
             slot0IconRef.current.style.color = hex;
             slot0NameRef.current.textContent = locked ? 'JAMMED' : def.name;
-            slot0NameRef.current.style.color = locked ? '#f43f5e' : '#ffffff';
-            slot0Ref.current.style.borderColor = locked ? '#f43f5e' : hex;
+            slot0NameRef.current.style.color = locked ? '#ff2b3d' : '#ffffff';
+            slot0Ref.current.style.borderColor = locked ? '#ff2b3d' : hex;
             slot0Ref.current.style.opacity = '1';
           } else {
             if (slot0IconRef.current.innerHTML !== '') slot0IconRef.current.innerHTML = '';
             slot0NameRef.current.textContent = 'POD EMPTY';
-            slot0NameRef.current.style.color = '#64748b';
+            slot0NameRef.current.style.color = '#61666f';
             slot0Ref.current.style.borderColor = 'rgba(255,255,255,0.14)';
             slot0Ref.current.style.opacity = '0.65';
           }
@@ -245,16 +245,16 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
       // Mode Banner (Elimination / Chrono / Boss)
       if (modeBannerRef.current) {
         if (race.cfg.format === 'elimination' && race.phase === 'racing') {
-          modeBannerRef.current.innerHTML = `<span class="inline-flex items-center gap-2 px-3 py-1 rounded bg-slate-950/90 border border-rose-500/50 font-head uppercase text-xs tracking-wider text-slate-200">${icon('elimination')} ELIMINATION <b class="font-mono-tech text-rose-400 text-sm">${Math.ceil(race.eliminationIn)}s</b></span>`;
+          modeBannerRef.current.innerHTML = `<span class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#0d0e10]/90 border border-[#ff2b3d]/60 font-head uppercase text-xs tracking-wider text-white">${icon('elimination')} ELIMINATION <b class="font-hudnum text-[#ff2b3d] text-sm">${Math.ceil(race.eliminationIn)}s</b></span>`;
         } else if (race.cfg.format === 'chrono') {
           const low = race.chronoLeft < 5;
-          modeBannerRef.current.innerHTML = `<span class="inline-flex items-center gap-2 px-3.5 py-1 rounded bg-slate-950/90 border ${
-            low ? 'border-rose-500 text-rose-400 animate-pulse' : 'border-cyan-400/40 text-cyan-300'
-          } font-mono-tech text-base font-bold">${icon('chrono')} ${race.chronoLeft.toFixed(1)}s</span>`;
+          modeBannerRef.current.innerHTML = `<span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-md bg-[#0d0e10]/90 border ${
+            low ? 'border-[#ff2b3d] text-[#ff2b3d] animate-pulse' : 'border-white/30 text-white'
+          } font-hudnum text-base font-bold">${icon('chrono')} ${race.chronoLeft.toFixed(1)}s</span>`;
         } else if (race.cfg.format === 'boss') {
           const boss = race.karts.find((k) => !k.isPlayer);
           if (boss) {
-            modeBannerRef.current.innerHTML = `<span class="inline-flex items-center gap-2 px-3 py-1 rounded bg-slate-950/90 border border-rose-500/40 font-head uppercase text-xs tracking-wider text-slate-200">${icon('boss')} VS <b class="text-rose-400">${boss.driver.name}</b></span>`;
+            modeBannerRef.current.innerHTML = `<span class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#0d0e10]/90 border border-[#ff2b3d]/50 font-head uppercase text-xs tracking-wider text-white">${icon('boss')} VS <b class="text-[#ff2b3d]">${boss.driver.name}</b></span>`;
           }
         } else {
           modeBannerRef.current.innerHTML = '';
@@ -298,10 +298,10 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           const el = children[i] as HTMLElement;
           if (i < activeLeds) {
             el.style.opacity = '1';
-            el.style.background = i >= 9 ? '#f43f5e' : i >= 6 ? '#10b981' : '#38bdf8';
+            el.style.background = i >= 9 ? '#ff2b3d' : '#f4f5f7';
           } else {
             el.style.opacity = '0.16';
-            el.style.background = '#94a3b8';
+            el.style.background = '#a2a7af';
           }
         }
       }
@@ -309,20 +309,20 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
       if (driftLabelRef.current) {
         driftLabelRef.current.textContent =
           p.boostTime > 0
-            ? 'OVERBOOST ACTIVE'
+            ? 'BOOST'
             : p.drifting
-              ? `DRIFT TIER ${Math.max(1, p.driftLevel)}`
+              ? `DRIFT ${Math.max(1, p.driftLevel)}`
               : p.onRoad
-                ? 'GRIP OPTIMAL'
+                ? 'GRIP'
                 : 'OFF-TRACK';
         driftLabelRef.current.style.color =
           p.boostTime > 0
-            ? '#f43f5e'
+            ? '#ff2b3d'
             : p.drifting
-              ? '#38bdf8'
+              ? '#f4f5f7'
               : p.onRoad
-                ? '#10b981'
-                : '#f43f5e';
+                ? '#f4f5f7'
+                : '#ff2b3d';
       }
 
       // 3-Cell Segmented Nitro Bar
@@ -333,7 +333,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
         if (!cell) continue;
         const fill = Math.max(0, Math.min(1, (nFrac - c / 3) * 3));
         cell.style.width = `${(fill * 100).toFixed(0)}%`;
-        cell.style.background = fill >= 0.99 ? '#38bdf8' : '#0284c7';
+        cell.style.background = fill >= 0.99 ? '#f4f5f7' : '#a2a7af';
       }
       if (nitroKeyRef.current) {
         nitroKeyRef.current.textContent = `${Math.floor(nFrac * 3 + 0.01)}/3 ${keyNitro}`;
@@ -347,7 +347,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
       if (ultFillRef.current) {
         const w = p.ultTime > 0 ? (p.ultTime / 5) * 100 : ultPct;
         ultFillRef.current.style.width = `${Math.max(0, Math.min(100, w))}%`;
-        ultFillRef.current.style.background = ultReady || p.ultTime > 0 ? '#06b6d4' : '#64748b';
+        ultFillRef.current.style.background = ultReady || p.ultTime > 0 ? '#ff2b3d' : '#61666f';
       }
       if (ultSubRef.current) {
         ultSubRef.current.textContent =
@@ -358,7 +358,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
               : ultReady
                 ? `READY [${keyUlt}]`
                 : `${ultPct}%`;
-        ultSubRef.current.style.color = ultReady || p.ultTime > 0 ? '#22d3ee' : '#94a3b8';
+        ultSubRef.current.style.color = ultReady || p.ultTime > 0 ? '#ff2b3d' : '#a2a7af';
       }
 
       // Armor Bar with Trailing Ghost Bar
@@ -392,7 +392,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           if (lastCountAt.current !== ev.countdownAt) {
             lastCountAt.current = ev.countdownAt;
             countRef.current.textContent = ev.countdown > 0 ? `${ev.countdown}` : 'GO!';
-            countRef.current.style.color = ev.countdown > 0 ? '#ffffff' : '#10b981';
+            countRef.current.style.color = ev.countdown > 0 ? '#ffffff' : '#ff2b3d';
             countRef.current.classList.remove('hidden');
           }
         } else {
@@ -407,7 +407,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           toastsRef.current.innerHTML = ev.toasts
             .map(
               (toast) =>
-                `<div class="px-2.5 py-1 rounded bg-slate-950/90 border-l-2 border-cyan-400 text-[11px] font-mono-tech font-bold tracking-wider uppercase text-white shadow-md">${toast.text}</div>`,
+                `<div class="px-2.5 py-1 rounded-md bg-[#0d0e10]/90 border-l-2 border-[#ff2b3d] text-[11px] font-hudnum font-bold tracking-wider uppercase text-white shadow-md">${toast.text}</div>`,
             )
             .join('');
         }
@@ -446,7 +446,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
 
           // Outer track casing
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.strokeStyle = 'rgba(244, 245, 247, 0.28)';
           ctx.lineWidth = 7;
           ctx.lineJoin = 'round';
           ctx.beginPath();
@@ -458,13 +458,13 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           ctx.stroke();
 
           // Inner asphalt ribbon
-          ctx.strokeStyle = 'rgba(15, 23, 42, 0.95)';
+          ctx.strokeStyle = 'rgba(10, 10, 12, 0.95)';
           ctx.lineWidth = 4;
           ctx.stroke();
 
           // Start/Finish marker
           if (pts[0]) {
-            ctx.fillStyle = '#38bdf8';
+            ctx.fillStyle = '#f4f5f7';
             ctx.beginPath();
             ctx.arc(mx(pts[0].x), mz(pts[0].z), 4, 0, Math.PI * 2);
             ctx.fill();
@@ -485,8 +485,8 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           ctx.save();
           ctx.translate(px, pz);
           ctx.rotate(Math.atan2(Math.sin(p.heading), Math.cos(p.heading)));
-          ctx.fillStyle = '#22d3ee';
-          ctx.strokeStyle = '#090b10';
+          ctx.fillStyle = '#ff2b3d';
+          ctx.strokeStyle = '#050506';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.moveTo(0, -6);
@@ -516,9 +516,9 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
       <div className="fixed inset-0 pointer-events-none z-20">
         <div
           id="intro-card"
-          className="fixed left-10 bottom-[calc(8vh+28px)] carbon-panel border-t-2 border-t-[#ff1e38] px-6 py-4 flex flex-col gap-1 max-w-lg"
+          className="fixed left-10 bottom-[calc(8vh+28px)] rz-hud-panel border-t-2 border-t-[#ff2b3d] px-6 py-4 flex flex-col gap-1 max-w-lg"
         >
-          <div className="flex items-center gap-2 text-xs font-bold tracking-[0.24em] text-[#00e5ff] uppercase">
+          <div className="flex items-center gap-2 text-xs font-bold tracking-[0.24em] text-[#a2a7af] uppercase">
             <CountryFlag code={drone.flag} className="w-5 h-3.5" />
             <span>
               {drone.country} · {drone.city}
@@ -527,16 +527,16 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           <h2 className="font-head font-black text-4xl sm:text-5xl uppercase tracking-tight text-white leading-none">
             {drone.trackName}
           </h2>
-          <div className="font-mono-tech text-xs font-semibold tracking-[0.16em] uppercase text-neutral-300 mt-1">
+          <div className="font-hudnum text-xs font-semibold tracking-[0.16em] uppercase text-neutral-300 mt-1">
             RASERZ STREET SERIES · {drone.laps} LAPS{drone.reverse ? ' · REVERSE CIRCUIT' : ''}
           </div>
         </div>
         <button
           type="button"
           onClick={() => engine.endDrone()}
-          className="pointer-events-auto fixed right-10 bottom-[calc(8vh+28px)] carbon-panel hover:border-white px-4 py-2.5 font-mono-tech text-xs font-bold tracking-[0.18em] uppercase text-white transition cursor-pointer"
+          className="pointer-events-auto fixed right-10 bottom-[calc(8vh+28px)] rz-hud-panel hover:border-white px-4 py-2.5 font-hudnum text-xs font-bold tracking-[0.18em] uppercase text-white transition cursor-pointer"
         >
-          SKIP FLYOVER [SPACE / CLICK]
+          Skip  ·  Space
         </button>
       </div>
     );
@@ -549,17 +549,17 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
     <div id="hud" className="fixed inset-0 pointer-events-none z-10 select-none">
       {/* Top-Left Cluster: F1 Broadcast Timing Header + Live Gap Tower */}
       <div className="absolute left-4 top-3.5 flex flex-col gap-1.5">
-        <div className="carbon-panel px-3.5 py-2 border-t-2 border-t-[#ff1e38] flex items-center gap-4 shadow-xl">
+        <div className="rz-hud-panel px-3.5 py-2 border-t-2 border-t-[#ff2b3d] flex items-center gap-4 shadow-xl">
           {/* Position */}
           <div className="flex items-baseline">
-            <span className="text-[10px] font-mono-tech font-bold text-[#00e5ff] mr-1">P</span>
+            <span className="text-[10px] font-hudnum font-bold text-[#a2a7af] mr-1">P</span>
             <span ref={posValRef} className="font-head font-black text-3xl sm:text-4xl text-white leading-none tabular-nums">
               1
             </span>
-            <sup ref={posSupRef} className="text-[10px] font-bold text-[#00e5ff] ml-0.5 -top-2.5">
+            <sup ref={posSupRef} className="text-[10px] font-bold text-[#a2a7af] ml-0.5 -top-2.5">
               ST
             </sup>
-            <span ref={posTotRef} className="text-sm font-mono-tech font-bold text-neutral-400 ml-1 tabular-nums">
+            <span ref={posTotRef} className="text-sm font-hudnum font-bold text-neutral-400 ml-1 tabular-nums">
               /12
             </span>
           </div>
@@ -573,7 +573,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
               <span ref={lapValRef} className="text-2xl text-white tabular-nums">
                 1
               </span>
-              <span ref={lapTotRef} className="text-sm font-mono-tech font-bold text-neutral-400 ml-0.5 tabular-nums">
+              <span ref={lapTotRef} className="text-sm font-hudnum font-bold text-neutral-400 ml-0.5 tabular-nums">
                 /{race.cfg.laps}
               </span>
             </div>
@@ -584,7 +584,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           {/* Race Clock */}
           <div>
             <div className="text-[9px] font-bold tracking-[0.2em] text-neutral-400 uppercase leading-none">TIME</div>
-            <div ref={timeRef} className="font-mono-tech text-sm font-bold text-white tabular-nums mt-0.5">
+            <div ref={timeRef} className="font-hudnum text-sm font-bold text-white tabular-nums mt-0.5">
               0:00.00
             </div>
           </div>
@@ -600,9 +600,9 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
       {/* Top-Center Cluster: Real Street Sector Bar + Rally/GT Pace-Notes + Compact Pod Reticle */}
       <div className="absolute left-1/2 top-3.5 -translate-x-1/2 flex flex-col items-center gap-1.5">
         {/* Street Sector & Lap Progress Pill */}
-        <div className="carbon-panel px-4 py-1.5 min-w-[230px] sm:min-w-[280px] flex flex-col gap-1 border border-white/15">
+        <div className="rz-hud-panel px-4 py-1.5 min-w-[230px] sm:min-w-[280px] flex flex-col gap-1 border border-white/15">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[9px] font-mono-tech font-bold tracking-[0.2em] text-[#00e5ff] uppercase">
+            <span className="text-[9px] font-hudnum font-bold tracking-[0.2em] text-[#a2a7af] uppercase">
               {race.track.def.city}
             </span>
             <span
@@ -613,7 +613,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
             </span>
           </div>
           <div className="w-full h-1 bg-neutral-900 overflow-hidden">
-            <div ref={lapProgressRef} className="h-full bg-[#00e5ff] transition-all duration-75" style={{ width: '0%' }} />
+            <div ref={lapProgressRef} className="h-full bg-[#f4f5f7] transition-all duration-75" style={{ width: '0%' }} />
           </div>
         </div>
 
@@ -627,12 +627,12 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
             className="px-3 py-1 bg-black/95 border border-white/20 flex items-center gap-2 shadow-lg transition-all"
           >
             <span ref={slot0IconRef} className="w-5 h-5 grid place-items-center [&_.ic]:w-full [&_.ic]:h-full empty:hidden" />
-            <span ref={slot0NameRef} className="font-mono-tech text-[10px] font-bold tracking-[0.16em] uppercase text-neutral-400">
+            <span ref={slot0NameRef} className="font-hudnum text-[10px] font-bold tracking-[0.16em] uppercase text-neutral-400">
               POD EMPTY
             </span>
             <b
               ref={slot0KeyRef}
-              className="px-1.5 py-0.5 bg-white text-black font-mono-tech text-[9px] font-extrabold leading-none empty:hidden"
+              className="px-1.5 py-0.5 bg-white text-black font-hudnum text-[9px] font-extrabold leading-none empty:hidden"
             />
           </div>
 
@@ -650,9 +650,9 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
       {/* Top-Right Cluster: Minimal Utility Controls (Console Status, Camera, Audio, Pause) */}
       <div className="absolute right-4 top-3.5 flex items-center gap-1.5 pointer-events-auto">
         {(engine.input.padConnected || engine.input.mode === 'gamepad') && (
-          <div className="carbon-panel px-2.5 h-8 hidden md:flex items-center gap-1.5 text-[10px] font-mono-tech font-bold text-emerald-400 border border-emerald-400/40">
-            <span className="w-1.5 h-1.5 bg-emerald-400 animate-pulse" />
-            <span>{engine.input.padBrand === 'ps' ? 'PS CONTROLLER' : engine.input.padBrand === 'switch' ? 'SWITCH PRO' : 'XBOX PAD'}</span>
+          <div className="rz-hud-panel px-2.5 h-8 hidden md:flex items-center gap-1.5 text-[10px] font-hudnum font-bold text-white border border-white/20">
+            <span className="w-1.5 h-1.5 bg-[#f4f5f7] animate-pulse" />
+            <span>{engine.input.padBrand === 'ps' ? 'PS controller' : engine.input.padBrand === 'switch' ? 'Switch Pro' : 'Xbox'}</span>
           </div>
         )}
         <button
@@ -663,9 +663,9 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
             e.currentTarget.blur();
             engine.cycleCameraMode();
           }}
-          className="carbon-panel hover:border-white px-2.5 h-8 flex items-center gap-1.5 text-[11px] font-mono-tech font-bold text-white cursor-pointer transition"
+          className="rz-hud-panel hover:border-white px-2.5 h-8 flex items-center gap-1.5 text-[11px] font-hudnum font-bold text-white cursor-pointer transition"
         >
-          <span className="text-[#00e5ff]">[{engine.input.mode === 'gamepad' ? 'R3' : 'C'}]</span>
+          <span className="text-[#a2a7af]">[{engine.input.mode === 'gamepad' ? 'R3' : 'C'}]</span>
           <span className="uppercase">{engine.camMode}</span>
         </button>
 
@@ -677,7 +677,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
             e.currentTarget.blur();
             engine.setMuted(!engine.profile.settings.muted);
           }}
-          className="carbon-panel hover:border-white w-8 h-8 grid place-items-center text-white cursor-pointer transition"
+          className="rz-hud-panel hover:border-white w-8 h-8 grid place-items-center text-white cursor-pointer transition"
         >
           <GameIcon name={engine.profile.settings.muted ? 'volOff' : 'volOn'} className="w-3.5 h-3.5" />
         </button>
@@ -690,7 +690,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
             e.currentTarget.blur();
             engine.pause();
           }}
-          className="carbon-panel hover:border-white w-8 h-8 grid place-items-center text-white cursor-pointer transition"
+          className="rz-hud-panel hover:border-white w-8 h-8 grid place-items-center text-white cursor-pointer transition"
         >
           <GameIcon name="pause" className="w-3.5 h-3.5" />
         </button>
@@ -699,7 +699,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
       {/* Center Viewport Warnings, Callouts & Countdown */}
       <div
         ref={warnBannerRef}
-        className="absolute left-1/2 top-[22%] -translate-x-1/2 flex items-center gap-2 px-4 py-1.5 bg-[#ff1e38] border border-white text-white font-head font-extrabold text-base uppercase tracking-wider shadow-xl empty:hidden animate-pulse"
+        className="absolute left-1/2 top-[22%] -translate-x-1/2 flex items-center gap-2 px-4 py-1.5 bg-[#ff2b3d] border border-white text-white font-head font-extrabold text-base uppercase tracking-wider shadow-xl empty:hidden animate-pulse"
       />
       <div
         ref={msgRef}
@@ -711,12 +711,12 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
       />
 
       {/* Bottom-Left Tactical GPS Circuit Radar */}
-      <div className="absolute left-4 bottom-4 carbon-panel p-1.5 hidden sm:block border border-white/15">
+      <div className="absolute left-4 bottom-4 rz-hud-panel p-1.5 hidden sm:block border border-white/15">
         <canvas ref={mapCanvasRef} width={148} height={148} className="w-[136px] h-[136px] block" />
       </div>
 
       {/* Bottom-Right Unified GT / Forza Digital Telemetry Cluster */}
-      <div className="absolute right-4 bottom-4 w-60 sm:w-64 carbon-panel p-3 border-t-2 border-t-[#00e5ff] shadow-2xl flex flex-col gap-2">
+      <div className="absolute right-4 bottom-4 w-60 sm:w-64 rz-hud-panel p-3 border-t-2 border-t-[#ff2b3d] shadow-2xl flex flex-col gap-2">
         {/* 12-LED RPM Shift Strip */}
         <div ref={rpmBarRef} className="grid grid-cols-12 gap-1 h-1.5">
           {Array.from({ length: 12 }).map((_, idx) => (
@@ -729,17 +729,17 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           <div className="flex items-baseline gap-1.5">
             <span
               ref={speedValRef}
-              className="font-mono-tech font-extrabold text-4xl sm:text-5xl text-white leading-none tabular-nums tracking-tight"
+              className="font-hudnum font-extrabold text-4xl sm:text-5xl text-white leading-none tabular-nums tracking-tight"
             >
               0
             </span>
             <div className="flex flex-col">
-              <span className="font-mono-tech text-[10px] font-bold tracking-[0.2em] text-[#00e5ff] leading-none">
+              <span className="font-hudnum text-[10px] font-bold tracking-[0.2em] text-[#a2a7af] leading-none">
                 KM/H
               </span>
               <span
                 ref={driftLabelRef}
-                className="font-mono-tech text-[9px] font-bold tracking-[0.14em] text-emerald-400 uppercase mt-1"
+                className="font-hudnum text-[9px] font-bold tracking-[0.14em] text-white uppercase mt-1"
               >
                 GRIP OPTIMAL
               </span>
@@ -748,10 +748,10 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
 
           {/* Gear Box */}
           <div className="w-11 h-11 bg-black border border-white/25 flex flex-col items-center justify-center shrink-0">
-            <span className="text-[8px] font-mono-tech font-bold tracking-[0.18em] text-neutral-400 leading-none">
+            <span className="text-[8px] font-hudnum font-bold tracking-[0.18em] text-neutral-400 leading-none">
               GEAR
             </span>
-            <span ref={gearValRef} className="font-mono-tech font-extrabold text-xl text-[#00e5ff] leading-tight">
+            <span ref={gearValRef} className="font-hudnum font-extrabold text-xl text-[#a2a7af] leading-tight">
               1
             </span>
           </div>
@@ -759,9 +759,9 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
 
         {/* 3-Cell Segmented Nitro Bar */}
         <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between text-[9px] font-mono-tech font-bold tracking-[0.16em] uppercase">
-            <span className="text-[#00e5ff] flex items-center gap-1">
-              <GameIcon name="flame" className="w-3 h-3" /> NITRO BOOST
+          <div className="flex items-center justify-between text-[9px] font-hudnum font-bold tracking-[0.16em] uppercase">
+            <span className="text-[#a2a7af] flex items-center gap-1">
+              <GameIcon name="flame" className="w-3 h-3" /> NITRO
             </span>
             <span ref={nitroKeyRef} className="text-neutral-300">
               1/3 SHIFT
@@ -769,42 +769,42 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           </div>
           <div className="grid grid-cols-3 gap-1 h-2">
             <div className="bg-neutral-950 overflow-hidden border border-white/15">
-              <div ref={nitroCell0Ref} className="h-full bg-[#00e5ff]" style={{ width: '100%' }} />
+              <div ref={nitroCell0Ref} className="h-full bg-[#f4f5f7]" style={{ width: '100%' }} />
             </div>
             <div className="bg-neutral-950 overflow-hidden border border-white/15">
-              <div ref={nitroCell1Ref} className="h-full bg-[#00e5ff]" style={{ width: '0%' }} />
+              <div ref={nitroCell1Ref} className="h-full bg-[#f4f5f7]" style={{ width: '0%' }} />
             </div>
             <div className="bg-neutral-950 overflow-hidden border border-white/15">
-              <div ref={nitroCell2Ref} className="h-full bg-[#00e5ff]" style={{ width: '0%' }} />
+              <div ref={nitroCell2Ref} className="h-full bg-[#f4f5f7]" style={{ width: '0%' }} />
             </div>
           </div>
         </div>
 
         {/* Driver Signature Ultimate Bar */}
         <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between text-[9px] font-mono-tech font-bold tracking-[0.16em] uppercase">
+          <div className="flex items-center justify-between text-[9px] font-hudnum font-bold tracking-[0.16em] uppercase">
             <span className="text-white truncate max-w-[130px]">{driver.ultimateName}</span>
-            <span ref={ultSubRef} className="text-[#00e5ff]">
+            <span ref={ultSubRef} className="text-[#a2a7af]">
               0%
             </span>
           </div>
           <div className="w-full h-1.5 bg-neutral-950 overflow-hidden border border-white/15">
-            <div ref={ultFillRef} className="h-full bg-[#00e5ff] transition-all duration-75" style={{ width: '0%' }} />
+            <div ref={ultFillRef} className="h-full bg-[#f4f5f7] transition-all duration-75" style={{ width: '0%' }} />
           </div>
         </div>
 
         {/* Chassis Armor Integrity Bar */}
         <div className="flex items-center gap-2 pt-0.5 border-t border-white/10">
-          <GameIcon name="shield" className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <GameIcon name="shield" className="w-3.5 h-3.5 text-white shrink-0" />
           <div className="relative flex-1 h-1.5 bg-neutral-950 overflow-hidden">
             <div
               ref={armorGhostRef}
-              className="absolute inset-y-0 left-0 bg-[#ff1e38]/75 transition-all duration-150"
+              className="absolute inset-y-0 left-0 bg-[#ff2b3d]/75 transition-all duration-150"
               style={{ width: '100%' }}
             />
-            <div ref={armorFillRef} className="relative h-full bg-emerald-400" style={{ width: '100%' }} />
+            <div ref={armorFillRef} className="relative h-full bg-[#f4f5f7]" style={{ width: '100%' }} />
           </div>
-          <span ref={armorPctRef} className="font-mono-tech text-[9px] font-bold text-neutral-300 w-7 text-right tabular-nums">
+          <span ref={armorPctRef} className="font-hudnum text-[9px] font-bold text-neutral-300 w-7 text-right tabular-nums">
             100%
           </span>
         </div>

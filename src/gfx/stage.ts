@@ -574,7 +574,8 @@ export class Stage {
     const base = this.camera.aspect < 1.3 ? 72 : this.camMode === 'hood' ? 66 : 56;
     this.camera.fov = base + speedFov + this.fovKick * 12;
     this.camera.updateProjectionMatrix();
-    this.setBlur(THREE.MathUtils.clamp((speed - 26) / 24, 0, 1) * 0.28 + this.fovKick * 0.55);
+    // A hint of streaking at speed, more on boost; never enough to smear the lights into haze.
+    this.setBlur(THREE.MathUtils.clamp((speed - 28) / 26, 0, 1) * 0.16 + this.fovKick * 0.28);
     this.place(pos, dt);
   }
 

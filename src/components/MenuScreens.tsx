@@ -1,205 +1,49 @@
+// Menu screens, built from the Raserz UI kit (./ui.tsx, styles in src/ui/rz.css). The 3D showroom or the circuit
+// stays the backdrop; screens lay text over soft scrims and keep one red action per screen.
 import React, { useRef, useState } from 'react';
 import { GameEngine, type GaragePreset, type GarageTab, type ShopTab } from '../game/engine';
-import {
-  DRIVERS,
-  CARS,
-  HEROES,
-  driverById,
-  carById,
-  type HeroId,
-} from '../data/roster';
+import { DRIVERS, CARS, HEROES, driverById, carById, type HeroId } from '../data/roster';
 import { TRACKS, CONTINENTS, trackById, type Continent } from '../data/tracks';
 import {
-  CHAPTERS,
-  STORY_ACTS,
-  actForChapter,
-  RIVAL_TITLES,
-  RIVAL_LINES,
-  SAMY_LINES,
-  CHAPTER_LORE,
-  chapterRaces,
-  SAMY_FINALE_HP,
-  ALGIERS_CHAPTER,
-  FINAL_CHAPTER,
+  CHAPTERS, STORY_ACTS, actForChapter, RIVAL_TITLES, RIVAL_LINES, SAMY_LINES, CHAPTER_LORE, chapterRaces,
+  SAMY_FINALE_HP, ALGIERS_CHAPTER, FINAL_CHAPTER,
 } from '../data/campaign';
 import {
-  CLASSES,
-  CLASS_SWAP_COST,
-  UPGRADE_LEVELS,
-  SKIN_PRICES,
-  SKIN_NAMES,
-  STATS,
-  COSMETICS,
-  PAINT_COLORS,
-  upgradeCost,
+  CLASSES, CLASS_SWAP_COST, UPGRADE_LEVELS, SKIN_PRICES, SKIN_NAMES, STATS, COSMETICS, PAINT_COLORS, upgradeCost,
   type CosmeticSlot,
 } from '../data/economy';
 import {
-  unlockedSection,
-  sectionCleared,
-  chooseHero,
-  crew,
-  carLevels,
-  carHP,
-  newCarState,
-  buyUpgrade,
-  swapClass,
-  maxClassUnlocked,
-  ownedClasses,
-  carPurchasable,
-  buyCar,
-  ownsSkin,
-  buySkin,
-  wearSkin,
-  buyCosmetic,
-  equipCosmetic,
+  unlockedSection, sectionCleared, chooseHero, crew, carLevels, carHP, newCarState, buyUpgrade, swapClass,
+  maxClassUnlocked, ownedClasses, carPurchasable, buyCar, ownsSkin, buySkin, wearSkin, buyCosmetic, equipCosmetic,
 } from '../core/profile';
 import { playerRace, standings, isFinished, type Tournament } from '../core/tournament';
 import { fmtTime } from '../ui/hud';
 import { CountryFlag, GameIcon } from './Icons';
 import type { Format } from '../game/race';
 import { DriverTelemetryChart } from './DriverTelemetryChart';
+import {
+  Brand, Button, Dot, Field, Header, IconButton, KeyHints, Pips, Segmented, Stat, Tabs, Tag, Tile, Wallet, bg,
+  hexColor as hex, trackArt,
+} from './ui';
 
 interface MenuProps {
   engine: GameEngine;
 }
 
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 // Quick Race and the circuit browser offer every place, Bejaia included (cups and leagues leave it to the story).
 const OPEN_TRACKS = TRACKS;
 const CONTINENT_KEYS = Object.keys(CONTINENTS) as Continent[];
 
 const CAM_PRESETS: { id: GaragePreset; label: string }[] = [
-  { id: 'auto', label: 'ORBIT' },
-  { id: 'front', label: 'FRONT' },
-  { id: 'side', label: 'SIDE' },
-  { id: 'rear', label: 'REAR' },
-  { id: 'driver', label: 'PILOT' },
+  { id: 'auto', label: 'Orbit' }, { id: 'front', label: 'Front' }, { id: 'side', label: 'Side' }, { id: 'rear', label: 'Rear' }, { id: 'driver', label: 'Pilot' },
 ];
-
 const QUALITY_ORDER = ['low', 'medium', 'high', 'ultra'] as const;
 
-export const TopBar: React.FC<{
-  engine: GameEngine;
-  title?: string;
-  subtitle?: string;
-  showCameraControls?: boolean;
-}> = ({ engine, title, subtitle, showCameraControls }) => {
-  const p = engine.profile;
-  const pad = engine.input.padConnected;
-  const labels = engine.input.labels;
-  const curQ = engine.stage.quality;
-
-  const cycleQuality = () => {
-    const idx = QUALITY_ORDER.indexOf(curQ);
-    const next = QUALITY_ORDER[(idx + 1) % QUALITY_ORDER.length];
-    engine.setQuality(next);
-  };
-
-  return (
-    <header className="w-full flex flex-wrap items-center justify-between gap-3 z-20 pointer-events-auto">
-      <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          data-testid="btn-back"
-          onClick={() => engine.back()}
-          className="carbon-card hover:border-white px-4 py-2 flex items-center gap-2 font-head font-extrabold text-sm uppercase tracking-wider text-white cursor-pointer transition active:scale-95"
-        >
-          <GameIcon name="back" className="w-4 h-4 text-[#00e5ff]" />
-          <span>BACK</span>
-          <span className="font-mono-tech text-[10px] px-1.5 py-0.5 bg-black border border-white/20 text-neutral-300">
-            {pad ? labels.back : 'ESC'}
-          </span>
-        </button>
-
-        {title && (
-          <div className="carbon-panel px-4 py-2 flex items-center gap-3 border-l-2 border-l-[#ff1e38]">
-            <div className="flex flex-col">
-              {subtitle && (
-                <span className="font-mono-tech text-[9px] font-bold tracking-[0.28em] text-[#00e5ff] uppercase leading-none mb-0.5">
-                  {subtitle}
-                </span>
-              )}
-              <h1 className="font-head font-black text-xl sm:text-2xl uppercase tracking-[0.14em] text-white leading-none">
-                {title}
-              </h1>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        {showCameraControls && (
-          <div className="carbon-card p-1 flex items-center gap-1">
-            <GameIcon name="camera" className="w-4 h-4 text-[#00e5ff] mx-1.5 hidden sm:inline-block" />
-            {CAM_PRESETS.map((c) => {
-              const active = engine.garagePreset === c.id;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => engine.setGaragePreset(c.id)}
-                  className={`px-2.5 py-1 font-mono-tech text-[11px] font-bold tracking-wider uppercase transition cursor-pointer ${
-                    active
-                      ? 'bg-white text-black'
-                      : 'text-neutral-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  {c.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Quick 1-Click Quality Tier Pill */}
-        <button
-          type="button"
-          onClick={cycleQuality}
-          title="Click to cycle 3D Graphics Quality"
-          className="carbon-card hover:border-[#00e5ff] px-3 py-1.5 flex items-center gap-1.5 cursor-pointer transition"
-        >
-          <span className="w-1.5 h-1.5 bg-[#00e5ff]" />
-          <span className="font-mono-tech text-[10px] font-bold tracking-widest text-neutral-300 uppercase">
-            GFX:
-          </span>
-          <span className="font-mono-tech text-[11px] font-extrabold tracking-wider text-[#00e5ff] uppercase">
-            {curQ.toUpperCase()}
-          </span>
-        </button>
-
-        {pad && (
-          <div className="carbon-card px-2.5 py-1.5 hidden md:flex items-center gap-1.5 text-[#00e5ff]">
-            <GameIcon name="gamepad" className="w-4 h-4 text-[#00e5ff]" />
-            <span className="font-mono-tech text-[10px] font-bold tracking-wider uppercase">
-              {engine.input.padBrand.toUpperCase()}
-            </span>
-          </div>
-        )}
-
-        <div className="carbon-card px-3.5 py-1.5 flex items-center gap-3.5">
-          <div className="flex items-center gap-1.5 font-mono-tech font-bold text-sm text-white tabular-nums">
-            <GameIcon name="coin" className="w-4 h-4 text-[#00e5ff]" />
-            <span>{p.coins.toLocaleString()}</span>
-          </div>
-          <div className="w-px h-4 bg-white/15" />
-          <div className="flex items-center gap-1.5 font-mono-tech font-bold text-sm text-white tabular-nums">
-            <GameIcon name="gem" className="w-4 h-4 text-[#ff1e38]" />
-            <span>{p.gold.toLocaleString()}</span>
-          </div>
-        </div>
-      </div>
-    </header>
-  );
-};
+const priceLabel = (c: { coins?: number; gold?: number }): string => (c.gold ? `${c.gold.toLocaleString()} gems` : `${(c.coins ?? 0).toLocaleString()} coins`);
+const carPrice = (c: { price: { coins: number; gold?: number } }) => priceLabel(c.price);
 
 export function useShowroomDrag(engine: GameEngine) {
-  const dragRef = useRef<{ active: boolean; x: number; y: number }>({
-    active: false,
-    x: 0,
-    y: 0,
-  });
-
+  const dragRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 });
   return {
     onPointerDown: (e: React.PointerEvent) => {
       if ((e.target as HTMLElement).closest('button, input, select, a')) return;
@@ -207,646 +51,188 @@ export function useShowroomDrag(engine: GameEngine) {
     },
     onPointerMove: (e: React.PointerEvent) => {
       if (!dragRef.current.active) return;
-      const dx = e.clientX - dragRef.current.x;
-      const dy = e.clientY - dragRef.current.y;
+      const dx = e.clientX - dragRef.current.x, dy = e.clientY - dragRef.current.y;
       dragRef.current.x = e.clientX;
       dragRef.current.y = e.clientY;
       engine.stage.dragOrbit(dx, dy);
     },
-    onPointerUp: () => {
-      dragRef.current.active = false;
-    },
+    onPointerUp: () => { dragRef.current.active = false; },
   };
 }
 
-function carPriceLabel(c: { price: { coins: number; gold?: number } }): string {
-  if (c.price.gold && c.price.gold > 0) return `${c.price.gold.toLocaleString()} GEMS`;
-  return `${c.price.coins.toLocaleString()} COINS`;
-}
+const CameraPresets: React.FC<{ engine: GameEngine }> = ({ engine }) => (
+  <div className="rz-seg" style={{ width: 340 }}>
+    {CAM_PRESETS.map((c) => (
+      <button key={c.id} type="button" className={engine.garagePreset === c.id ? 'on' : ''} onClick={() => engine.setGaragePreset(c.id)}>{c.label}</button>
+    ))}
+  </div>
+);
+
+/** Kept for other screens that still import it: the standard header. */
+export const TopBar: React.FC<{ engine: GameEngine; title?: string; subtitle?: string; showCameraControls?: boolean }> = ({ engine, title, subtitle, showCameraControls }) => (
+  <Header engine={engine} eyebrow={subtitle} title={title} right={showCameraControls ? <CameraPresets engine={engine} /> : undefined} />
+);
 
 // ============================================================================
-// 1. TITLE SCREEN (FORZA MOTORSPORT / ASPHALT PURE-BLACK LAUNCHER)
+// Title: the logo, one menu, the car.
 // ============================================================================
 export const TitleScreen: React.FC<MenuProps> = ({ engine }) => {
   const drag = useShowroomDrag(engine);
+  const p = engine.profile;
   const track = trackById(engine.quickOpts.track);
-  const car = carById(engine.profile.selected.car);
-  const driver = driverById(engine.profile.selected.driver);
-  const hp = carHP(engine.profile.cars[car.id] ?? newCarState(car.cls));
-  const curSection = unlockedSection(engine.profile);
-  const curAct = actForChapter(curSection);
-  const pad = engine.input.padConnected;
-  const labels = engine.input.labels;
+  const car = carById(p.selected.car);
+  const driver = driverById(p.selected.driver);
+  const hp = carHP(p.cars[car.id] ?? newCarState(car.cls));
+  const sec = unlockedSection(p);
+  const act = actForChapter(sec);
   const curQ = engine.stage.quality;
-
   const cycleCity = (dir: number) => {
     const idx = OPEN_TRACKS.findIndex((t) => t.id === engine.quickOpts.track);
     const next = OPEN_TRACKS[(idx + dir + OPEN_TRACKS.length) % OPEN_TRACKS.length];
-    if (next) {
-      engine.quickOpts.track = next.id;
-      engine.emitChange();
-    }
+    if (next) { engine.quickOpts.track = next.id; engine.emitChange(); }
   };
-
+  const items: { t: string; c: string; testId: string; go: () => void }[] = [
+    { t: 'Race now', c: `${track.city}, instant grid`, testId: 'btn-race-now', go: () => engine.startImmediateRace() },
+    { t: 'Story', c: `${act.code} · Chapter ${sec} of ${CHAPTERS.length}`, testId: 'btn-story-mode', go: () => { if (!p.heroChosen) { p.heroChosen = true; engine.save(); } engine.openScreen('campaign'); } },
+    { t: 'Quick race', c: `${OPEN_TRACKS.length} cities`, testId: 'btn-quick-race', go: () => engine.openScreen('quick') },
+    { t: 'Garage', c: `${CARS.length} cars · ${DRIVERS.length} pilots`, testId: 'btn-garage', go: () => { engine.garageTab = 'cars'; engine.openScreen('garage'); } },
+    { t: 'Paddock', c: 'Cups, leagues, online, records', testId: 'btn-paddock', go: () => engine.enterFromTitle() },
+  ];
   return (
-    <div
-      className="fixed inset-0 z-20 flex flex-col justify-between p-5 sm:p-8 pointer-events-auto"
-      {...drag}
-    >
-      {/* Top Row: Pure-Black Brand Header + Active Loadout & Ultra Quality Pill */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-3.5 bg-[#ff1e38] skew-x-[-18deg]" />
-            <span className="font-mono-tech text-[11px] font-bold tracking-[0.36em] text-neutral-200 uppercase">
-              RASERZ STREET SERIES
-            </span>
-          </div>
-          <h1 className="font-head font-black italic text-6xl sm:text-8xl tracking-tight text-white leading-none drop-shadow-[0_12px_36px_rgba(0,0,0,0.98)]">
-            RASER<span className="text-[#ff1e38]">Z</span>
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="carbon-panel px-4 py-2 hidden sm:flex items-center gap-3">
-            <span
-              className="w-3 h-3 border border-white/40"
-              style={{ background: hex(driver.colors.paint) }}
-            />
-            <span className="font-head font-extrabold text-sm uppercase tracking-wider text-white">
-              {driver.name}
-            </span>
-            <span className="text-neutral-600">/</span>
-            <span className="font-head font-extrabold text-sm uppercase tracking-wider text-[#00e5ff]">
-              {car.name}
-            </span>
-            <span className="font-mono-tech text-xs font-bold px-2 py-0.5 bg-white text-black">
-              {hp} HP
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              const idx = QUALITY_ORDER.indexOf(curQ);
-              engine.setQuality(QUALITY_ORDER[(idx + 1) % QUALITY_ORDER.length]);
-            }}
-            className="carbon-panel hover:border-[#00e5ff] px-3.5 py-2 flex items-center gap-2 cursor-pointer transition"
-          >
-            <span className="w-2 h-2 bg-[#00e5ff]" />
-            <span className="font-mono-tech text-xs font-bold tracking-wider text-white uppercase">
-              {curQ.toUpperCase()} GFX
-            </span>
+    <div className="rz-screen rz-scrim-left" {...drag}>
+      <header className="rz-header">
+        <span className="rz-eyebrow">Raserz Street Series</span>
+        <div className="rz-row">
+          <button type="button" className="rz-btn sm" onClick={() => engine.setQuality(QUALITY_ORDER[(QUALITY_ORDER.indexOf(curQ) + 1) % QUALITY_ORDER.length])}>
+            {curQ} graphics
           </button>
-
-          <button
-            type="button"
-            onClick={() => engine.openScreen('settings')}
-            className="carbon-panel hover:border-white p-2.5 text-neutral-200 hover:text-white cursor-pointer transition"
-            aria-label="Settings"
-          >
-            <GameIcon name="gear" className="w-5 h-5" />
-          </button>
+          <IconButton icon="settings" label="Settings" onClick={() => engine.openScreen('settings')} />
         </div>
-      </div>
-
-      {/* Center 80% of Viewport stays 100% open so the 3D Showroom Car & Pilot shine */}
-
-      {/* Bottom Forza / Asphalt Pure-Black Horizontal Command Dock */}
-      <div className="flex flex-col gap-3">
-        {/* Active Circuit + Input Telemetry Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="carbon-panel px-4 py-2 flex items-center gap-3 border-l-2 border-l-[#00e5ff]">
-            <button
-              type="button"
-              onClick={() => cycleCity(-1)}
-              className="p-1 text-neutral-300 hover:text-white cursor-pointer"
-              aria-label="Previous Circuit"
-            >
-              <GameIcon name="left" className="w-4 h-4" />
+      </header>
+      <main className="rz-col" style={{ justifyContent: 'center', gap: 36, maxWidth: 560 }}>
+        <h1 className="rz-h0">RASER<b>Z</b></h1>
+        <nav className="rz-menu">
+          {items.map((it, i) => (
+            <button key={it.t} type="button" data-testid={it.testId} className={i === 0 ? 'on' : ''} onClick={it.go}>
+              <span className="t">{it.t}</span><span className="c">{it.c}</span>
             </button>
-            <CountryFlag emoji={track.flag} className="w-6 h-4" />
-            <div className="flex flex-col min-w-[160px]">
-              <span className="font-head font-black text-base uppercase tracking-wider text-white leading-none">
-                {track.city} · {track.name}
-              </span>
-              <span className="font-mono-tech text-[10px] font-bold tracking-widest text-[#00e5ff] uppercase mt-0.5">
-                4 LAPS · GP CIRCUIT · EST. 3:00
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => cycleCity(1)}
-              className="p-1 text-neutral-300 hover:text-white cursor-pointer"
-              aria-label="Next Circuit"
-            >
-              <GameIcon name="right" className="w-4 h-4" />
-            </button>
+          ))}
+        </nav>
+      </main>
+      <footer className="rz-spread" style={{ alignItems: 'flex-end' }}>
+        <div className="rz-row" style={{ gap: 16 }}>
+          <IconButton icon="back" label="Previous city" onClick={() => cycleCity(-1)} />
+          <div className="rz-col" style={{ gap: 4, minWidth: 200 }}>
+            <span className="rz-eyebrow">Next race</span>
+            <span className="rz-row" style={{ gap: 10 }}><CountryFlag emoji={track.flag} className="w-6 h-4" /><span className="rz-h3">{track.city}</span></span>
           </div>
-
-          <div className="carbon-card px-4 py-2 hidden md:flex items-center gap-4 font-mono-tech text-[11px] font-bold tracking-wider text-neutral-300 uppercase">
-            {pad ? (
-              <>
-                <span className="text-white">[{labels.confirm}] SELECT</span>
-                <span>[D-PAD / LS] NAVIGATE</span>
-                <span>[{labels.cam}] ORBIT 3D</span>
-              </>
-            ) : (
-              <>
-                <span className="text-white">[DRAG] ORBIT 3D SHOWROOM</span>
-                <span>[ENTER] PADDOCK</span>
-                <span>[GAMEPAD] READY</span>
-              </>
-            )}
-          </div>
+          <IconButton icon="next" label="Next city" onClick={() => cycleCity(1)} />
         </div>
-
-        {/* 5 Pure-Black Forza Command Dock Tiles */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-          <button
-            type="button"
-            data-testid="btn-race-now"
-            onClick={() => engine.startImmediateRace()}
-            className="bg-[#ff1e38] hover:bg-[#ff334b] text-white p-4 flex flex-col justify-between text-left cursor-pointer transition shadow-[0_0_32px_rgba(255,30,56,0.45)] group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-bold tracking-widest text-white/90 uppercase">
-                INSTANT GRID · {track.city}
-              </span>
-              <GameIcon name="flag" className="w-5 h-5 text-white group-hover:translate-x-0.5 transition" />
-            </div>
-            <div className="font-head font-black text-2xl sm:text-3xl uppercase tracking-wider text-white mt-2 leading-none">
-              RACE NOW
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="btn-story-mode"
-            onClick={() => {
-              if (!engine.profile.heroChosen) {
-                engine.profile.heroChosen = true;
-                engine.save();
-              }
-              engine.openScreen('campaign');
-            }}
-            className="carbon-panel hover:border-[#00e5ff] p-4 flex flex-col justify-between text-left cursor-pointer transition group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-bold tracking-widest text-[#00e5ff] uppercase">
-                {curAct.code} · CH.{curSection}/31
-              </span>
-              <GameIcon name="campaign" className="w-5 h-5 text-[#00e5ff] group-hover:translate-x-0.5 transition" />
-            </div>
-            <div className="font-head font-black text-2xl uppercase tracking-wider text-white mt-2 leading-none">
-              STORY CAREER
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="btn-paddock"
-            onClick={() => engine.enterFromTitle()}
-            className="carbon-panel hover:border-white p-4 flex flex-col justify-between text-left cursor-pointer transition group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-bold tracking-widest text-neutral-300 uppercase">
-                WORLD HUB · CUPS
-              </span>
-              <GameIcon name="trophy" className="w-5 h-5 text-white group-hover:translate-x-0.5 transition" />
-            </div>
-            <div className="font-head font-black text-2xl uppercase tracking-wider text-white mt-2 leading-none">
-              MAIN PADDOCK
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="btn-garage"
-            onClick={() => {
-              engine.garageTab = 'cars';
-              engine.openScreen('garage');
-            }}
-            className="carbon-panel hover:border-[#00e5ff] p-4 flex flex-col justify-between text-left cursor-pointer transition group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-bold tracking-widest text-[#00e5ff] uppercase">
-                {CARS.length} CHASSIS · {DRIVERS.length} PILOTS
-              </span>
-              <GameIcon name="car" className="w-5 h-5 text-[#00e5ff]" />
-            </div>
-            <div className="font-head font-black text-2xl uppercase tracking-wider text-white mt-2 leading-none">
-              GARAGE STUDIO
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="btn-quick-race"
-            onClick={() => engine.openScreen('quick')}
-            className="carbon-panel hover:border-white p-4 flex flex-col justify-between text-left cursor-pointer transition group col-span-2 sm:col-span-1"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-bold tracking-widest text-neutral-300 uppercase">
-                {OPEN_TRACKS.length} CITIES · 6 REGIONS
-              </span>
-              <GameIcon name="globe" className="w-5 h-5 text-white" />
-            </div>
-            <div className="font-head font-black text-2xl uppercase tracking-wider text-white mt-2 leading-none">
-              WORLD CIRCUITS
-            </div>
-          </button>
+        <div className="rz-col" style={{ gap: 6, alignItems: 'flex-end' }}>
+          <span className="rz-eyebrow">{driver.name} · {car.name}</span>
+          <span className="rz-num" style={{ fontSize: 40, lineHeight: 1 }}>{hp}<span className="rz-small" style={{ marginLeft: 6 }}>HP</span></span>
+          <KeyHints engine={engine} hints={[['ENTER', 'Select'], ['DRAG', 'Turn the car']]} />
         </div>
-      </div>
+      </footer>
     </div>
   );
 };
 
 // ============================================================================
-// 2. HERO SELECTION SCREEN
+// Hero choice (first launch)
 // ============================================================================
 export const HeroScreen: React.FC<MenuProps> = ({ engine }) => {
   const heroes = HEROES.map((id) => driverById(id));
   const selectedId = engine.browsedDriverId || engine.profile.selected.driver;
-
-  const pick = (id: HeroId) => {
-    chooseHero(engine.profile, id);
-    engine.save();
-    engine.openScreen('main');
-  };
-
+  const pick = (id: HeroId) => { chooseHero(engine.profile, id); engine.save(); engine.openScreen('main'); };
   return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between p-5 sm:p-8 pointer-events-auto">
-      <TopBar engine={engine} title="SELECT FACTORY PILOT" subtitle="WORLD SERIES ENTRY" showCameraControls />
-
-      <div className="my-auto grid grid-cols-1 md:grid-cols-2 gap-5 max-w-2xl w-full mx-auto">
-        {heroes.map((h) => {
-          const active = selectedId === h.id;
-          return (
-            <div
-              key={h.id}
-              onClick={() => engine.focusDriver(h.id)}
-              className={`carbon-panel p-6 flex flex-col justify-between gap-4 cursor-pointer transition ${
-                active ? 'border-[#00e5ff] shadow-[0_0_32px_rgba(0,229,255,0.28)]' : 'opacity-85 hover:opacity-100'
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span
-                    className="font-mono-tech text-[10px] font-bold px-2 py-0.5 uppercase text-white"
-                    style={{ background: hex(h.colors.paint) }}
-                  >
-                    FACTORY HERO
-                  </span>
-                  <span className="font-mono-tech text-xs font-bold text-[#00e5ff]">
-                    RATING {h.stat}
-                  </span>
-                </div>
-                <h2 className="font-head font-black text-3xl uppercase tracking-wider text-white">
-                  {h.name}
-                </h2>
-                <div className="font-mono-tech text-xs font-bold text-neutral-300 uppercase mt-1">
-                  ULTIMATE · <span className="text-[#00e5ff]">{h.ultimateName}</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  pick(h.id as HeroId);
-                }}
-                className="w-full py-3 bg-white hover:bg-[#00e5ff] text-black font-head font-black text-base uppercase tracking-wider cursor-pointer transition"
-              >
-                CONFIRM {h.name}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="text-center font-mono-tech text-xs font-bold tracking-widest text-neutral-400 uppercase">
-        SELECT A PILOT TO INSPECT ON THE 3D STAGE
+    <div className="rz-screen rz-scrim-bottom">
+      <Header engine={engine} eyebrow="Your story starts here" title="Choose your driver" right={<CameraPresets engine={engine} />} />
+      <div />
+      <div className="rz-tiles" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 360px))', justifyContent: 'center' }}>
+        {heroes.map((h) => (
+          <Tile key={h.id} title={h.name} caption={`Ultimate: ${h.ultimateName}`} eyebrow="Hero" image={`ui/heroes/${h.id}.webp`}
+            on={selectedId === h.id} style={{ minHeight: 360 }} onClick={() => engine.focusDriver(h.id)} onDoubleClick={() => pick(h.id as HeroId)} />
+        ))}
+        <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'center' }}>
+          <Button kind="primary" size="lg" onClick={() => pick(selectedId as HeroId)}>Drive as {driverById(selectedId).name}</Button>
+        </div>
       </div>
     </div>
   );
 };
 
 // ============================================================================
-// 3. MAIN HUB PADDOCK (PURE-BLACK FORZA COMMAND DOCK + OPEN 3D SHOWROOM)
+// Paddock hub: the loadout and five big doors.
 // ============================================================================
 export const MainHubScreen: React.FC<MenuProps> = ({ engine }) => {
   const drag = useShowroomDrag(engine);
   const p = engine.profile;
   const driver = driverById(p.selected.driver);
   const car = carById(p.selected.car);
-  const carState = p.cars[car.id] ?? newCarState(car.cls);
-  const hp = carHP(carState);
-  const curSection = unlockedSection(p);
-  const chapter = CHAPTERS[Math.min(CHAPTERS.length - 1, curSection - 1)];
-  const curAct = actForChapter(curSection);
+  const hp = carHP(p.cars[car.id] ?? newCarState(car.cls));
+  const sec = unlockedSection(p);
+  const chapter = CHAPTERS[Math.min(CHAPTERS.length - 1, sec - 1)];
+  const act = actForChapter(sec);
+  const qt = trackById(engine.quickOpts.track);
 
   const cycleCar = (dir: number) => {
     const owned = CARS.filter((c) => Boolean(p.cars[c.id]));
-    if (owned.length <= 1) {
-      engine.garageTab = 'cars';
-      engine.openScreen('garage');
-      return;
-    }
-    const idx = owned.findIndex((c) => c.id === car.id);
-    const next = owned[(idx + dir + owned.length) % owned.length];
-    if (next) {
-      p.selected.car = next.id;
-      engine.browsedCarId = next.id;
-      engine.save();
-      void engine.updateShowroom('garage', p.selected.driver);
-    }
+    if (owned.length <= 1) { engine.garageTab = 'cars'; engine.openScreen('garage'); return; }
+    const next = owned[(owned.findIndex((c) => c.id === car.id) + dir + owned.length) % owned.length];
+    if (next) { p.selected.car = next.id; engine.browsedCarId = next.id; engine.save(); void engine.updateShowroom('garage', p.selected.driver); }
   };
-
   const cycleDriver = (dir: number) => {
     const roster = crew(p).map((id) => driverById(id));
-    if (roster.length <= 1) {
-      engine.garageTab = 'drivers';
-      engine.openScreen('garage');
-      return;
-    }
-    const idx = roster.findIndex((d) => d.id === driver.id);
-    const next = roster[(idx + dir + roster.length) % roster.length];
-    if (next) {
-      p.selected.driver = next.id;
-      engine.browsedDriverId = next.id;
-      engine.save();
-      void engine.updateShowroom('garage', next.id);
-    }
+    if (roster.length <= 1) { engine.garageTab = 'drivers'; engine.openScreen('garage'); return; }
+    const next = roster[(roster.findIndex((d) => d.id === driver.id) + dir + roster.length) % roster.length];
+    if (next) { p.selected.driver = next.id; engine.browsedDriverId = next.id; engine.save(); void engine.updateShowroom('garage', next.id); }
   };
+  const garage = (tab: GarageTab) => { engine.garageTab = tab; engine.openScreen('garage'); };
 
   return (
-    <div
-      className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 pointer-events-auto"
-      {...drag}
-    >
-      {/* Top Pure-Black Console Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => engine.openScreen('title')}
-            className="carbon-panel px-4 py-2 flex items-center gap-2.5 cursor-pointer hover:border-white transition border-l-2 border-l-[#ff1e38]"
-          >
-            <span className="font-head font-black italic text-2xl tracking-wider text-white">
-              RASER<span className="text-[#ff1e38]">Z</span>
-            </span>
-          </button>
-
-          <div className="carbon-card p-1 hidden lg:flex items-center gap-1">
-            {CAM_PRESETS.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => engine.setGaragePreset(c.id)}
-                className={`px-2.5 py-1 font-mono-tech text-[10px] font-bold uppercase cursor-pointer transition ${
-                  engine.garagePreset === c.id
-                    ? 'bg-white text-black'
-                    : 'text-neutral-300 hover:text-white'
-                }`}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
+    <div className="rz-screen rz-scrim-bottom" {...drag}>
+      <header className="rz-header">
+        <div className="rz-row" style={{ gap: 20 }}>
+          <Brand onClick={() => engine.openScreen('title')} />
+          <CameraPresets engine={engine} />
         </div>
-
-        {/* Right Quick Utility Blades + Currency */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => engine.openScreen('leagues')}
-            className="carbon-card hover:border-white px-3 py-1.5 flex items-center gap-1.5 font-head font-bold text-xs uppercase tracking-wider text-neutral-200 cursor-pointer"
-          >
-            <GameIcon name="league" className="w-4 h-4 text-[#00e5ff]" />
-            <span>LEAGUES</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => engine.openScreen('online')}
-            className="carbon-card hover:border-white px-3 py-1.5 flex items-center gap-1.5 font-head font-bold text-xs uppercase tracking-wider text-neutral-200 cursor-pointer"
-          >
-            <GameIcon name="online" className="w-4 h-4 text-[#00e5ff]" />
-            <span>ONLINE</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => engine.openScreen('archive')}
-            className="carbon-card hover:border-white px-3 py-1.5 flex items-center gap-1.5 font-head font-bold text-xs uppercase tracking-wider text-neutral-200 cursor-pointer"
-          >
-            <GameIcon name="medal" className="w-4 h-4 text-[#00e5ff]" />
-            <span>RECORDS</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => engine.openScreen('howto')}
-            className="carbon-card hover:border-white p-2 text-neutral-200 cursor-pointer"
-            aria-label="Controls"
-          >
-            <GameIcon name="gamepad" className="w-4 h-4 text-[#00e5ff]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => engine.openScreen('settings')}
-            className="carbon-card hover:border-white p-2 text-neutral-200 cursor-pointer"
-            aria-label="Settings"
-          >
-            <GameIcon name="gear" className="w-4 h-4 text-white" />
-          </button>
-
-          <div className="carbon-card px-3.5 py-1.5 flex items-center gap-3">
-            <div className="flex items-center gap-1.5 font-mono-tech font-bold text-sm text-white tabular-nums">
-              <GameIcon name="coin" className="w-4 h-4 text-[#00e5ff]" />
-              <span>{p.coins.toLocaleString()}</span>
-            </div>
-            <div className="w-px h-4 bg-white/15" />
-            <div className="flex items-center gap-1.5 font-mono-tech font-bold text-sm text-white tabular-nums">
-              <GameIcon name="gem" className="w-4 h-4 text-[#ff1e38]" />
-              <span>{p.gold.toLocaleString()}</span>
-            </div>
-          </div>
+        <div className="rz-row">
+          <IconButton icon="league" label="Leagues" onClick={() => engine.openScreen('leagues')} />
+          <IconButton icon="online" label="Online" onClick={() => engine.openScreen('online')} />
+          <IconButton icon="trophy" label="Records" onClick={() => engine.openScreen('archive')} />
+          <IconButton icon="help" label="Controls" onClick={() => engine.openScreen('howto')} />
+          <IconButton icon="settings" label="Settings" onClick={() => engine.openScreen('settings')} />
+          <Wallet engine={engine} />
         </div>
-      </div>
-
-      {/* Bottom Console Area: Active Loadout Bar + 5 Primary Mode Blades */}
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Active Chassis Switcher */}
-            <div className="carbon-panel px-3 py-2 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => cycleCar(-1)}
-                className="p-1 text-neutral-400 hover:text-white cursor-pointer"
-              >
-                <GameIcon name="left" className="w-4 h-4" />
-              </button>
-              <div
-                onClick={() => {
-                  engine.garageTab = 'cars';
-                  engine.openScreen('garage');
-                }}
-                className="cursor-pointer px-1"
-              >
-                <div className="font-mono-tech text-[10px] font-bold tracking-widest text-[#00e5ff] uppercase">
-                  CHASSIS · {hp} HP
-                </div>
-                <div className="font-head font-extrabold text-lg uppercase tracking-wider text-white leading-none">
-                  {car.name}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => cycleCar(1)}
-                className="p-1 text-neutral-400 hover:text-white cursor-pointer"
-              >
-                <GameIcon name="right" className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Active Pilot Switcher */}
-            <div className="carbon-panel px-3 py-2 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => cycleDriver(-1)}
-                className="p-1 text-neutral-400 hover:text-white cursor-pointer"
-              >
-                <GameIcon name="left" className="w-4 h-4" />
-              </button>
-              <span
-                className="w-3.5 h-3.5 border border-white/30"
-                style={{ background: hex(driver.colors.paint) }}
-              />
-              <div
-                onClick={() => {
-                  engine.garageTab = 'drivers';
-                  engine.openScreen('garage');
-                }}
-                className="cursor-pointer px-1"
-              >
-                <div className="font-mono-tech text-[10px] font-bold tracking-widest text-neutral-300 uppercase">
-                  PILOT · TIER {driver.tier}
-                </div>
-                <div className="font-head font-extrabold text-lg uppercase tracking-wider text-white leading-none">
-                  {driver.name}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => cycleDriver(1)}
-                className="p-1 text-neutral-400 hover:text-white cursor-pointer"
-              >
-                <GameIcon name="right" className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Direct Paint/Matière Button */}
-            <button
-              type="button"
-              onClick={() => {
-                engine.garageTab = 'cosmetics';
-                engine.openScreen('garage');
-              }}
-              className="carbon-card hover:border-[#00e5ff] px-3.5 py-2.5 flex items-center gap-2 font-head font-bold text-sm uppercase tracking-wider text-[#00e5ff] cursor-pointer transition"
-            >
-              <GameIcon name="paint" className="w-4 h-4" />
-              <span>PAINT & MATIÈRE</span>
+      </header>
+      <div />
+      <div className="rz-col" style={{ gap: 18 }}>
+        <div className="rz-row" style={{ gap: 28, flexWrap: 'wrap' }}>
+          <div className="rz-row">
+            <IconButton icon="back" label="Previous car" onClick={() => cycleCar(-1)} />
+            <button type="button" className="rz-link" style={{ textAlign: 'left' }} onClick={() => garage('cars')}>
+              <span className="rz-eyebrow" style={{ display: 'block', marginBottom: 4 }}>Car · {hp} HP</span>
+              <span className="rz-h2" style={{ letterSpacing: '0.01em' }}>{car.name}</span>
             </button>
+            <IconButton icon="next" label="Next car" onClick={() => cycleCar(1)} />
           </div>
+          <div className="rz-row">
+            <IconButton icon="back" label="Previous driver" onClick={() => cycleDriver(-1)} />
+            <button type="button" className="rz-link" style={{ textAlign: 'left' }} onClick={() => garage('drivers')}>
+              <span className="rz-eyebrow" style={{ display: 'block', marginBottom: 4 }}><Dot color={driver.colors.paint} /> Driver · tier {driver.tier}</span>
+              <span className="rz-h2">{driver.name}</span>
+            </button>
+            <IconButton icon="next" label="Next driver" onClick={() => cycleDriver(1)} />
+          </div>
+          <Button size="sm" icon="paint" onClick={() => garage('cosmetics')}>Paint and finish</Button>
         </div>
-
-        {/* 5 Primary Pure-Black Console Navigation Blades */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-          <button
-            type="button"
-            onClick={() => engine.openScreen('campaign')}
-            className="carbon-panel hover:border-[#ff1e38] p-4 flex flex-col justify-between text-left cursor-pointer transition group border-t-2 border-t-[#ff1e38]"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-bold tracking-widest text-[#00e5ff] uppercase">
-                {curAct.code} · CH.{curSection} ({chapter.cls} HP)
-              </span>
-              <GameIcon name="campaign" className="w-5 h-5 text-[#ff1e38] group-hover:translate-x-0.5 transition" />
-            </div>
-            <div className="font-head font-black text-2xl uppercase tracking-wider text-white mt-2">
-              STORY CAREER
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => engine.openScreen('quick')}
-            className="bg-white hover:bg-[#00e5ff] text-black p-4 flex flex-col justify-between text-left cursor-pointer transition shadow-[0_0_28px_rgba(255,255,255,0.2)]"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-bold tracking-widest text-neutral-800 uppercase">
-                30 CIRCUITS · 3 MIN
-              </span>
-              <GameIcon name="flag" className="w-5 h-5 text-black" />
-            </div>
-            <div className="font-head font-black text-2xl uppercase tracking-wider text-black mt-2">
-              QUICK RACE
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              engine.garageTab = 'cars';
-              engine.openScreen('garage');
-            }}
-            className="carbon-panel hover:border-[#00e5ff] p-4 flex flex-col justify-between text-left cursor-pointer transition group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-bold tracking-widest text-[#00e5ff] uppercase">
-                {CARS.length} CHASSIS · DYNO
-              </span>
-              <GameIcon name="car" className="w-5 h-5 text-[#00e5ff]" />
-            </div>
-            <div className="font-head font-black text-2xl uppercase tracking-wider text-white mt-2">
-              GARAGE
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              engine.garageTab = 'drivers';
-              engine.openScreen('garage');
-            }}
-            className="carbon-panel hover:border-white p-4 flex flex-col justify-between text-left cursor-pointer transition group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-bold tracking-widest text-neutral-300 uppercase">
-                {DRIVERS.length} PILOTS · SUITS
-              </span>
-              <GameIcon name="helmet" className="w-5 h-5 text-white" />
-            </div>
-            <div className="font-head font-black text-2xl uppercase tracking-wider text-white mt-2">
-              PILOTS
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => engine.openScreen('cups')}
-            className="carbon-panel hover:border-[#00e5ff] p-4 flex flex-col justify-between text-left cursor-pointer transition group col-span-2 sm:col-span-1"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-bold tracking-widest text-[#00e5ff] uppercase">
-                GRAND PRIX
-              </span>
-              <GameIcon name="trophy" className="w-5 h-5 text-[#00e5ff]" />
-            </div>
-            <div className="font-head font-black text-2xl uppercase tracking-wider text-white mt-2">
-              CUPS & SHOP
-            </div>
-          </button>
+        <div className="rz-tiles" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+          <Tile hero title="Story" eyebrow={`${act.code} · Ch. ${sec}`} caption={`${chapter.title} · ${chapter.cls} HP`} image={trackArt(chapter.track)} onClick={() => engine.openScreen('campaign')} />
+          <Tile title="Quick race" eyebrow={`${OPEN_TRACKS.length} cities`} caption={qt.city} image={trackArt(qt.id) ?? 'ui/tiles/quick.webp'} onClick={() => engine.openScreen('quick')} />
+          <Tile title="Garage" eyebrow={`${CARS.length} cars`} caption="Buy, tune, paint" image={`ui/cars/${car.id}.webp`} onClick={() => garage('cars')} />
+          <Tile title="Drivers" eyebrow={`${crew(p).length} of ${DRIVERS.length} in your crew`} caption="Suits and ultimates" image={p.selected.driver === 'eva' || p.selected.driver === 'leo' ? `ui/heroes/${p.selected.driver}.webp` : 'ui/tiles/garage.webp'} onClick={() => garage('drivers')} />
+          <Tile title="Cups" eyebrow="Grand Prix" caption="Continental cups and the World Cup" image="ui/tiles/worldcup.webp" onClick={() => engine.openScreen('cups')} />
         </div>
       </div>
     </div>
@@ -854,1431 +240,377 @@ export const MainHubScreen: React.FC<MenuProps> = ({ engine }) => {
 };
 
 // ============================================================================
-// 4. GARAGE & PILOTS SHOWROOM (PURE-BLACK STUDIO + BOTTOM CAROUSEL)
+// Garage: cars, drivers, paint and finish, tuning.
 // ============================================================================
 export const GarageScreen: React.FC<MenuProps> = ({ engine }) => {
   const drag = useShowroomDrag(engine);
   const p = engine.profile;
   const tab = engine.garageTab;
   const [slot, setSlot] = useState<CosmeticSlot>('finish');
-  const carouselRef = useRef<HTMLDivElement>(null);
-
-  const previewCarId = engine.browsedCarId || p.selected.car;
-  const car = carById(previewCarId);
-  const ownsSelectedCar = Boolean(p.cars[car.id]);
+  const car = carById(engine.browsedCarId || p.selected.car);
+  const ownsCar = Boolean(p.cars[car.id]);
   const carState = p.cars[car.id] ?? newCarState(car.cls);
   const lv = carLevels(carState);
   const hp = carHP(carState);
-
-  const previewDriverId = engine.browsedDriverId || p.selected.driver;
-  const driver = driverById(previewDriverId);
-  const unlockedDrivers = new Set<string>(crew(p));
-  const isDriverUnlocked = unlockedDrivers.has(driver.id);
+  const driver = driverById(engine.browsedDriverId || p.selected.driver);
+  const unlocked = new Set<string>(crew(p));
+  const driverUnlocked = unlocked.has(driver.id);
   const activeSkin = engine.previewSkin ?? (p.skin[driver.id] ?? 0);
   const rivalMeta = RIVAL_TITLES[driver.id];
+  const savedPaint = carState.cosmetics.paintColor ? Number(carState.cosmetics.paintColor) : car.paint ?? 0x38bdf8;
+  const activePaint = engine.previewPaintColor !== null && engine.previewPaintColor >= 0 ? engine.previewPaintColor : savedPaint;
+  const activeFinish = engine.previewCosmetics.finish ?? carState.cosmetics.finish;
 
   const setTab = (t: GarageTab) => {
     engine.garageTab = t;
-    if (t === 'drivers') {
-      engine.setGaragePreset('driver');
-      void engine.updateShowroom('garage', engine.browsedDriverId);
-    } else if (engine.garagePreset === 'driver') {
-      engine.setGaragePreset('auto');
-      void engine.updateShowroom('garage', engine.browsedDriverId);
-    } else {
-      void engine.updateShowroom('garage', engine.browsedDriverId);
-      engine.emitChange();
-    }
+    if (t === 'drivers') engine.setGaragePreset('driver');
+    else if (engine.garagePreset === 'driver') engine.setGaragePreset('auto');
+    void engine.updateShowroom('garage', engine.browsedDriverId);
+    engine.emitChange();
   };
+  const refresh = () => { engine.save(); void engine.updateShowroom('garage', engine.browsedDriverId); };
 
-  const scrollCarousel = (dir: number) => {
-    if (!carouselRef.current) return;
-    carouselRef.current.scrollBy({ left: dir * 320, behavior: 'smooth' });
-  };
-
-  const TABS: { id: GarageTab; label: string; icon: string }[] = [
-    { id: 'cars', label: `CHASSIS (${CARS.length})`, icon: 'car' },
-    { id: 'drivers', label: `PILOTS (${DRIVERS.length})`, icon: 'helmet' },
-    { id: 'cosmetics', label: 'PAINT & MATIÈRE', icon: 'paint' },
-    { id: 'tuning', label: 'DYNO & CLASS', icon: 'wrench' },
-  ];
-
-  const savedPaintNum = carState.cosmetics.paintColor
-    ? Number(carState.cosmetics.paintColor)
-    : car.paint ?? 0x38bdf8;
-  const activePaintHex =
-    engine.previewPaintColor !== null && engine.previewPaintColor >= 0
-      ? engine.previewPaintColor
-      : savedPaintNum;
-  const activeFinishId = engine.previewCosmetics.finish ?? carState.cosmetics.finish;
+  const paint = (
+    <div className="rz-swatches">
+      {PAINT_COLORS.map((sw) => {
+        const c = sw.hex < 0 ? (car.paint ?? 0x38bdf8) : sw.hex;
+        return <button key={sw.id} type="button" title={sw.name} aria-label={sw.name} className={`rz-swatch ${activePaint === c ? 'on' : ''}`} style={{ background: hex(c) }} onClick={() => engine.previewPaint(sw.hex)} />;
+      })}
+    </div>
+  );
 
   return (
-    <div
-      className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 pointer-events-auto"
-      {...drag}
-    >
-      {/* Top Header + Pure-Black Tab Bar */}
-      <div className="flex flex-col gap-2.5">
-        <TopBar engine={engine} title="GARAGE & PILOTS" subtitle="OBSIDIAN TELEMETRY BAY" showCameraControls />
+    <div className="rz-screen rz-scrim-left" {...drag}>
+      <Header engine={engine} eyebrow="Garage" title={tab === 'drivers' ? driver.name : car.name} right={<><CameraPresets engine={engine} /><Button size="sm" icon="shop" onClick={() => engine.openScreen('shop')}>Dealer</Button></>} />
+      <div style={{ display: 'flex', minHeight: 0 }}>
+        <section className="rz-col" style={{ width: 'min(420px, 100%)', gap: 18, minHeight: 0 }}>
+          <Tabs<GarageTab> value={tab} onChange={setTab} options={[
+            { id: 'cars', label: 'Cars' }, { id: 'drivers', label: 'Drivers' }, { id: 'cosmetics', label: 'Paint' }, { id: 'tuning', label: 'Tuning' },
+          ]} />
+          <div className="rz-col rz-scroll" style={{ gap: 18, minHeight: 0 }}>
+            {tab === 'cars' && (
+              <>
+                <div className="rz-spread">
+                  <div className="rz-row"><Tag kind="solid">{car.cls} HP class</Tag>{p.selected.car === car.id && <Tag>In use</Tag>}</div>
+                  <span className="rz-num" style={{ fontSize: 30 }}>{hp} <span className="rz-small">HP</span></span>
+                </div>
+                <div className="rz-col" style={{ gap: 14 }}>
+                  <Stat label="Top speed" value={((car.feel.speed ?? 1) * 7.2 + lv.speed * 0.45) / 10} text={(((car.feel.speed ?? 1) * 7.2 + lv.speed * 0.45)).toFixed(1)} />
+                  <Stat label="Acceleration" value={(car.feel.accel * 7.2 + lv.accel * 0.45) / 10} text={(car.feel.accel * 7.2 + lv.accel * 0.45).toFixed(1)} />
+                  <Stat label="Grip" value={(car.feel.handling * 7.2 + lv.handling * 0.45) / 10} text={(car.feel.handling * 7.2 + lv.handling * 0.45).toFixed(1)} />
+                  <Stat label="Armour" value={(car.feel.weight * 7 + lv.armor * 0.45) / 10} text={(car.feel.weight * 7 + lv.armor * 0.45).toFixed(1)} />
+                </div>
+                <Field label="Paint" aside={<button type="button" className="rz-link" onClick={() => setTab('cosmetics')}>All finishes</button>}>{paint}</Field>
+                {ownsCar ? (
+                  <Button kind={p.selected.car === car.id ? 'ghost' : 'light'} block disabled={p.selected.car === car.id}
+                    onClick={() => { p.selected.car = car.id; engine.save(); void engine.updateShowroom('garage', p.selected.driver); }}>
+                    {p.selected.car === car.id ? 'In use' : 'Use this car'}
+                  </Button>
+                ) : (
+                  <Button kind="primary" block disabled={!carPurchasable(p, car)}
+                    onClick={() => { if (buyCar(p, car.id)) { p.selected.car = car.id; engine.save(); void engine.updateShowroom('garage', p.selected.driver); } }}>
+                    {carPurchasable(p, car) ? `Buy · ${carPrice(car)}` : `Unlocks with the ${car.cls} HP class`}
+                  </Button>
+                )}
+              </>
+            )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {TABS.map((t) => {
-              const active = tab === t.id;
+            {tab === 'drivers' && (
+              <>
+                <div className="rz-row" style={{ flexWrap: 'wrap' }}>
+                  <Dot color={driver.colors.paint} /><Tag kind="solid">Tier {driver.tier}</Tag>
+                  {rivalMeta && <Tag kind="red">{rivalMeta.role}</Tag>}
+                  {p.selected.driver === driver.id && <Tag>Driving</Tag>}
+                </div>
+                <div className="rz-spread rz-panel tight">
+                  <div className="rz-col" style={{ gap: 4 }}><span className="rz-eyebrow">Ultimate</span><span className="rz-h3">{driver.ultimateName}</span></div>
+                  <div className="rz-col" style={{ gap: 4, alignItems: 'flex-end' }}><span className="rz-eyebrow">Rating</span><span className="rz-num" style={{ fontSize: 26 }}>{driver.stat}</span></div>
+                </div>
+                <DriverTelemetryChart driverId={driver.id} />
+                <Field label="Outfit">
+                  <div className="rz-col" style={{ gap: 8 }}>
+                    {SKIN_NAMES.map((name, idx) => {
+                      const owned = ownsSkin(p, driver.id, idx);
+                      return (
+                        <button key={name} type="button" className={`rz-item ${activeSkin === idx ? 'on' : ''}`}
+                          onClick={() => { if (driverUnlocked && owned) { wearSkin(p, driver.id, idx); engine.save(); } engine.focusDriver(driver.id, idx); }}>
+                          <span className="rz-grow rz-h3" style={{ fontSize: 16 }}>{name}</span>
+                          <span className="rz-small">{owned ? 'Owned' : priceLabel(SKIN_PRICES[idx] ?? {})}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Field>
+                {!ownsSkin(p, driver.id, activeSkin) && driverUnlocked && (
+                  <Button kind="primary" block onClick={() => { if (buySkin(p, driver.id, activeSkin)) { wearSkin(p, driver.id, activeSkin); engine.save(); engine.focusDriver(driver.id, activeSkin); } }}>
+                    Buy {SKIN_NAMES[activeSkin]} · {priceLabel(SKIN_PRICES[activeSkin] ?? {})}
+                  </Button>
+                )}
+                {driverUnlocked ? (
+                  <Button kind={p.selected.driver === driver.id ? 'ghost' : 'light'} block disabled={p.selected.driver === driver.id}
+                    onClick={() => { p.selected.driver = driver.id; if (ownsSkin(p, driver.id, activeSkin)) wearSkin(p, driver.id, activeSkin); engine.save(); engine.focusDriver(driver.id, null); }}>
+                    {p.selected.driver === driver.id ? 'Driving' : `Drive as ${driver.name}`}
+                  </Button>
+                ) : (
+                  <p className="rz-body">Beat {driver.name} in the story and they join your crew.</p>
+                )}
+              </>
+            )}
+
+            {tab === 'cosmetics' && (
+              <>
+                <Field label="Paint · free">{paint}</Field>
+                <Segmented<CosmeticSlot> value={slot} onChange={setSlot} options={[
+                  { id: 'finish', label: 'Finish' }, { id: 'rims', label: 'Rims' }, { id: 'livery', label: 'Livery' }, { id: 'underglow', label: 'Neon' },
+                ]} />
+                <div className="rz-col" style={{ gap: 8 }}>
+                  {COSMETICS.filter((c) => c.slot === slot).map((item) => {
+                    const owned = p.cosmetics.includes(item.id);
+                    const equipped = carState.cosmetics[slot] === item.id;
+                    const previewing = engine.previewCosmetics[slot] === item.id || equipped;
+                    return (
+                      <div key={item.id} role="button" tabIndex={0} className={`rz-item ${previewing ? 'on' : ''}`} onClick={() => engine.previewCosmetic(slot, item.id)}>
+                        <Dot color={typeof item.look.color === 'number' ? item.look.color : 0xffffff} />
+                        <span className="rz-grow">
+                          <span className="rz-h3" style={{ fontSize: 16, display: 'block' }}>{item.name}</span>
+                          <span className="rz-small">{owned ? (equipped ? 'Fitted' : 'Owned') : priceLabel(item)}</span>
+                        </span>
+                        {owned ? (
+                          <Button size="sm" kind={equipped ? 'ghost' : 'light'} disabled={equipped || !ownsCar}
+                            onClick={() => { equipCosmetic(p, car.id, item.id); delete engine.previewCosmetics[slot]; refresh(); }}>{equipped ? 'Fitted' : 'Fit'}</Button>
+                        ) : (
+                          <Button size="sm" kind="primary" onClick={() => { if (buyCosmetic(p, item.id)) { if (ownsCar) equipCosmetic(p, car.id, item.id); delete engine.previewCosmetics[slot]; refresh(); } }}>Buy</Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                {activeFinish && <span className="rz-small">Previewing: {COSMETICS.find((c) => c.id === activeFinish)?.name ?? 'factory finish'}</span>}
+              </>
+            )}
+
+            {tab === 'tuning' && (
+              <>
+                <Field label="Power class">
+                  <Segmented<number> tall value={carState.cls} onChange={(cls) => { if (swapClass(p, car.id, cls as never)) refresh(); }}
+                    options={CLASSES.map((cls) => {
+                      const owned = ownedClasses(carState).includes(cls);
+                      const locked = cls > maxClassUnlocked(p) || !ownsCar;
+                      return { id: cls, label: `${cls}`, sub: carState.cls === cls ? 'In use' : owned ? 'Owned' : locked ? 'Locked' : `${CLASS_SWAP_COST[cls] ?? 0}`, disabled: locked };
+                    })} />
+                </Field>
+                <div className="rz-col" style={{ gap: 14 }}>
+                  {STATS.map((st) => {
+                    const cur = lv[st.key];
+                    const maxed = cur >= UPGRADE_LEVELS;
+                    const cost = maxed ? 0 : upgradeCost(carState.cls, cur + 1);
+                    return (
+                      <div key={st.key} className="rz-spread rz-panel tight">
+                        <div className="rz-col rz-grow" style={{ gap: 10 }}>
+                          <div className="rz-spread"><span className="rz-h3" style={{ fontSize: 16 }}>{st.name}</span><span className="rz-small">Level {cur} of {UPGRADE_LEVELS}</span></div>
+                          <Pips n={cur} of={UPGRADE_LEVELS} />
+                        </div>
+                        <Button size="sm" kind={maxed ? 'ghost' : 'light'} disabled={maxed || !ownsCar || p.coins < cost} onClick={() => { if (buyUpgrade(p, car.id, st.key)) engine.save(); }}>
+                          {maxed ? 'Max' : cost.toLocaleString()}
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      </div>
+      {(tab === 'cars' || tab === 'drivers') ? (
+        <div className="rz-carousel">
+          {tab === 'cars'
+            ? CARS.map((c) => {
+              const owned = Boolean(p.cars[c.id]);
               return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  className={`px-4 py-2 flex items-center gap-2 font-head font-extrabold text-sm uppercase tracking-wider cursor-pointer transition border ${
-                    active
-                      ? 'bg-white text-black border-white shadow-[0_0_20px_rgba(255,255,255,0.25)]'
-                      : 'carbon-card text-neutral-200 hover:text-white'
-                  }`}
-                >
-                  <GameIcon name={t.icon} className="w-4 h-4" />
-                  <span>{t.label}</span>
+                <button key={c.id} type="button" className={`rz-card ${car.id === c.id ? 'on' : ''}`} style={{ ...bg(`ui/cars/${c.id}.webp`, '#101114'), backgroundSize: 'cover', backgroundPosition: 'center', width: 200, minHeight: 112, justifyContent: 'flex-end', boxShadow: 'inset 0 -60px 50px -20px rgba(5,5,6,0.9)' }}
+                  onClick={() => { if (owned) { p.selected.car = c.id; engine.save(); } engine.focusCar(c.id); }}>
+                  <span className="rz-h3" style={{ fontSize: 16 }}>{c.name}</span>
+                  <span className="rz-small">{p.selected.car === c.id ? 'In use' : owned ? 'Owned' : carPrice(c)} · {carHP(p.cars[c.id] ?? newCarState(c.cls))} HP</span>
+                </button>
+              );
+            })
+            : DRIVERS.map((d) => {
+              const ok = unlocked.has(d.id);
+              return (
+                <button key={d.id} type="button" className={`rz-card ${driver.id === d.id ? 'on' : ''}`} onClick={() => { if (ok) { p.selected.driver = d.id; engine.save(); } engine.focusDriver(d.id, null); }}>
+                  <span className="rz-spread"><Dot color={d.colors.paint} /><span className="rz-small">Tier {d.tier}</span></span>
+                  <span className="rz-h3" style={{ fontSize: 16 }}>{d.name}</span>
+                  <span className={`rz-small ${ok ? '' : 'rz-red'}`}>{p.selected.driver === d.id ? 'Driving' : ok ? 'In your crew' : 'Rival'}</span>
                 </button>
               );
             })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => engine.openScreen('shop')}
-            className="carbon-card hover:border-[#00e5ff] px-3.5 py-2 flex items-center gap-2 font-head font-bold text-xs uppercase tracking-wider text-[#00e5ff] cursor-pointer"
-          >
-            <GameIcon name="cart" className="w-4 h-4" />
-            <span>DEALERSHIP</span>
-          </button>
         </div>
-      </div>
-
-      {/* Middle Area: Left Pure-Black Telemetry Drawer ONLY (Right 68% is completely open for 3D Showroom!) */}
-      <div className="my-auto flex items-center justify-between pointer-events-none">
-        <div className="w-full max-w-sm carbon-panel p-4 flex flex-col gap-2.5 pointer-events-auto max-h-[65vh] overflow-y-auto border-t-2 border-t-[#00e5ff]">
-          {/* TAB 1: CHASSIS INSPECTOR */}
-          {tab === 'cars' && (
-            <>
-              <div className="flex items-start justify-between gap-2 border-b border-white/12 pb-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono-tech text-[10px] font-bold px-2 py-0.5 bg-white text-black uppercase">
-                      {car.cls} HP BASE
-                    </span>
-                    <span className="font-mono-tech text-xs font-bold text-[#00e5ff]">
-                      {hp} HP DYNO
-                    </span>
-                  </div>
-                  <h2 className="font-head font-black text-2xl uppercase tracking-wider text-white leading-tight mt-1">
-                    {car.name}
-                  </h2>
-                </div>
-                {p.selected.car === car.id && (
-                  <span className="font-mono-tech text-[10px] font-bold px-2 py-1 bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 uppercase">
-                    EQUIPPED
-                  </span>
-                )}
-              </div>
-
-              {/* 4 Clean Telemetry Bars */}
-              <div className="flex flex-col gap-1.5">
-                {(
-                  [
-                    { label: 'TOP SPEED', val: (car.feel.speed ?? 1) * 7.2 + lv.speed * 0.45 },
-                    { label: 'ACCELERATION', val: car.feel.accel * 7.2 + lv.accel * 0.45 },
-                    { label: 'LATERAL GRIP', val: car.feel.handling * 7.2 + lv.handling * 0.45 },
-                    { label: 'CHASSIS ARMOR', val: car.feel.weight * 7.0 + lv.armor * 0.45 },
-                  ] as const
-                ).map((st) => {
-                  const pct = Math.min(100, Math.round((st.val / 10) * 100));
-                  return (
-                    <div key={st.label} className="flex flex-col gap-0.5">
-                      <div className="flex justify-between font-mono-tech text-[10px] font-bold uppercase">
-                        <span className="text-neutral-400">{st.label}</span>
-                        <span className="text-white">{st.val.toFixed(1)} / 10</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-neutral-900 overflow-hidden">
-                        <div className="h-full bg-[#00e5ff]" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Live 3D Paint & Matière Preview Swatches right inside Car Inspector */}
-              <div className="border-t border-white/12 pt-2 flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono-tech text-[10px] font-bold tracking-wider text-neutral-400 uppercase">
-                    3D PAINT & MATIÈRE PREVIEW
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setTab('cosmetics')}
-                    className="font-mono-tech text-[10px] font-bold text-[#00e5ff] hover:underline uppercase cursor-pointer"
-                  >
-                    STUDIO →
-                  </button>
-                </div>
-                <div className="grid grid-cols-6 gap-1">
-                  {PAINT_COLORS.map((sw) => {
-                    const swHex = sw.hex < 0 ? (car.paint ?? 0x38bdf8) : sw.hex;
-                    const active = activePaintHex === swHex;
-                    return (
-                      <button
-                        key={sw.id}
-                        type="button"
-                        title={sw.name}
-                        onClick={() => engine.previewPaint(sw.hex)}
-                        className={`h-5 border transition cursor-pointer ${
-                          active ? 'border-white scale-105' : 'border-white/20 opacity-80 hover:opacity-100'
-                        }`}
-                        style={{ background: hex(swHex) }}
-                      />
-                    );
-                  })}
-                </div>
-
-                <div className="flex flex-wrap gap-1 mt-0.5">
-                  {COSMETICS.filter((c) => c.slot === 'finish').slice(0, 4).map((fin) => {
-                    const active = activeFinishId === fin.id;
-                    return (
-                      <button
-                        key={fin.id}
-                        type="button"
-                        onClick={() => {
-                          engine.previewCosmetic('finish', fin.id);
-                          if (ownsSelectedCar && p.cosmetics.includes(fin.id)) {
-                            equipCosmetic(p, car.id, fin.id);
-                            engine.save();
-                          }
-                        }}
-                        className={`px-2 py-0.5 font-mono-tech text-[10px] font-bold uppercase cursor-pointer border ${
-                          active
-                            ? 'bg-white text-black border-white'
-                            : 'bg-black text-neutral-300 border-white/15 hover:border-white/50'
-                        }`}
-                      >
-                        {fin.name.replace(' Finish', '').replace(' Coat', '')}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Single Bold Action Blade */}
-              <div className="pt-0.5">
-                {ownsSelectedCar ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      p.selected.car = car.id;
-                      engine.save();
-                      void engine.updateShowroom('garage', p.selected.driver);
-                    }}
-                    className={`w-full py-2.5 font-head font-black text-base uppercase tracking-wider cursor-pointer transition ${
-                      p.selected.car === car.id
-                        ? 'bg-emerald-400 text-black'
-                        : 'bg-white hover:bg-[#00e5ff] text-black'
-                    }`}
-                  >
-                    {p.selected.car === car.id ? 'ACTIVE CHASSIS' : 'EQUIP CHASSIS'}
-                  </button>
-                ) : (
-                  (() => {
-                    const canBuy = carPurchasable(p, car);
-                    return (
-                      <button
-                        type="button"
-                        disabled={!canBuy}
-                        onClick={() => {
-                          if (buyCar(p, car.id)) {
-                            p.selected.car = car.id;
-                            engine.save();
-                            void engine.updateShowroom('garage', p.selected.driver);
-                          }
-                        }}
-                        className={`w-full py-2.5 font-head font-black text-sm uppercase tracking-wider transition ${
-                          canBuy
-                            ? 'bg-[#00e5ff] hover:bg-white text-black cursor-pointer'
-                            : 'bg-neutral-900 text-neutral-500 border border-white/10 cursor-not-allowed'
-                        }`}
-                      >
-                        {canBuy ? `BUY CHASSIS · ${carPriceLabel(car)}` : `${car.cls} HP CLASS LOCKED`}
-                      </button>
-                    );
-                  })()
-                )}
-              </div>
-            </>
-          )}
-
-          {/* TAB 2: PILOTS (PERSONAGES) INSPECTOR */}
-          {tab === 'drivers' && (
-            <>
-              <div className="flex items-start justify-between gap-2 border-b border-white/12 pb-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-3.5 h-3.5 border border-white/30"
-                      style={{ background: hex(driver.colors.paint) }}
-                    />
-                    <span className="font-mono-tech text-[10px] font-bold px-2 py-0.5 bg-white text-black uppercase">
-                      TIER {driver.tier}
-                    </span>
-                    {rivalMeta && (
-                      <span className="font-mono-tech text-[10px] font-bold text-[#ff1e38] uppercase">
-                        {rivalMeta.role}
-                      </span>
-                    )}
-                  </div>
-                  <h2 className="font-head font-black text-3xl uppercase tracking-wider text-white leading-tight mt-1">
-                    {driver.name}
-                  </h2>
-                </div>
-                {p.selected.driver === driver.id && (
-                  <span className="font-mono-tech text-[10px] font-bold px-2 py-1 bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 uppercase">
-                    ACTIVE PILOT
-                  </span>
-                )}
-              </div>
-
-              <div className="carbon-card p-3 flex items-center justify-between">
-                <div>
-                  <div className="font-mono-tech text-[10px] font-bold text-[#00e5ff] uppercase">
-                    ULTIMATE ABILITY
-                  </div>
-                  <div className="font-head font-extrabold text-lg uppercase text-white">
-                    {driver.ultimateName}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="font-mono-tech text-[10px] font-bold text-neutral-400 uppercase">
-                    RATING
-                  </div>
-                  <div className="font-mono-tech font-bold text-lg text-white">
-                    {driver.stat}
-                  </div>
-                </div>
-              </div>
-
-              {/* Recharts Performance Radar & Benchmark Telemetry */}
-              <DriverTelemetryChart driverId={driver.id} />
-
-              {/* 4 Racing Suits / Outfits Selector */}
-              <div className="flex flex-col gap-1.5">
-                <span className="font-mono-tech text-[10px] font-bold tracking-wider text-neutral-400 uppercase">
-                  RACING SUIT / OUTFIT (3D PREVIEW)
-                </span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {SKIN_NAMES.map((sName, idx) => {
-                    const owned = ownsSkin(p, driver.id, idx);
-                    const selected = activeSkin === idx;
-                    const priceObj = SKIN_PRICES[idx];
-                    const priceStr = priceObj?.gold ? `${priceObj.gold} GEMS` : `${priceObj?.coins ?? 0} COINS`;
-                    return (
-                      <button
-                        key={sName}
-                        type="button"
-                        onClick={() => {
-                          if (isDriverUnlocked && owned) {
-                            wearSkin(p, driver.id, idx);
-                            engine.save();
-                          }
-                          engine.focusDriver(driver.id, idx);
-                        }}
-                        className={`p-2 text-left border transition cursor-pointer ${
-                          selected
-                            ? 'bg-white text-black border-white'
-                            : 'bg-black border-white/12 text-neutral-300 hover:border-white/35'
-                        }`}
-                      >
-                        <div className="font-head font-bold text-xs uppercase truncate">
-                          {sName}
-                        </div>
-                        <div className={`font-mono-tech text-[10px] font-bold uppercase ${selected ? 'text-neutral-800' : 'text-[#00e5ff]'}`}>
-                          {owned ? 'OWNED' : priceStr}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Action Blade for Pilot / Suit */}
-              <div className="pt-1 flex flex-col gap-2">
-                {!ownsSkin(p, driver.id, activeSkin) && isDriverUnlocked && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (buySkin(p, driver.id, activeSkin)) {
-                        wearSkin(p, driver.id, activeSkin);
-                        engine.save();
-                        engine.focusDriver(driver.id, activeSkin);
-                      }
-                    }}
-                    className="w-full py-2.5 bg-[#00e5ff] hover:bg-white text-black font-head font-black text-sm uppercase tracking-wider cursor-pointer"
-                  >
-                    UNLOCK {SKIN_NAMES[activeSkin]} ·{' '}
-                    {SKIN_PRICES[activeSkin]?.gold
-                      ? `${SKIN_PRICES[activeSkin]?.gold} GEMS`
-                      : `${SKIN_PRICES[activeSkin]?.coins ?? 0} COINS`}
-                  </button>
-                )}
-
-                {isDriverUnlocked ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      p.selected.driver = driver.id;
-                      if (ownsSkin(p, driver.id, activeSkin)) {
-                        wearSkin(p, driver.id, activeSkin);
-                      }
-                      engine.save();
-                      engine.focusDriver(driver.id, null);
-                    }}
-                    className={`w-full py-2.5 font-head font-black text-base uppercase tracking-wider cursor-pointer transition ${
-                      p.selected.driver === driver.id
-                        ? 'bg-emerald-400 text-black'
-                        : 'bg-white hover:bg-[#00e5ff] text-black'
-                    }`}
-                  >
-                    {p.selected.driver === driver.id ? 'ACTIVE PILOT' : `SELECT ${driver.name}`}
-                  </button>
-                ) : (
-                  <div className="carbon-card p-3 text-center font-mono-tech text-xs font-bold text-[#ff1e38] uppercase border border-[#ff1e38]/40">
-                    DEFEAT {driver.name} IN STORY CAREER TO RECRUIT
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-
-          {/* TAB 3: PAINT & MATIÈRE STUDIO */}
-          {tab === 'cosmetics' && (
-            <>
-              <div className="flex items-center justify-between border-b border-white/12 pb-2">
-                <h2 className="font-head font-black text-2xl uppercase tracking-wider text-white">
-                  PAINT & MATIÈRE
-                </h2>
-                <span className="font-mono-tech text-xs font-bold text-[#00e5ff] uppercase">
-                  {car.name}
-                </span>
-              </div>
-
-              {/* 12 Factory Paint Swatches */}
-              <div>
-                <div className="font-mono-tech text-[10px] font-bold tracking-wider text-neutral-400 uppercase mb-1.5">
-                  BODYWORK PAINT (FREE)
-                </div>
-                <div className="grid grid-cols-6 gap-1.5">
-                  {PAINT_COLORS.map((sw) => {
-                    const swHex = sw.hex < 0 ? (car.paint ?? 0x38bdf8) : sw.hex;
-                    const active = activePaintHex === swHex;
-                    return (
-                      <button
-                        key={sw.id}
-                        type="button"
-                        title={sw.name}
-                        onClick={() => engine.previewPaint(sw.hex)}
-                        className={`h-7 border transition cursor-pointer ${
-                          active ? 'border-white scale-105' : 'border-white/20 opacity-85 hover:opacity-100'
-                        }`}
-                        style={{ background: hex(swHex) }}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Slot Switcher: MATIÈRE / RIMS / LIVERY / UNDERGLOW */}
-              <div className="grid grid-cols-4 gap-1">
-                {(
-                  [
-                    { id: 'finish', label: 'MATIÈRE' },
-                    { id: 'rims', label: 'RIMS' },
-                    { id: 'livery', label: 'LIVERY' },
-                    { id: 'underglow', label: 'NEON' },
-                  ] as { id: CosmeticSlot; label: string }[]
-                ).map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setSlot(s.id)}
-                    className={`py-1.5 font-mono-tech text-[10px] font-bold uppercase cursor-pointer border ${
-                      slot === s.id
-                        ? 'bg-white text-black border-white'
-                        : 'bg-black text-neutral-300 border-white/15'
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Items for active slot */}
-              <div className="flex flex-col gap-1.5 max-h-52 overflow-y-auto pr-1">
-                {COSMETICS.filter((c) => c.slot === slot).map((item) => {
-                  const owned = p.cosmetics.includes(item.id);
-                  const equipped = carState.cosmetics[slot] === item.id;
-                  const previewing = engine.previewCosmetics[slot] === item.id || equipped;
-                  const swatchColor =
-                    typeof item.look.color === 'number' ? item.look.color : 0x00e5ff;
-                  const costLabel = item.gold
-                    ? `${item.gold} GEMS`
-                    : `${item.coins ?? 0} COINS`;
-
-                  return (
-                    <div
-                      key={item.id}
-                      onClick={() => engine.previewCosmetic(slot, item.id)}
-                      className={`p-2.5 border flex items-center justify-between gap-2 cursor-pointer transition ${
-                        previewing
-                          ? 'bg-white/10 border-[#00e5ff]'
-                          : 'bg-black border-white/10 hover:border-white/30'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className="w-5 h-5 shrink-0 border border-white/25"
-                          style={{ background: hex(swatchColor) }}
-                        />
-                        <div className="truncate">
-                          <div className="font-head font-bold text-sm uppercase text-white truncate">
-                            {item.name}
-                          </div>
-                          <div className="font-mono-tech text-[10px] font-bold text-neutral-400 uppercase">
-                            {owned ? (equipped ? 'EQUIPPED' : 'OWNED') : costLabel}
-                          </div>
-                        </div>
-                      </div>
-
-                      {owned ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (ownsSelectedCar) {
-                              equipCosmetic(p, car.id, item.id);
-                              delete engine.previewCosmetics[slot];
-                              engine.save();
-                              void engine.updateShowroom('garage', engine.browsedDriverId);
-                            }
-                          }}
-                          className={`px-3 py-1 font-mono-tech text-[10px] font-bold uppercase cursor-pointer ${
-                            equipped
-                              ? 'bg-emerald-400 text-black'
-                              : 'bg-white text-black'
-                          }`}
-                        >
-                          {equipped ? 'ACTIVE' : 'EQUIP'}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (buyCosmetic(p, item.id)) {
-                              if (ownsSelectedCar) equipCosmetic(p, car.id, item.id);
-                              delete engine.previewCosmetics[slot];
-                              engine.save();
-                              void engine.updateShowroom('garage', engine.browsedDriverId);
-                            }
-                          }}
-                          className="px-3 py-1 bg-[#00e5ff] hover:bg-white text-black font-mono-tech text-[10px] font-bold uppercase cursor-pointer"
-                        >
-                          BUY
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-
-          {/* TAB 4: DYNO & ENGINE CLASS */}
-          {tab === 'tuning' && (
-            <>
-              <div className="flex items-center justify-between border-b border-white/12 pb-2">
-                <div>
-                  <h2 className="font-head font-black text-2xl uppercase tracking-wider text-white">
-                    DYNO TUNING
-                  </h2>
-                  <span className="font-mono-tech text-xs font-bold text-[#00e5ff] uppercase">
-                    {car.name} · {hp} HP
-                  </span>
-                </div>
-              </div>
-
-              {/* Engine Class Selector */}
-              <div>
-                <div className="font-mono-tech text-[10px] font-bold tracking-wider text-neutral-400 uppercase mb-1.5">
-                  ENGINE POWERTRAIN CLASS
-                </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {CLASSES.map((cls) => {
-                    const active = carState.cls === cls;
-                    const maxUnl = maxClassUnlocked(p);
-                    const ownedCls = ownedClasses(carState).includes(cls);
-                    const locked = cls > maxUnl;
-                    const cost = CLASS_SWAP_COST[cls] ?? 0;
-                    return (
-                      <button
-                        key={cls}
-                        type="button"
-                        disabled={locked || !ownsSelectedCar}
-                        onClick={() => {
-                          if (swapClass(p, car.id, cls)) {
-                            engine.save();
-                            void engine.updateShowroom('garage', engine.browsedDriverId);
-                          }
-                        }}
-                        className={`p-2 text-center border transition ${
-                          active
-                            ? 'bg-white text-black border-white font-bold'
-                            : locked
-                            ? 'bg-black/60 text-neutral-600 border-white/5 cursor-not-allowed'
-                            : 'bg-black text-white border-white/15 hover:border-[#00e5ff] cursor-pointer'
-                        }`}
-                      >
-                        <div className="font-head font-black text-base">{cls}</div>
-                        <div className="font-mono-tech text-[9px] uppercase">
-                          {active ? 'ACTIVE' : ownedCls ? 'OWNED' : locked ? 'LOCKED' : `${cost}`}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 4 Subsystem Upgrade Bars */}
-              <div className="flex flex-col gap-2">
-                {STATS.map((st) => {
-                  const curLv = lv[st.key];
-                  const maxed = curLv >= UPGRADE_LEVELS;
-                  const cost = maxed ? 0 : upgradeCost(carState.cls, curLv + 1);
-                  return (
-                    <div
-                      key={st.key}
-                      className="carbon-card p-2.5 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between font-mono-tech text-xs font-bold uppercase mb-1">
-                          <span className="text-white">{st.name}</span>
-                          <span className="text-[#00e5ff]">
-                            LVL {curLv}/{UPGRADE_LEVELS}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-5 gap-1">
-                          {Array.from({ length: UPGRADE_LEVELS }, (_, i) => (
-                            <div
-                              key={i}
-                              className={`h-1.5 ${
-                                i < curLv ? 'bg-[#00e5ff]' : 'bg-neutral-800'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={maxed || !ownsSelectedCar || p.coins < cost}
-                        onClick={() => {
-                          if (buyUpgrade(p, car.id, st.key)) {
-                            engine.save();
-                          }
-                        }}
-                        className={`px-3 py-2 font-mono-tech text-[10px] font-bold uppercase min-w-[78px] text-center ${
-                          maxed
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                            : ownsSelectedCar && p.coins >= cost
-                            ? 'bg-white hover:bg-[#00e5ff] text-black cursor-pointer'
-                            : 'bg-neutral-900 text-neutral-600 border border-white/10 cursor-not-allowed'
-                        }`}
-                      >
-                        {maxed ? 'MAX' : `${cost}`}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Horizontal Pure-Black Carousel Strip for Cars (19) or Pilots (23) */}
-      {(tab === 'cars' || tab === 'drivers') && (
-        <div className="flex items-center gap-2 pointer-events-auto">
-          <button
-            type="button"
-            onClick={() => scrollCarousel(-1)}
-            className="carbon-panel hover:border-white h-20 px-2.5 flex items-center justify-center text-white cursor-pointer shrink-0"
-            aria-label="Scroll Left"
-          >
-            <GameIcon name="left" className="w-5 h-5" />
-          </button>
-
-          <div
-            ref={carouselRef}
-            className="flex-1 flex items-center gap-2 overflow-x-auto py-1 px-1"
-          >
-            {tab === 'cars'
-              ? CARS.map((c) => {
-                  const owned = Boolean(p.cars[c.id]);
-                  const equipped = p.selected.car === c.id;
-                  const active = car.id === c.id;
-                  const cHp = carHP(p.cars[c.id] ?? newCarState(c.cls));
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => {
-                        if (owned) {
-                          p.selected.car = c.id;
-                          engine.save();
-                        }
-                        engine.focusCar(c.id);
-                      }}
-                      className={`shrink-0 w-40 h-20 p-2.5 flex flex-col justify-between text-left border transition cursor-pointer ${
-                        active
-                          ? 'bg-white text-black border-white shadow-[0_0_20px_rgba(255,255,255,0.3)]'
-                          : 'carbon-card hover:border-white/40'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span
-                          className="w-3 h-3 border border-white/30"
-                          style={{ background: hex(c.paint ?? 0x38bdf8) }}
-                        />
-                        <span className={`font-mono-tech text-[10px] font-bold ${active ? 'text-neutral-800' : 'text-neutral-300'}`}>
-                          {cHp} HP
-                        </span>
-                      </div>
-                      <div className={`font-head font-black text-sm uppercase tracking-wider truncate ${active ? 'text-black' : 'text-white'}`}>
-                        {c.name}
-                      </div>
-                      <div className="font-mono-tech text-[10px] font-bold uppercase">
-                        {equipped ? (
-                          <span className={active ? 'text-black font-extrabold' : 'text-emerald-400'}>EQUIPPED</span>
-                        ) : owned ? (
-                          <span className={active ? 'text-neutral-800' : 'text-[#00e5ff]'}>OWNED</span>
-                        ) : (
-                          <span className={active ? 'text-neutral-700' : 'text-neutral-400'}>{carPriceLabel(c)}</span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })
-              : DRIVERS.map((d) => {
-                  const unlocked = unlockedDrivers.has(d.id);
-                  const equipped = p.selected.driver === d.id;
-                  const active = driver.id === d.id;
-                  return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => {
-                        if (unlocked) {
-                          p.selected.driver = d.id;
-                          engine.save();
-                        }
-                        engine.focusDriver(d.id, null);
-                      }}
-                      className={`shrink-0 w-40 h-20 p-2.5 flex flex-col justify-between text-left border transition cursor-pointer ${
-                        active
-                          ? 'bg-white text-black border-white shadow-[0_0_20px_rgba(255,255,255,0.3)]'
-                          : 'carbon-card hover:border-white/40'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span
-                          className="w-3 h-3 border border-white/30"
-                          style={{ background: hex(d.colors.paint) }}
-                        />
-                        <span className={`font-mono-tech text-[9px] font-bold px-1.5 py-0.2 border uppercase ${active ? 'bg-black text-white border-black' : 'bg-black border-white/15 text-[#00e5ff]'}`}>
-                          {d.tier}
-                        </span>
-                      </div>
-                      <div className={`font-head font-black text-sm uppercase tracking-wider truncate ${active ? 'text-black' : 'text-white'}`}>
-                        {d.name}
-                      </div>
-                      <div className="font-mono-tech text-[10px] font-bold uppercase">
-                        {equipped ? (
-                          <span className={active ? 'text-black font-extrabold' : 'text-emerald-400'}>ACTIVE PILOT</span>
-                        ) : unlocked ? (
-                          <span className={active ? 'text-neutral-800' : 'text-[#00e5ff]'}>READY</span>
-                        ) : (
-                          <span className="text-[#ff1e38]">RIVAL BOSS</span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => scrollCarousel(1)}
-            className="carbon-panel hover:border-white h-20 px-2.5 flex items-center justify-center text-white cursor-pointer shrink-0"
-            aria-label="Scroll Right"
-          >
-            <GameIcon name="right" className="w-5 h-5" />
-          </button>
-        </div>
-      )}
+      ) : <div />}
     </div>
   );
 };
 
 // ============================================================================
-// 5. DEALERSHIP / SHOP SCREEN (PURE-BLACK 3D SHOWROOM VIEW)
+// Dealer
 // ============================================================================
 export const ShopScreen: React.FC<MenuProps> = ({ engine }) => {
   const drag = useShowroomDrag(engine);
   const p = engine.profile;
-  const tab = engine.shopTab;
-
-  const TABS: { id: ShopTab; label: string; icon: string }[] = [
-    { id: 'cars', label: 'CHASSIS SHOWROOM', icon: 'car' },
-    { id: 'cosmetics', label: 'MATIÈRE & AERO', icon: 'paint' },
-    { id: 'outfits', label: 'PILOT SUITS', icon: 'helmet' },
-  ];
-
+  const goTab = (t: ShopTab) => {
+    engine.shopTab = t;
+    engine.garageTab = ({ cars: 'cars', cosmetics: 'cosmetics', outfits: 'drivers' } as Record<ShopTab, GarageTab>)[t];
+    engine.openScreen('garage');
+  };
   return (
-    <div
-      className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 pointer-events-auto"
-      {...drag}
-    >
-      <div className="flex flex-col gap-2.5">
-        <TopBar engine={engine} title="MOTORSPORT DEALERSHIP" subtitle="FACTORY WORKS CATALOG" showCameraControls />
-        <div className="flex flex-wrap items-center gap-1.5">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                engine.shopTab = t.id;
-                const mapGarage: Record<ShopTab, GarageTab> = {
-                  cars: 'cars',
-                  cosmetics: 'cosmetics',
-                  outfits: 'drivers',
-                };
-                engine.garageTab = mapGarage[t.id];
-                engine.openScreen('garage');
-              }}
-              className={`px-4 py-2 flex items-center gap-2 font-head font-extrabold text-sm uppercase tracking-wider cursor-pointer transition border ${
-                tab === t.id
-                  ? 'bg-white text-black border-white'
-                  : 'carbon-card text-neutral-200 hover:text-white'
-              }`}
-            >
-              <GameIcon name={t.icon} className="w-4 h-4" />
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Left Dealership Catalog Card while keeping 3D Car open on Right */}
-      <div className="my-auto w-full max-w-md carbon-panel p-4 flex flex-col gap-3 max-h-[70vh] overflow-y-auto border-t-2 border-t-[#00e5ff]">
-        <div className="font-head font-black text-xl uppercase tracking-wider text-white border-b border-white/12 pb-2">
-          FACTORY CHASSIS LINEUP ({CARS.length})
-        </div>
-        <div className="flex flex-col gap-2">
+    <div className="rz-screen rz-scrim-left" {...drag}>
+      <Header engine={engine} eyebrow="Dealer" title="Every car" right={<CameraPresets engine={engine} />} />
+      <section className="rz-col" style={{ width: 'min(460px, 100%)', minHeight: 0, gap: 16 }}>
+        <Tabs<ShopTab> value={engine.shopTab} onChange={goTab} options={[{ id: 'cars', label: 'Cars' }, { id: 'cosmetics', label: 'Finishes' }, { id: 'outfits', label: 'Outfits' }]} />
+        <div className="rz-col rz-scroll" style={{ gap: 8, minHeight: 0 }}>
           {CARS.map((c) => {
             const owned = Boolean(p.cars[c.id]);
-            const canBuy = carPurchasable(p, c);
-            const active = (engine.browsedCarId || p.selected.car) === c.id;
+            const can = carPurchasable(p, c);
             return (
-              <div
-                key={c.id}
-                onClick={() => engine.focusCar(c.id)}
-                className={`p-3 border flex items-center justify-between gap-3 cursor-pointer transition ${
-                  active ? 'bg-white/10 border-[#00e5ff]' : 'carbon-card'
-                }`}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className="w-4 h-8 shrink-0 border border-white/25"
-                    style={{ background: hex(c.paint ?? 0x38bdf8) }}
-                  />
-                  <div className="truncate">
-                    <div className="font-head font-extrabold text-base uppercase text-white truncate">
-                      {c.name}
-                    </div>
-                    <div className="font-mono-tech text-[10px] font-bold text-[#00e5ff] uppercase">
-                      {c.cls} HP · ACC {(c.feel.accel * 10).toFixed(0)} · HND {(c.feel.handling * 10).toFixed(0)}
-                    </div>
-                  </div>
-                </div>
-
+              <div key={c.id} role="button" tabIndex={0} className={`rz-item ${(engine.browsedCarId || p.selected.car) === c.id ? 'on' : ''}`} onClick={() => engine.focusCar(c.id)}>
+                <span style={{ ...bg(`ui/cars/${c.id}.webp`), width: 84, height: 50, borderRadius: 4, backgroundSize: 'cover', backgroundPosition: 'center', flex: 'none' }} />
+                <span className="rz-grow">
+                  <span className="rz-h3" style={{ fontSize: 17, display: 'block' }}>{c.name}</span>
+                  <span className="rz-small">{c.cls} HP · acceleration {(c.feel.accel * 10).toFixed(0)} · grip {(c.feel.handling * 10).toFixed(0)}</span>
+                </span>
                 {owned ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      p.selected.car = c.id;
-                      engine.save();
-                      engine.focusCar(c.id);
-                    }}
-                    className="px-3 py-1.5 bg-emerald-400 text-black font-mono-tech text-[10px] font-bold uppercase cursor-pointer"
-                  >
-                    {p.selected.car === c.id ? 'ACTIVE' : 'EQUIP'}
-                  </button>
+                  <Button size="sm" kind={p.selected.car === c.id ? 'ghost' : 'light'} disabled={p.selected.car === c.id} onClick={() => { p.selected.car = c.id; engine.save(); engine.focusCar(c.id); }}>
+                    {p.selected.car === c.id ? 'In use' : 'Use'}
+                  </Button>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={!canBuy}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (buyCar(p, c.id)) {
-                        p.selected.car = c.id;
-                        engine.save();
-                        engine.focusCar(c.id);
-                      }
-                    }}
-                    className={`px-3 py-1.5 font-mono-tech text-[10px] font-bold uppercase ${
-                      canBuy
-                        ? 'bg-white text-black cursor-pointer'
-                        : 'bg-neutral-900 text-neutral-500 cursor-not-allowed'
-                    }`}
-                  >
-                    {carPriceLabel(c)}
-                  </button>
+                  <Button size="sm" kind="primary" disabled={!can} onClick={() => { if (buyCar(p, c.id)) { p.selected.car = c.id; engine.save(); engine.focusCar(c.id); } }}>{carPrice(c)}</Button>
                 )}
               </div>
             );
           })}
         </div>
-      </div>
-
+      </section>
       <div />
     </div>
   );
 };
 
 // ============================================================================
-// 6. QUICK RACE SCREEN (PURE-BLACK CIRCUIT SELECTOR)
+// Quick race: pick a city, set the race, go.
 // ============================================================================
 export const QuickRaceScreen: React.FC<MenuProps> = ({ engine }) => {
   const [continent, setContinent] = useState<'all' | Continent>('all');
   const tracks = OPEN_TRACKS.filter((t) => continent === 'all' || t.continent === continent);
-  const selectedTrack = trackById(engine.quickOpts.track);
-
+  const sel = trackById(engine.quickOpts.track);
+  const set = (f: () => void) => { f(); engine.emitChange(); };
   return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-black/75 pointer-events-auto">
-      <TopBar engine={engine} title="QUICK RACE · STREET CIRCUITS" subtitle="30 GLOBAL GRAND PRIX VENUES" />
-
-      <div className="my-auto grid grid-cols-1 lg:grid-cols-12 gap-4 max-h-[82vh] overflow-hidden">
-        {/* Left Race Configuration Dock (4 cols) */}
-        <div className="lg:col-span-4 carbon-panel p-5 flex flex-col justify-between gap-4 border-t-2 border-t-[#ff1e38]">
-          <div className="flex flex-col gap-4">
-            {/* Active Selected Track Banner */}
-            <div className="carbon-card p-4 flex items-center justify-between gap-3 border-l-2 border-l-[#00e5ff]">
-              <div>
-                <div className="flex items-center gap-2">
-                  <CountryFlag emoji={selectedTrack.flag} className="w-5 h-3.5" />
-                  <span className="font-mono-tech text-[10px] font-bold tracking-widest text-[#00e5ff] uppercase">
-                    {selectedTrack.country}
-                  </span>
-                </div>
-                <h2 className="font-head font-black text-3xl uppercase tracking-wider text-white mt-0.5">
-                  {selectedTrack.city}
-                </h2>
-                <div className="font-mono-tech text-[11px] font-bold text-neutral-300 uppercase mt-0.5">
-                  2.12 KM · {engine.quickOpts.laps} LAPS · EST. {engine.quickOpts.laps}:00 MIN
-                </div>
-              </div>
-            </div>
-
-            {/* Race Format */}
-            <div>
-              <div className="font-mono-tech text-[10px] font-bold tracking-widest text-neutral-400 uppercase mb-1.5">
-                RACE MODE
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(['standard', 'elimination', 'chrono'] as Format[]).map((fmt) => (
-                  <button
-                    key={fmt}
-                    type="button"
-                    onClick={() => {
-                      engine.quickOpts.format = fmt;
-                      engine.emitChange();
-                    }}
-                    className={`py-2 font-head font-extrabold text-xs uppercase tracking-wider cursor-pointer border ${
-                      engine.quickOpts.format === fmt
-                        ? 'bg-white text-black border-white'
-                        : 'bg-black text-neutral-300 border-white/15 hover:border-white/40'
-                    }`}
-                  >
-                    {fmt}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Engine Class */}
-            <div>
-              <div className="font-mono-tech text-[10px] font-bold tracking-widest text-neutral-400 uppercase mb-1.5">
-                POWERTRAIN CLASS
-              </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {CLASSES.map((cls) => (
-                  <button
-                    key={cls}
-                    type="button"
-                    onClick={() => {
-                      engine.quickOpts.cls = cls;
-                      engine.emitChange();
-                    }}
-                    className={`py-2 font-head font-extrabold text-sm uppercase cursor-pointer border ${
-                      engine.quickOpts.cls === cls
-                        ? 'bg-white text-black border-white'
-                        : 'bg-black text-neutral-300 border-white/15 hover:border-white/40'
-                    }`}
-                  >
-                    {cls} HP
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Lap Count (Default 3 Laps = ~3 Minutes) */}
-            <div>
-              <div className="font-mono-tech text-[10px] font-bold tracking-widest text-neutral-400 uppercase mb-1.5">
-                RACE DISTANCE
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { laps: 3, label: '3 LAPS (~3M)' },
-                  { laps: 5, label: '5 LAPS (~5M)' },
-                  { laps: 7, label: '7 LAPS (~7M)' },
-                ].map((opt) => (
-                  <button
-                    key={opt.laps}
-                    type="button"
-                    onClick={() => {
-                      engine.quickOpts.laps = opt.laps;
-                      engine.emitChange();
-                    }}
-                    className={`py-2 font-mono-tech text-[11px] font-bold uppercase cursor-pointer border ${
-                      engine.quickOpts.laps === opt.laps
-                        ? 'bg-white text-black border-white'
-                        : 'bg-black text-neutral-300 border-white/15 hover:border-white/40'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+    <div className="rz-screen rz-scrim-full">
+      <Header engine={engine} eyebrow="Quick race" title="Choose a city" />
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 380px) minmax(0, 1fr)', gap: 28, minHeight: 0 }}>
+        <section className="rz-col" style={{ gap: 20 }}>
+          <div className="rz-tile on" style={{ ...bg(trackArt(sel.id), '#14161a'), minHeight: 190, cursor: 'default' }}>
+            <span className="rz-tile-top"><span className="rz-eyebrow">{sel.country}</span><CountryFlag emoji={sel.flag} className="w-7 h-5" /></span>
+            <span className="t" style={{ fontSize: 34 }}>{sel.city}</span>
+            <span className="c">{sel.name}</span>
           </div>
-
-          <button
-            type="button"
-            data-testid="btn-launch-race"
-            onClick={() => engine.quickRace()}
-            className="w-full py-4 bg-[#ff1e38] hover:bg-[#ff334b] text-white font-head font-black text-2xl uppercase tracking-wider flex items-center justify-center gap-3 cursor-pointer shadow-[0_0_28px_rgba(255,30,56,0.45)]"
-          >
-            <GameIcon name="flag" className="w-6 h-6" />
-            <span>LAUNCH RACE</span>
-          </button>
-        </div>
-
-        {/* Right Circuit Selector Grid (8 cols) */}
-        <div className="lg:col-span-8 carbon-panel p-4 flex flex-col gap-3 overflow-hidden">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['all', ...CONTINENT_KEYS] as ('all' | Continent)[]).map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setContinent(c)}
-                className={`px-3 py-1.5 font-mono-tech text-[11px] font-bold uppercase cursor-pointer border ${
-                  continent === c
-                    ? 'bg-white text-black border-white'
-                    : 'bg-black text-neutral-300 border-white/15 hover:border-white/40'
-                }`}
-              >
-                {c === 'all' ? 'ALL CIRCUITS' : CONTINENTS[c].name}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto pr-1">
+          <Field label="Race"><Segmented<Format> value={engine.quickOpts.format} onChange={(f) => set(() => { engine.quickOpts.format = f; })} options={[{ id: 'standard', label: 'Race' }, { id: 'elimination', label: 'Elimination' }, { id: 'chrono', label: 'Time trial' }]} /></Field>
+          <Field label="Power class"><Segmented<number> value={engine.quickOpts.cls} onChange={(c) => set(() => { engine.quickOpts.cls = c as never; })} options={CLASSES.map((c) => ({ id: c, label: `${c}` }))} /></Field>
+          <Field label="Laps"><Segmented<number> value={engine.quickOpts.laps} onChange={(l) => set(() => { engine.quickOpts.laps = l; })} options={[3, 5, 7].map((l) => ({ id: l, label: `${l}`, sub: `about ${l} min` }))} tall /></Field>
+          <Button kind="primary" size="lg" block icon="flag" testId="btn-launch-race" onClick={() => engine.quickRace()}>Race</Button>
+        </section>
+        <section className="rz-col" style={{ gap: 16, minHeight: 0 }}>
+          <Tabs<'all' | Continent> value={continent} onChange={setContinent} options={[{ id: 'all', label: 'All' }, ...CONTINENT_KEYS.map((c) => ({ id: c, label: CONTINENTS[c].name }))]} />
+          <div className="rz-tiles rz-scroll" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', alignContent: 'start', minHeight: 0 }}>
             {tracks.map((tr) => {
-              const active = tr.id === engine.quickOpts.track;
               const best = engine.profile.stats.bestLaps[tr.id];
               return (
-                <button
-                  key={tr.id}
-                  type="button"
-                  onClick={() => {
-                    engine.quickOpts.track = tr.id;
-                    void engine.updateShowroom('track', tr.id);
-                    engine.emitChange();
-                  }}
-                  onDoubleClick={() => {
-                    engine.quickOpts.track = tr.id;
-                    engine.quickRace();
-                  }}
-                  className={`p-3 text-left border transition cursor-pointer flex flex-col justify-between gap-2 ${
-                    active
-                      ? 'bg-white text-black border-white shadow-[0_0_20px_rgba(255,255,255,0.28)]'
-                      : 'carbon-card hover:border-white/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <CountryFlag emoji={tr.flag} className="w-5 h-3.5" />
-                    <span className={`font-mono-tech text-[10px] font-bold uppercase ${active ? 'text-neutral-800' : 'text-[#00e5ff]'}`}>
-                      2.12 KM
-                    </span>
-                  </div>
-                  <div className={`font-head font-black text-lg uppercase tracking-wider truncate ${active ? 'text-black' : 'text-white'}`}>
-                    {tr.city}
-                  </div>
-                  <div className={`flex items-center justify-between font-mono-tech text-[10px] font-bold uppercase ${active ? 'text-neutral-700' : 'text-neutral-400'}`}>
-                    <span className="truncate">{tr.name}</span>
-                    <span>{best ? fmtTime(best) : '~3:00'}</span>
-                  </div>
-                </button>
+                <Tile key={tr.id} title={tr.city} caption={best ? `Best lap ${fmtTime(best)}` : tr.country} image={trackArt(tr.id)} on={tr.id === sel.id}
+                  corner={<CountryFlag emoji={tr.flag} className="w-6 h-4" />} style={{ minHeight: 124 }}
+                  onClick={() => { engine.quickOpts.track = tr.id; void engine.updateShowroom('track', tr.id); engine.emitChange(); }}
+                  onDoubleClick={() => { engine.quickOpts.track = tr.id; engine.quickRace(); }} />
               );
             })}
           </div>
-        </div>
+        </section>
       </div>
-
-      <div />
+      <KeyHints engine={engine} hints={[['ENTER', 'Race'], ['ESC', 'Back']]} />
     </div>
   );
 };
 
 // ============================================================================
-// 7. UPGRADED 5-ACT STORY CAREER & RIVAL BOSS DOSSIER SCREENS
+// Story
 // ============================================================================
+const rivalQuote = (rival: string | undefined, track: string): string =>
+  rival ? (rival === 'samy' ? (track === 'bejaia' ? SAMY_LINES.bejaia : SAMY_LINES.algiers) : RIVAL_LINES[rival] ?? '') : '';
+
 export const CampaignScreen: React.FC<MenuProps> = ({ engine }) => {
   const p = engine.profile;
   const maxSec = unlockedSection(p);
   const defaultAct = actForChapter(maxSec);
-  const [selectedActId, setSelectedActId] = useState<number>(defaultAct.id);
-  const [focusedChIdx, setFocusedChIdx] = useState<number>(maxSec);
-
-  const activeAct = STORY_ACTS.find((a) => a.id === selectedActId) ?? defaultAct;
-  const actChapters = CHAPTERS.filter(
-    (ch) => ch.index >= activeAct.chapters[0] && ch.index <= activeAct.chapters[1],
-  );
-  const focusedCh = CHAPTERS[focusedChIdx - 1] ?? CHAPTERS[maxSec - 1] ?? CHAPTERS[0];
-  const focusedRival = focusedCh.rival ? driverById(focusedCh.rival) : null;
-  const focusedRivalMeta = focusedCh.rival ? RIVAL_TITLES[focusedCh.rival] : null;
-  const focusedQuote = focusedCh.rival
-    ? focusedCh.rival === 'samy'
-      ? focusedCh.track === 'bejaia'
-        ? SAMY_LINES.bejaia
-        : SAMY_LINES.algiers
-      : RIVAL_LINES[focusedCh.rival] ?? ''
-    : '';
-  const focusedLore = CHAPTER_LORE[focusedCh.index] ?? activeAct.synopsis;
-  const focusedUnlocked = focusedCh.index <= maxSec;
-  const focusedCleared = sectionCleared(p, focusedCh.index);
-
-  const launchContinueStory = () => {
+  const [actId, setActId] = useState<number>(defaultAct.id);
+  const [focusIdx, setFocusIdx] = useState<number>(maxSec);
+  const act = STORY_ACTS.find((a) => a.id === actId) ?? defaultAct;
+  const chapters = CHAPTERS.filter((ch) => ch.index >= act.chapters[0] && ch.index <= act.chapters[1]);
+  const focus = CHAPTERS[focusIdx - 1] ?? CHAPTERS[maxSec - 1] ?? CHAPTERS[0];
+  const rival = focus.rival ? driverById(focus.rival) : null;
+  const rivalMeta = focus.rival ? RIVAL_TITLES[focus.rival] : null;
+  const quote = rivalQuote(focus.rival, focus.track);
+  const unlockedFocus = focus.index <= maxSec;
+  const cleared = sectionCleared(p, focus.index);
+  const open = (i: number) => { engine.section = i; engine.openScreen('section'); };
+  const continueStory = () => {
     const ch = CHAPTERS[maxSec - 1] ?? CHAPTERS[0];
-    const cleared = sectionCleared(p, ch.index);
-    const nextRaceIdx = Math.min(ch.races, cleared + 1);
     engine.section = ch.index;
-    engine.campaignRace(ch.index, nextRaceIdx);
+    engine.campaignRace(ch.index, Math.min(ch.races, sectionCleared(p, ch.index) + 1));
   };
-
   return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-black/82 pointer-events-auto">
-      <TopBar engine={engine} title="WORLD SERIES STORY MODE" subtitle="5-ACT MOTORSPORT ODYSSEY · 31 CHAPTERS" />
-
-      {/* 5 Story Acts Selector Ribbon */}
-      <div className="my-auto flex flex-col gap-3 max-h-[82vh] overflow-hidden">
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          {STORY_ACTS.map((act) => {
-            const active = act.id === activeAct.id;
-            const actUnlocked = maxSec >= act.chapters[0];
-            const completedChapters = CHAPTERS.filter(
-              (c) =>
-                c.index >= act.chapters[0] &&
-                c.index <= act.chapters[1] &&
-                sectionCleared(p, c.index) >= c.races,
-            ).length;
-            const totalActChapters = act.chapters[1] - act.chapters[0] + 1;
-
-            return (
-              <button
-                key={act.id}
-                type="button"
-                onClick={() => {
-                  setSelectedActId(act.id);
-                  const firstTarget = Math.min(Math.max(maxSec, act.chapters[0]), act.chapters[1]);
-                  setFocusedChIdx(firstTarget);
-                }}
-                className={`p-3 text-left border transition cursor-pointer flex flex-col justify-between gap-1.5 ${
-                  active
-                    ? 'bg-white text-black border-white shadow-[0_0_24px_rgba(255,255,255,0.28)]'
-                    : actUnlocked
-                    ? 'carbon-panel hover:border-[#00e5ff]'
-                    : 'carbon-card opacity-55 hover:opacity-80'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span
-                    className={`font-mono-tech text-[10px] font-extrabold uppercase px-1.5 py-0.5 ${
-                      active ? 'bg-black text-white' : 'bg-white/10 text-[#00e5ff]'
-                    }`}
-                  >
-                    {act.code} · {act.cls} HP
-                  </span>
-                  <span className={`font-mono-tech text-[10px] font-bold ${active ? 'text-neutral-800' : 'text-neutral-400'}`}>
-                    {completedChapters}/{totalActChapters}
-                  </span>
-                </div>
-                <div className={`font-head font-black text-base sm:text-lg uppercase tracking-wider truncate leading-tight ${active ? 'text-black' : 'text-white'}`}>
-                  {act.title}
-                </div>
-                <div className={`font-mono-tech text-[9px] font-bold uppercase truncate ${active ? 'text-neutral-700' : 'text-neutral-400'}`}>
-                  {act.subtitle}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Main Split Layout: Left Chapter Grid (7 cols) + Right Rival Boss & Narrative Dossier (5 cols) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 overflow-hidden">
-          {/* Left: Act Header + Chapters Grid */}
-          <div className="lg:col-span-7 carbon-panel p-4 flex flex-col gap-3 overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/12 pb-2.5">
-              <div>
-                <div className="font-mono-tech text-[10px] font-bold tracking-[0.22em] text-[#00e5ff] uppercase">
-                  {activeAct.code} · {activeAct.subtitle} · {activeAct.cls} HP
-                </div>
-                <h2 className="font-head font-black text-2xl uppercase tracking-wider text-white">
-                  {activeAct.title}
-                </h2>
-              </div>
-              <span className="font-mono-tech text-[10px] font-bold px-2.5 py-1 bg-white/10 border border-white/20 text-white uppercase">
-                REWARD: {activeAct.rewardLabel}
-              </span>
-            </div>
-
-            <p className="text-xs text-neutral-300 leading-relaxed">
-              {activeAct.synopsis}
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1 flex-1">
-              {actChapters.map((ch) => {
-                const unlocked = ch.index <= maxSec;
-                const clearedCount = sectionCleared(p, ch.index);
-                const bossCleared = p.campaign.bosses.includes(ch.index);
-                const rival = ch.rival ? driverById(ch.rival) : null;
-                const isSelected = focusedCh.index === ch.index;
-                const tr = trackById(ch.track);
-
-                return (
-                  <div
-                    key={ch.index}
-                    onClick={() => setFocusedChIdx(ch.index)}
-                    onDoubleClick={() => {
-                      if (unlocked) {
-                        engine.section = ch.index;
-                        engine.openScreen('section');
-                      }
-                    }}
-                    className={`p-3.5 border flex flex-col justify-between gap-2.5 transition cursor-pointer ${
-                      isSelected
-                        ? 'bg-white text-black border-white shadow-[0_0_20px_rgba(255,255,255,0.22)]'
-                        : !unlocked
-                        ? 'carbon-card opacity-45'
-                        : bossCleared
-                        ? 'carbon-card border-emerald-400/50 hover:border-emerald-300'
-                        : 'carbon-card hover:border-white/40'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`font-mono-tech text-[10px] font-bold px-2 py-0.5 uppercase ${
-                            isSelected ? 'bg-black text-white' : 'bg-white/10 text-[#00e5ff]'
-                          }`}
-                        >
-                          CH.{ch.index} · {ch.index === FINAL_CHAPTER ? `${SAMY_FINALE_HP} HP` : `${ch.cls} HP`}
-                        </span>
-                        <span className={`font-mono-tech text-xs font-bold ${isSelected ? 'text-black' : 'text-neutral-300'}`}>
-                          {clearedCount}/{ch.races} RACES
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2 mt-2">
-                        <CountryFlag emoji={tr.flag} className="w-5 h-3.5" />
-                        <h3 className={`font-head font-black text-xl uppercase tracking-wider truncate ${isSelected ? 'text-black' : 'text-white'}`}>
-                          {ch.title}
-                        </h3>
-                      </div>
-
-                      {rival ? (
-                        <div className="flex items-center gap-2 mt-1">
-                          <span
-                            className="w-3 h-3 border border-white/30"
-                            style={{ background: hex(rival.colors.paint) }}
-                          />
-                          <span className={`font-mono-tech text-[10px] font-bold uppercase ${isSelected ? 'text-[#c8102e]' : 'text-[#ff1e38]'}`}>
-                            BOSS · {rival.name}
-                          </span>
-                        </div>
-                      ) : (
-                        <div className={`font-mono-tech text-[10px] font-bold uppercase mt-1 ${isSelected ? 'text-neutral-700' : 'text-neutral-400'}`}>
-                          QUALIFYING GRAND PRIX
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <div className={`flex-1 h-1.5 overflow-hidden ${isSelected ? 'bg-black/20' : 'bg-neutral-900'}`}>
-                        <div
-                          className={`h-full ${bossCleared ? 'bg-emerald-400' : isSelected ? 'bg-black' : 'bg-[#00e5ff]'}`}
-                          style={{ width: `${(clearedCount / ch.races) * 100}%` }}
-                        />
-                      </div>
-                      {unlocked && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            engine.section = ch.index;
-                            engine.openScreen('section');
-                          }}
-                          className={`px-2.5 py-1 font-mono-tech text-[10px] font-extrabold uppercase cursor-pointer ${
-                            isSelected ? 'bg-black text-white' : 'bg-white text-black hover:bg-[#00e5ff]'
-                          }`}
-                        >
-                          OPEN →
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+    <div className="rz-screen rz-scrim-full">
+      <Header engine={engine} eyebrow={`Story · ${act.code}`} title={act.title}
+        right={<Button kind="primary" icon="flag" onClick={continueStory}>Continue · chapter {maxSec}</Button>} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.5fr) minmax(300px, 1fr)', gap: 28, minHeight: 0 }}>
+        <section className="rz-col" style={{ gap: 16, minHeight: 0 }}>
+          <Tabs<string> value={String(act.id)} onChange={(v) => { const a = STORY_ACTS.find((x) => String(x.id) === v)!; setActId(a.id); setFocusIdx(Math.min(Math.max(maxSec, a.chapters[0]), a.chapters[1])); }}
+            options={STORY_ACTS.map((a) => ({ id: String(a.id), label: `${a.code} · ${a.cls} HP` }))} />
+          <p className="rz-body" style={{ maxWidth: 720 }}>{act.synopsis} <span className="rz-dim">Reward: {act.rewardLabel}.</span></p>
+          <div className="rz-tiles rz-scroll" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', alignContent: 'start', minHeight: 0 }}>
+            {chapters.map((ch) => {
+              const ok = ch.index <= maxSec;
+              const done = sectionCleared(p, ch.index);
+              const boss = p.campaign.bosses.includes(ch.index);
+              const r = ch.rival ? driverById(ch.rival) : null;
+              return (
+                <Tile key={ch.index} title={ch.title} image={trackArt(ch.track)} on={focus.index === ch.index} locked={!ok} style={{ minHeight: 150 }}
+                  eyebrow={`Ch. ${ch.index} · ${ch.index === FINAL_CHAPTER ? SAMY_FINALE_HP : ch.cls} HP`}
+                  corner={boss ? <Tag kind="solid">Won</Tag> : <span className="rz-small">{done}/{ch.races}</span>}
+                  caption={r ? `Rival: ${r.name}` : trackById(ch.track).city}
+                  onClick={() => setFocusIdx(ch.index)} onDoubleClick={() => open(ch.index)} />
+              );
+            })}
           </div>
-
-          {/* Right: Active Chapter Briefing & Rival Boss Dossier */}
-          <div className="lg:col-span-5 carbon-panel p-5 flex flex-col justify-between gap-4 border-t-2 border-t-[#ff1e38] overflow-y-auto">
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2 border-b border-white/12 pb-2.5">
-                <div>
-                  <span className="font-mono-tech text-[10px] font-bold tracking-[0.24em] text-[#00e5ff] uppercase">
-                    CHAPTER {focusedCh.index} DOSSIER · {trackById(focusedCh.track).country}
-                  </span>
-                  <h3 className="font-head font-black text-3xl uppercase tracking-wider text-white leading-none mt-1">
-                    {focusedCh.title}
-                  </h3>
-                </div>
-                <CountryFlag emoji={trackById(focusedCh.track).flag} className="w-8 h-5" />
-              </div>
-
-              {/* Chapter Story Narrative Briefing */}
-              <div className="carbon-card p-3.5 border-l-2 border-l-[#00e5ff]">
-                <div className="font-mono-tech text-[10px] font-bold tracking-widest text-[#00e5ff] uppercase mb-1">
-                  RACE CONTROL BRIEFING
-                </div>
-                <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed">
-                  {focusedLore}
-                </p>
-              </div>
-
-              {/* Rival Boss Dossier Card */}
-              {focusedRival ? (
-                <div className="carbon-card p-4 flex flex-col gap-2.5 border-l-2 border-l-[#ff1e38]">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono-tech text-[10px] font-bold tracking-widest text-[#ff1e38] uppercase">
-                      CHAPTER RIVAL BOSS
-                    </span>
-                    <span className="font-mono-tech text-[10px] font-bold px-2 py-0.5 bg-white text-black uppercase">
-                      TIER {focusedRival.tier} · RATING {focusedRival.stat}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="w-4 h-10 shrink-0 border border-white/30"
-                      style={{ background: hex(focusedRival.colors.paint) }}
-                    />
-                    <div>
-                      <div className="font-head font-black text-2xl uppercase tracking-wider text-white leading-none">
-                        {focusedRival.name}
-                      </div>
-                      {focusedRivalMeta && (
-                        <div className="font-mono-tech text-[10px] font-bold text-[#00e5ff] uppercase mt-1">
-                          {focusedRivalMeta.role} · {focusedRivalMeta.style}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between font-mono-tech text-[11px] font-bold text-neutral-300 border-t border-white/10 pt-2">
-                    <span>SIGNATURE ULTIMATE:</span>
-                    <span className="text-white uppercase">{focusedRival.ultimateName}</span>
-                  </div>
-
-                  {focusedQuote && (
-                    <blockquote className="text-xs italic text-neutral-300 bg-black/70 p-2.5 border border-white/10">
-                      “{focusedQuote}”
-                    </blockquote>
-                  )}
-                </div>
-              ) : (
-                <div className="carbon-card p-4 flex flex-col gap-1 border-l-2 border-l-white">
-                  <div className="font-mono-tech text-[10px] font-bold tracking-widest text-neutral-400 uppercase">
-                    CHAMPIONSHIP QUALIFIER
-                  </div>
-                  <div className="font-head font-extrabold text-xl uppercase text-white">
-                    FULL 12-CAR GRID SHOWDOWN
-                  </div>
-                  <div className="font-mono-tech text-xs text-neutral-300">
-                    Clear all {focusedCh.races} events in {trackById(focusedCh.track).city} to advance to the next Rival Boss chapter.
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Bottom Actions: Open Selected Chapter OR 1-Click Continue Active Story */}
-            <div className="flex flex-col gap-2 pt-2">
-              {focusedUnlocked ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    engine.section = focusedCh.index;
-                    engine.openScreen('section');
-                  }}
-                  className="w-full py-3 bg-white hover:bg-[#00e5ff] text-black font-head font-black text-lg uppercase tracking-wider cursor-pointer transition"
-                >
-                  ENTER CHAPTER {focusedCh.index} ({focusedCleared}/{focusedCh.races} CLEARED)
-                </button>
-              ) : (
-                <div className="carbon-card py-3 text-center font-mono-tech text-xs font-bold text-neutral-500 uppercase">
-                  CLEAR CHAPTER {focusedCh.index - 1} TO UNLOCK
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={launchContinueStory}
-                className="w-full py-3.5 bg-[#ff1e38] hover:bg-[#ff334b] text-white font-head font-black text-xl uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition shadow-[0_0_25px_rgba(255,30,56,0.4)]"
-              >
-                <GameIcon name="flag" className="w-5 h-5" />
-                <span>CONTINUE STORY · CH.{maxSec}</span>
-              </button>
-            </div>
+        </section>
+        <aside className="rz-col rz-scroll" style={{ gap: 18, minHeight: 0 }}>
+          <div className="rz-col" style={{ gap: 6 }}>
+            <span className="rz-eyebrow">Chapter {focus.index} · {trackById(focus.track).city}, {trackById(focus.track).country}</span>
+            <h2 className="rz-h1">{focus.title}</h2>
           </div>
-        </div>
+          <p className="rz-body">{CHAPTER_LORE[focus.index] ?? act.synopsis}</p>
+          {rival ? (
+            <div className="rz-panel rz-col" style={{ gap: 12 }}>
+              <div className="rz-spread"><span className="rz-eyebrow red">Rival</span><span className="rz-small">Tier {rival.tier} · rating {rival.stat}</span></div>
+              <div className="rz-row"><Dot color={rival.colors.paint} /><span className="rz-h2">{rival.name}</span></div>
+              {rivalMeta && <span className="rz-small">{rivalMeta.role} · {rivalMeta.style}</span>}
+              <span className="rz-small">Ultimate: <b style={{ color: 'var(--rz-text)' }}>{rival.ultimateName}</b></span>
+              {quote && <p className="rz-quote">“{quote}”</p>}
+            </div>
+          ) : (
+            <div className="rz-panel"><span className="rz-eyebrow">Qualifier</span><p className="rz-body" style={{ marginTop: 8 }}>A full twelve-car grid. Clear all {focus.races} races in {trackById(focus.track).city} to meet the next rival.</p></div>
+          )}
+          {unlockedFocus
+            ? <Button kind="light" block onClick={() => open(focus.index)}>Open chapter · {cleared}/{focus.races} done</Button>
+            : <p className="rz-small">Finish chapter {focus.index - 1} to open this one.</p>}
+        </aside>
       </div>
-
       <div />
     </div>
   );
@@ -2292,204 +624,68 @@ export const SectionScreen: React.FC<MenuProps> = ({ engine }) => {
   const races = chapterRaces(ch);
   const rival = ch.rival ? driverById(ch.rival) : null;
   const rivalMeta = ch.rival ? RIVAL_TITLES[ch.rival] : null;
-  const clearedIdx = sectionCleared(p, sec);
-  const lore = CHAPTER_LORE[ch.index] ?? act.synopsis;
-  const quote = ch.rival
-    ? ch.rival === 'samy'
-      ? ch.track === 'bejaia'
-        ? SAMY_LINES.bejaia
-        : SAMY_LINES.algiers
-      : RIVAL_LINES[ch.rival] ?? ''
-    : '';
-
+  const done = sectionCleared(p, sec);
+  const quote = rivalQuote(ch.rival, ch.track);
   return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-black/82 pointer-events-auto">
-      <TopBar
-        engine={engine}
-        title={`CH.${ch.index} · ${ch.title}`}
-        subtitle={`${act.code}: ${act.title}`}
-      />
-
-      <div className="my-auto max-w-6xl w-full mx-auto flex flex-col gap-4">
-        {/* Chapter Narrative & Rival Boss Header Card */}
-        <div className="carbon-panel p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-t-2 border-t-[#ff1e38]">
-          <div className="flex flex-col gap-1.5 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono-tech text-xs font-extrabold px-2.5 py-0.5 bg-white text-black uppercase">
-                {sec === FINAL_CHAPTER ? `${SAMY_FINALE_HP} HP FINALE` : `${ch.cls} HP CLASS`}
-              </span>
-              {sec === ALGIERS_CHAPTER && (
-                <span className="font-mono-tech text-xs font-bold px-2.5 py-0.5 bg-[#ff1e38] text-white uppercase">
-                  ALGIERS HOME SHOWDOWN
-                </span>
-              )}
-              <span className="font-mono-tech text-xs font-bold text-[#00e5ff] uppercase">
-                {clearedIdx}/{ch.races} EVENTS COMPLETED
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed mt-1">
-              {lore}
-            </p>
+    <div className="rz-screen rz-scrim-full">
+      <Header engine={engine} eyebrow={`${act.code} · chapter ${ch.index} · ${sec === FINAL_CHAPTER ? `${SAMY_FINALE_HP} HP finale` : `${ch.cls} HP`}`} title={ch.title} />
+      <div className="rz-col" style={{ gap: 24, justifyContent: 'center', maxWidth: 1280, width: '100%', margin: '0 auto' }}>
+        <div className="rz-spread" style={{ alignItems: 'flex-start', gap: 32, flexWrap: 'wrap' }}>
+          <div className="rz-col" style={{ gap: 10, maxWidth: 640 }}>
+            <div className="rz-row">{sec === ALGIERS_CHAPTER && <Tag kind="redsolid">Home showdown</Tag>}<Tag>{done} of {ch.races} done</Tag></div>
+            <p className="rz-body">{CHAPTER_LORE[ch.index] ?? act.synopsis}</p>
           </div>
-
           {rival && (
-            <div className="carbon-card p-3.5 flex flex-col gap-1 min-w-[260px] border-l-2 border-l-[#ff1e38]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono-tech text-[10px] font-bold text-[#ff1e38] uppercase">
-                  FINAL EVENT RIVAL BOSS
-                </span>
-                <span className="font-mono-tech text-[10px] font-bold text-neutral-300 uppercase">
-                  ULT: {rival.ultimateName}
-                </span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <span
-                  className="w-3.5 h-3.5 border border-white/30"
-                  style={{ background: hex(rival.colors.paint) }}
-                />
-                <span className="font-head font-black text-xl uppercase text-white">
-                  {rival.name}
-                </span>
-                {rivalMeta && (
-                  <span className="font-mono-tech text-[10px] font-bold text-[#00e5ff] uppercase">
-                    · {rivalMeta.role}
-                  </span>
-                )}
-              </div>
-              {quote && (
-                <div className="text-[11px] italic text-neutral-300 mt-0.5">
-                  “{quote}”
-                </div>
-              )}
+            <div className="rz-panel rz-col" style={{ gap: 8, minWidth: 300 }}>
+              <span className="rz-eyebrow red">Final race rival</span>
+              <div className="rz-row"><Dot color={rival.colors.paint} /><span className="rz-h2">{rival.name}</span></div>
+              <span className="rz-small">{rivalMeta ? `${rivalMeta.role} · ` : ''}ultimate {rival.ultimateName}</span>
+              {quote && <p className="rz-quote">“{quote}”</p>}
             </div>
           )}
         </div>
-
-        {/* 5 Chapter Events Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+        <div className="rz-tiles" style={{ gridTemplateColumns: `repeat(${Math.min(races.length, 5)}, minmax(0, 1fr))` }}>
           {races.map((r) => {
             const tr = trackById(r.track);
-            const cleared = r.index <= clearedIdx;
-            const prevCleared = r.index === 1 || r.index - 1 <= clearedIdx;
-            const isBoss = r.format === 'boss';
-
+            const cleared = r.index <= done;
+            const ready = r.index === 1 || r.index - 1 <= done;
+            const boss = r.format === 'boss';
             return (
-              <div
-                key={r.index}
-                className={`carbon-panel p-4 flex flex-col justify-between gap-4 ${
-                  !prevCleared ? 'opacity-45' : isBoss ? 'border-t-2 border-t-[#ff1e38]' : 'border-t-2 border-t-[#00e5ff]'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span
-                      className={`font-mono-tech text-[10px] font-extrabold px-2 py-0.5 uppercase ${
-                        isBoss ? 'bg-[#ff1e38] text-white' : 'bg-white/10 text-[#00e5ff]'
-                      }`}
-                    >
-                      {isBoss ? 'BOSS DUEL' : `EVENT 0${r.index}`}
-                    </span>
-                    {cleared && (
-                      <GameIcon name="check" className="w-4 h-4 text-emerald-400" />
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CountryFlag emoji={tr.flag} className="w-5 h-3.5" />
-                    <h3 className="font-head font-black text-xl uppercase text-white truncate">
-                      {tr.city}
-                    </h3>
-                  </div>
-                  <div className="font-mono-tech text-[11px] font-bold text-neutral-400 uppercase mt-1">
-                    {r.format} · 3 LAPS{r.reverse ? ' · REV' : ''}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={!prevCleared}
-                  onClick={() => engine.campaignRace(sec, r.index)}
-                  className={`w-full py-2.5 font-head font-black text-sm uppercase tracking-wider transition ${
-                    prevCleared
-                      ? isBoss
-                        ? 'bg-[#ff1e38] hover:bg-[#ff334b] text-white cursor-pointer'
-                        : 'bg-white hover:bg-[#00e5ff] text-black cursor-pointer'
-                      : 'bg-neutral-900 text-neutral-600 cursor-not-allowed'
-                  }`}
-                >
-                  {cleared ? 'REPLAY EVENT' : isBoss ? 'CHALLENGE BOSS' : 'START EVENT'}
-                </button>
+              <div key={r.index} className="rz-col" style={{ gap: 10 }}>
+                <Tile title={tr.city} image={trackArt(r.track)} hero={boss && ready} locked={!ready} style={{ minHeight: 170 }}
+                  eyebrow={boss ? 'Rival duel' : `Race ${r.index}`} corner={cleared ? <GameIcon name="check" className="w-4 h-4" /> : <CountryFlag emoji={tr.flag} className="w-6 h-4" />}
+                  caption={`${r.format === 'boss' ? 'One on one' : r.format}${r.reverse ? ' · reversed' : ''}`} onClick={() => engine.campaignRace(sec, r.index)} />
+                <Button kind={boss ? 'primary' : 'light'} block disabled={!ready} onClick={() => engine.campaignRace(sec, r.index)}>
+                  {cleared ? 'Race again' : boss ? 'Challenge' : 'Start'}
+                </Button>
               </div>
             );
           })}
         </div>
       </div>
-
       <div />
     </div>
   );
 };
 
 // ============================================================================
-// 8. CUPS & TOURNAMENT SCREENS
+// Cups, tournaments, leagues
 // ============================================================================
+const CUP_ART: Record<string, string> = { africa: 'ui/tiles/continental.webp', europe: 'ui/tiles/continental.webp', asia: 'ui/tiles/intercontinental.webp', americas: 'ui/tiles/intercontinental.webp', oceania: 'ui/tiles/continental.webp' };
+
 export const CupsScreen: React.FC<MenuProps> = ({ engine }) => {
   const p = engine.profile;
-
   return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-black/80 pointer-events-auto">
-      <TopBar engine={engine} title="CONTINENTAL CUPS & WORLD SERIES" subtitle="KNOCKOUT CHAMPIONSHIPS" />
-
-      <div className="my-auto max-w-5xl w-full mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-        {CONTINENT_KEYS.map((cont) => {
-          const won = p.trophies.cups.includes(cont);
-          return (
-            <div key={cont} className="carbon-panel p-5 flex flex-col justify-between gap-4">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="font-mono-tech text-[10px] font-bold text-[#00e5ff] uppercase">
-                    KNOCKOUT CUP
-                  </span>
-                  {won && (
-                    <span className="font-mono-tech text-[10px] font-bold text-emerald-400 uppercase">
-                      CHAMPION
-                    </span>
-                  )}
-                </div>
-                <h3 className="font-head font-black text-3xl uppercase tracking-wider text-white mt-1">
-                  {CONTINENTS[cont].name}
-                </h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => engine.newTournament('continental', { continent: cont })}
-                className="w-full py-3 bg-white hover:bg-[#00e5ff] text-black font-head font-black text-base uppercase tracking-wider cursor-pointer transition"
-              >
-                ENTER CUP
-              </button>
-            </div>
-          );
-        })}
-
-        <div className="carbon-panel p-5 flex flex-col justify-between gap-4 border-t-2 border-t-[#ff1e38]">
-          <div>
-            <span className="font-mono-tech text-[10px] font-bold text-[#ff1e38] uppercase">
-              GLOBAL CHAMPIONSHIP
-            </span>
-            <h3 className="font-head font-black text-3xl uppercase tracking-wider text-white mt-1">
-              WORLD CUP
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={() => engine.newTournament('worldcup', {})}
-            className="w-full py-3 bg-[#ff1e38] hover:bg-[#ff334b] text-white font-head font-black text-base uppercase tracking-wider cursor-pointer transition"
-          >
-            ENTER WORLD CUP
-          </button>
-        </div>
+    <div className="rz-screen rz-scrim-full">
+      <Header engine={engine} eyebrow="Grand Prix" title="Cups" />
+      <div className="rz-tiles rz-center" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', maxWidth: 1200, alignSelf: 'center' }}>
+        {CONTINENT_KEYS.map((c) => (
+          <Tile key={c} title={CONTINENTS[c].name} eyebrow="Knockout cup" caption="Win every round on the continent" image={CUP_ART[c] ?? 'ui/tiles/continental.webp'}
+            corner={p.trophies.cups.includes(c) ? <Tag kind="solid">Champion</Tag> : undefined} style={{ minHeight: 200 }}
+            onClick={() => engine.newTournament('continental', { continent: c })} />
+        ))}
+        <Tile hero title="World Cup" eyebrow="The big one" caption="Sixteen drivers, every continent" image="ui/tiles/worldcup.webp" style={{ minHeight: 200 }} onClick={() => engine.newTournament('worldcup', {})} />
       </div>
-
       <div />
     </div>
   );
@@ -2499,264 +695,110 @@ export const TournamentScreen: React.FC<MenuProps> = ({ engine }) => {
   const t = engine.profile.tournament as Tournament | null;
   if (!t) {
     return (
-      <div className="fixed inset-0 z-20 flex flex-col justify-between p-6 bg-black/80 pointer-events-auto">
-        <TopBar engine={engine} title="TOURNAMENT" />
-        <div className="m-auto carbon-panel p-6 text-center">
-          <button
-            type="button"
-            onClick={() => engine.openScreen('cups')}
-            className="px-6 py-3 bg-white text-black font-head font-black uppercase cursor-pointer"
-          >
-            SELECT CUP
-          </button>
-        </div>
+      <div className="rz-screen rz-scrim-full">
+        <Header engine={engine} eyebrow="Tournament" title="No cup running" />
+        <div className="rz-center" style={{ display: 'grid', placeItems: 'center' }}><Button kind="light" onClick={() => engine.openScreen('cups')}>Choose a cup</Button></div>
+        <div />
       </div>
     );
   }
-
   const next = playerRace(t);
   const done = isFinished(t);
   const table = standings(t);
-
   return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-black/80 pointer-events-auto">
-      <TopBar engine={engine} title={t.title} />
-
-      <div className="my-auto max-w-4xl w-full mx-auto carbon-panel p-5 flex flex-col gap-4 max-h-[78vh] overflow-y-auto">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/12 pb-3">
-          <div className="font-head font-black text-2xl uppercase text-white">
-            {done
-              ? `CHAMPION: ${driverById(t.champion || t.player).name}`
-              : next
-              ? `NEXT ROUND · ${trackById(next.track).city}`
-              : 'BRACKET'}
-          </div>
-          <div className="flex items-center gap-2">
-            {!done && next && (
-              <button
-                type="button"
-                onClick={() => engine.tournamentRace()}
-                className="px-6 py-2.5 bg-[#ff1e38] hover:bg-[#ff334b] text-white font-head font-black text-base uppercase cursor-pointer"
-              >
-                START ROUND
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                engine.dropTournament();
-                engine.openScreen('cups');
-              }}
-              className="carbon-card px-4 py-2 font-mono-tech text-xs font-bold uppercase text-[#ff1e38] cursor-pointer"
-            >
-              RESET CUP
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {table.slice(0, 12).map(([driverId, pts], idx) => {
-            const d = driverById(driverId);
+    <div className="rz-screen rz-scrim-full">
+      <Header engine={engine} eyebrow="Tournament" title={t.title} right={<>
+        {!done && next && <Button kind="primary" icon="flag" onClick={() => engine.tournamentRace()}>Start round</Button>}
+        <Button size="sm" onClick={() => { engine.dropTournament(); engine.openScreen('cups'); }}>Abandon</Button>
+      </>} />
+      <section className="rz-col rz-center" style={{ maxWidth: 900, gap: 16, minHeight: 0 }}>
+        <h2 className="rz-h2">{done ? `Champion: ${driverById(t.champion || t.player).name}` : next ? `Next round: ${trackById(next.track).city}` : 'Standings'}</h2>
+        <div className="rz-col rz-scroll" style={{ gap: 6, minHeight: 0 }}>
+          {table.slice(0, 16).map(([id, pts], i) => {
+            const d = driverById(id);
             return (
-              <div
-                key={driverId}
-                className={`carbon-card p-2.5 flex items-center justify-between ${
-                  driverId === t.player ? 'border-[#00e5ff]' : ''
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="font-mono-tech text-xs font-bold text-neutral-400 w-6">
-                    P{idx + 1}
-                  </span>
-                  <span
-                    className="w-3 h-3 border border-white/30"
-                    style={{ background: hex(d.colors.paint) }}
-                  />
-                  <span className="font-head font-bold text-base uppercase text-white">
-                    {d.name}
-                  </span>
-                </div>
-                <span className="font-mono-tech text-xs font-bold text-[#00e5ff]">
-                  {pts} PTS
-                </span>
+              <div key={id} className={`rz-item ${id === t.player ? 'on' : ''}`} style={{ cursor: 'default' }}>
+                <span className="rz-num" style={{ width: 34, fontSize: 18 }}>P{i + 1}</span><Dot color={d.colors.paint} />
+                <span className="rz-grow rz-h3" style={{ fontSize: 17 }}>{d.name}</span>
+                <span className="rz-num" style={{ fontSize: 18 }}>{pts}<span className="rz-small"> pts</span></span>
               </div>
             );
           })}
         </div>
-      </div>
-
+      </section>
       <div />
     </div>
   );
 };
 
-// ============================================================================
-// 9. LEAGUES, ARCHIVE, ONLINE, SETTINGS (WITH ULTRA QUALITY) & HOW-TO SCREENS
-// ============================================================================
 export const LeaguesScreen: React.FC<MenuProps> = ({ engine }) => {
   const p = engine.profile;
   return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-black/80 pointer-events-auto">
-      <TopBar engine={engine} title="HP SERIES LEAGUES" subtitle="POWERTRAIN DIVISION SERIES" />
-      <div className="my-auto max-w-3xl w-full mx-auto carbon-panel p-6 flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/12 pb-3">
-          <div>
-            <div className="font-mono-tech text-xs font-bold text-[#00e5ff] uppercase">
-              CHAMPIONSHIP SERIES
-            </div>
-            <div className="font-head font-black text-3xl uppercase text-white">
-              {engine.leagueOpts.cls} HP · {engine.leagueOpts.len} RACES
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              engine.newTournament('league', {
-                cls: engine.leagueOpts.cls,
-                len: engine.leagueOpts.len,
-              })
-            }
-            className="px-6 py-3 bg-[#ff1e38] text-white font-head font-black text-base uppercase cursor-pointer"
-          >
-            START LEAGUE
-          </button>
-        </div>
-
-        <div className="grid grid-cols-4 gap-2">
-          {CLASSES.map((cls) => {
-            const won = p.trophies.leagues.includes(cls);
-            return (
-              <button
-                key={cls}
-                type="button"
-                onClick={() => {
-                  engine.leagueOpts.cls = cls;
-                  engine.emitChange();
-                }}
-                className={`p-3 text-center border cursor-pointer ${
-                  engine.leagueOpts.cls === cls
-                    ? 'bg-white text-black border-white font-bold'
-                    : 'carbon-card text-white'
-                }`}
-              >
-                <div className="font-head font-extrabold text-xl uppercase">{cls} HP</div>
-                <div className="font-mono-tech text-[10px] uppercase">
-                  {won ? 'CHAMPION' : 'OPEN'}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+    <div className="rz-screen rz-scrim-full">
+      <Header engine={engine} eyebrow="Leagues" title={`${engine.leagueOpts.cls} HP · ${engine.leagueOpts.len} races`}
+        right={<Button kind="primary" icon="flag" onClick={() => engine.newTournament('league', { cls: engine.leagueOpts.cls, len: engine.leagueOpts.len })}>Start league</Button>} />
+      <section className="rz-col rz-center" style={{ maxWidth: 760, gap: 24 }}>
+        <Field label="Power class">
+          <Segmented<number> tall value={engine.leagueOpts.cls} onChange={(c) => { engine.leagueOpts.cls = c as never; engine.emitChange(); }}
+            options={CLASSES.map((c) => ({ id: c, label: `${c} HP`, sub: p.trophies.leagues.includes(c) ? 'Champion' : 'Open' }))} />
+        </Field>
+        <Field label="Season length">
+          <Segmented<number> value={engine.leagueOpts.len} onChange={(l) => { engine.leagueOpts.len = l as never; engine.emitChange(); }} options={[4, 6, 8, 10].map((l) => ({ id: l, label: `${l} races` }))} />
+        </Field>
+      </section>
       <div />
     </div>
   );
 };
 
+// ============================================================================
+// Records, online, settings, controls
+// ============================================================================
 export const ArchiveScreen: React.FC<MenuProps> = ({ engine }) => {
   const p = engine.profile;
   return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-black/80 pointer-events-auto">
-      <TopBar engine={engine} title="TELEMETRY RECORDS" subtitle="HALL OF FAME & LAP CHRONO" />
-      <div className="my-auto max-w-4xl w-full mx-auto carbon-panel p-5 flex flex-col gap-4 max-h-[78vh] overflow-y-auto">
-        <div className="grid grid-cols-3 gap-3">
-          <div className="carbon-card p-3">
-            <div className="font-mono-tech text-[10px] font-bold text-neutral-400 uppercase">
-              WINS / RACES
-            </div>
-            <div className="font-mono-tech font-bold text-2xl text-[#00e5ff]">
-              {p.stats.wins} / {p.stats.races}
-            </div>
-          </div>
-          <div className="carbon-card p-3">
-            <div className="font-mono-tech text-[10px] font-bold text-neutral-400 uppercase">
-              CREW PILOTS
-            </div>
-            <div className="font-mono-tech font-bold text-2xl text-white">
-              {crew(p).length} / {DRIVERS.length}
-            </div>
-          </div>
-          <div className="carbon-card p-3">
-            <div className="font-mono-tech text-[10px] font-bold text-neutral-400 uppercase">
-              OWNED CHASSIS
-            </div>
-            <div className="font-mono-tech font-bold text-2xl text-white">
-              {Object.keys(p.cars).length} / {CARS.length}
-            </div>
-          </div>
+    <div className="rz-screen rz-scrim-full">
+      <Header engine={engine} eyebrow="Records" title="Your career" />
+      <section className="rz-col rz-center" style={{ maxWidth: 1100, gap: 20, minHeight: 0 }}>
+        <div className="rz-tiles" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+          {([['Wins', `${p.stats.wins}`, `of ${p.stats.races} races`], ['Crew', `${crew(p).length}`, `of ${DRIVERS.length} drivers`], ['Garage', `${Object.keys(p.cars).length}`, `of ${CARS.length} cars`]] as const).map(([l, v, s]) => (
+            <div key={l} className="rz-panel rz-col" style={{ gap: 6 }}><span className="rz-eyebrow">{l}</span><span className="rz-num" style={{ fontSize: 44, lineHeight: 1 }}>{v}</span><span className="rz-small">{s}</span></div>
+          ))}
         </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <span className="rz-eyebrow">Best laps</span>
+        <div className="rz-tiles rz-scroll" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 6, minHeight: 0 }}>
           {OPEN_TRACKS.map((tr) => (
-            <div key={tr.id} className="carbon-card p-2.5 flex items-center justify-between">
-              <div className="flex items-center gap-2 truncate">
-                <CountryFlag emoji={tr.flag} className="w-4 h-3" />
-                <span className="font-head font-bold text-sm uppercase text-white truncate">
-                  {tr.city}
-                </span>
-              </div>
-              <span className="font-mono-tech text-xs font-bold text-[#00e5ff]">
-                {p.stats.bestLaps[tr.id] ? fmtTime(p.stats.bestLaps[tr.id]) : '--:--.--'}
-              </span>
+            <div key={tr.id} className="rz-item" style={{ cursor: 'default' }}>
+              <CountryFlag emoji={tr.flag} className="w-5 h-4" /><span className="rz-grow rz-h3" style={{ fontSize: 16 }}>{tr.city}</span>
+              <span className="rz-num" style={{ fontSize: 16 }}>{p.stats.bestLaps[tr.id] ? fmtTime(p.stats.bestLaps[tr.id]) : '—'}</span>
             </div>
           ))}
         </div>
-      </div>
+      </section>
       <div />
     </div>
   );
 };
 
 export const OnlineScreen: React.FC<MenuProps> = ({ engine }) => {
-  const [joinCode, setJoinCode] = useState('');
+  const [code, setCode] = useState('');
   const room = engine.online;
-
   return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-black/80 pointer-events-auto">
-      <TopBar engine={engine} title="ONLINE P2P LOBBY" subtitle="WEBRTC DIRECT TELEMETRY" />
-      <div className="my-auto max-w-xl w-full mx-auto carbon-panel p-5 flex flex-col gap-4">
-        <div className="font-mono-tech text-xs font-bold text-[#00e5ff] uppercase">
-          {engine.onlineStatus || (room ? `ROOM ${room.code} · ${room.players.length} PLAYERS` : 'READY')}
+    <div className="rz-screen rz-scrim-full">
+      <Header engine={engine} eyebrow="Online" title="Race your friends" />
+      <section className="rz-col rz-center" style={{ maxWidth: 520, gap: 18 }}>
+        <span className="rz-small">{engine.onlineStatus || (room ? `Room ${room.code} · ${room.players.length} players` : 'Host a room and share its code, or join one.')}</span>
+        {room && <div className="rz-panel rz-spread"><span className="rz-eyebrow">Room code</span><span className="rz-num" style={{ fontSize: 34, letterSpacing: '0.12em' }}>{room.code}</span></div>}
+        <div className="rz-row">
+          <Button kind="light" icon="host" block onClick={() => void engine.hostOnline()}>Host a room</Button>
+          {room && room.role === 'host' && <Button kind="primary" icon="flag" block onClick={() => engine.startOnline()}>Start race</Button>}
         </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => void engine.hostOnline()}
-            className="flex-1 py-3 bg-white text-black font-head font-black text-base uppercase cursor-pointer"
-          >
-            HOST ROOM
-          </button>
-          {room && room.role === 'host' && (
-            <button
-              type="button"
-              onClick={() => engine.startOnline()}
-              className="flex-1 py-3 bg-emerald-400 text-black font-head font-black text-base uppercase cursor-pointer"
-            >
-              LAUNCH ONLINE
-            </button>
-          )}
+        <hr className="rz-divider" />
+        <div className="rz-row">
+          <input className="rz-input rz-grow" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Room code" aria-label="Room code" />
+          <Button icon="join" onClick={() => void engine.joinOnline(code)}>Join</Button>
         </div>
-        {room && (
-          <div className="carbon-card p-3 font-mono-tech text-sm font-bold text-[#00e5ff]">
-            ROOM CODE: {room.code}
-          </div>
-        )}
-        <div className="flex gap-2">
-          <input
-            value={joinCode}
-            onChange={(e) => setJoinCode(e.target.value)}
-            placeholder="5-DIGIT ROOM CODE"
-            className="flex-1 bg-black border border-white/25 px-3 py-2 font-mono-tech text-xs text-white"
-          />
-          <button
-            type="button"
-            onClick={() => void engine.joinOnline(joinCode)}
-            className="px-4 py-2 bg-[#00e5ff] text-black font-head font-black text-sm uppercase cursor-pointer"
-          >
-            JOIN
-          </button>
-        </div>
-      </div>
+      </section>
       <div />
     </div>
   );
@@ -2764,252 +806,105 @@ export const OnlineScreen: React.FC<MenuProps> = ({ engine }) => {
 
 export const SettingsScreen: React.FC<MenuProps> = ({ engine }) => {
   const s = engine.profile.settings;
-  const activeQ = engine.stage.quality;
-
-  const QUALITY_SPECS: Record<'low' | 'medium' | 'high' | 'ultra', { label: string; sub: string }> = {
-    low: { label: 'LOW', sub: '1.0X · FASTEST' },
-    medium: { label: 'MEDIUM', sub: '1.25X · 1024 SHADOWS' },
-    high: { label: 'HIGH', sub: '1.5X · 2048 SHADOWS' },
-    ultra: { label: 'ULTRA', sub: '2.0X SUPERSAMPLED · MAX PBR' },
+  const q = engine.stage.quality;
+  const SPECS: Record<(typeof QUALITY_ORDER)[number], string> = {
+    low: 'Fastest, for older phones', medium: 'Bloom, crisp edges', high: 'Ambient occlusion, building shadows', ultra: 'Live reflections, wet-road mirror, 4K shadows',
   };
-
   return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-black/82 pointer-events-auto">
-      <TopBar engine={engine} title="SYSTEM & GRAPHICS SETTINGS" subtitle="RENDER PIPELINE CONFIGURATION" />
-
-      <div className="my-auto max-w-2xl w-full mx-auto carbon-panel p-6 flex flex-col gap-5 border-t-2 border-t-[#00e5ff]">
-        {/* 4-Tier Graphics Quality (Native MSAA + 2.0x Ultra Supersampling) */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <span className="font-mono-tech text-xs font-bold tracking-wider text-[#00e5ff] uppercase">
-              3D RENDER QUALITY (NATIVE MSAA & PBR REFLECTIONS)
-            </span>
-            <span className="font-mono-tech text-xs font-bold text-white uppercase">
-              ACTIVE: {activeQ.toUpperCase()}
-            </span>
+    <div className="rz-screen rz-scrim-full">
+      <Header engine={engine} eyebrow="Settings" title="Graphics and sound" />
+      <section className="rz-col rz-center" style={{ maxWidth: 820, gap: 26 }}>
+        <Field label="Graphics quality" aside={<span className="rz-small">Resolution adapts to hold a steady frame rate</span>}>
+          <div className="rz-tiles" style={{ gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+            {QUALITY_ORDER.map((k) => (
+              <button key={k} type="button" className={`rz-item ${q === k ? 'on' : ''}`} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6, minHeight: 92 }} onClick={() => engine.setQuality(k)}>
+                <span className="rz-h3">{k}</span><span className="rz-small">{SPECS[k]}</span>
+              </button>
+            ))}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {(['low', 'medium', 'high', 'ultra'] as const).map((q) => {
-              const isSelected = activeQ === q;
-              const spec = QUALITY_SPECS[q];
-              return (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => engine.setQuality(q)}
-                  className={`p-3 text-left cursor-pointer border transition flex flex-col justify-between gap-1 ${
-                    isSelected
-                      ? 'bg-white text-black border-white shadow-[0_0_24px_rgba(255,255,255,0.3)]'
-                      : 'bg-black text-neutral-300 border-white/15 hover:border-[#00e5ff]'
-                  }`}
-                >
-                  <div className="font-head font-black text-lg uppercase tracking-wider">
-                    {spec.label}
-                  </div>
-                  <div className={`font-mono-tech text-[9px] font-bold uppercase ${isSelected ? 'text-neutral-800' : 'text-[#00e5ff]'}`}>
-                    {spec.sub}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Audio Toggle */}
-        <button
-          type="button"
-          onClick={() => engine.setMuted(!s.muted)}
-          className="carbon-card p-3.5 flex items-center justify-between cursor-pointer"
-        >
-          <span className="font-head font-bold text-base uppercase text-white">
-            MASTER AUDIO & ENGINE SFX
-          </span>
-          <span className="font-mono-tech text-xs font-bold text-[#00e5ff]">
-            {s.muted ? 'MUTED' : 'ACTIVE'}
-          </span>
+        </Field>
+        <button type="button" className="rz-item" onClick={() => engine.setMuted(!s.muted)}>
+          <GameIcon name={s.muted ? 'mute' : 'sound'} className="w-5 h-5" /><span className="rz-grow rz-h3" style={{ fontSize: 17 }}>Sound</span><span className="rz-small">{s.muted ? 'Off' : 'On'}</span>
         </button>
-
-        {/* Controller Status */}
-        <div className="carbon-card p-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <GameIcon name="gamepad" className="w-5 h-5 text-[#00e5ff]" />
-            <span className="font-head font-bold text-base uppercase text-white">
-              CONSOLE CONTROLLER
-            </span>
-          </div>
-          <span className="font-mono-tech text-xs font-bold text-white uppercase">
-            {engine.input.padConnected ? engine.input.padName.slice(0, 28) : 'AUTO-DETECT READY'}
-          </span>
+        <div className="rz-item" style={{ cursor: 'default' }}>
+          <GameIcon name="gamepad" className="w-5 h-5" /><span className="rz-grow rz-h3" style={{ fontSize: 17 }}>Controller</span>
+          <span className="rz-small">{engine.input.padConnected ? engine.input.padName.slice(0, 32) : 'Plug in or pair a controller'}</span>
         </div>
-      </div>
-
+      </section>
       <div />
     </div>
   );
 };
 
-export const HowToScreen: React.FC<MenuProps> = ({ engine }) => {
-  return (
-    <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-black/82 pointer-events-auto">
-      <TopBar engine={engine} title="CONTROLS & TELEMETRY" subtitle="DRIVER INPUT REFERENCE" />
-      <div className="my-auto max-w-3xl w-full mx-auto grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="carbon-panel p-5 flex flex-col gap-2.5 border-t-2 border-t-[#00e5ff]">
-          <div className="font-head font-black text-xl uppercase text-[#00e5ff]">
-            CONSOLE CONTROLLER (PS / XBOX)
-          </div>
-          <div className="font-mono-tech text-xs text-neutral-200 flex justify-between">
-            <span>THROTTLE / BRAKE</span>
-            <span className="text-white">R2 / L2 (RT / LT)</span>
-          </div>
-          <div className="font-mono-tech text-xs text-neutral-200 flex justify-between">
-            <span>STEER / DRIFT</span>
-            <span className="text-white">LEFT STICK + R1 / RB</span>
-          </div>
-          <div className="font-mono-tech text-xs text-neutral-200 flex justify-between">
-            <span>NITRO BOOST</span>
-            <span className="text-white">CROSS / A or L1 / LB</span>
-          </div>
-          <div className="font-mono-tech text-xs text-neutral-200 flex justify-between">
-            <span>FIRE POD / ULTIMATE</span>
-            <span className="text-white">SQUARE (X) / TRIANGLE (Y)</span>
-          </div>
-          <div className="font-mono-tech text-xs text-neutral-200 flex justify-between">
-            <span>3D SHOWROOM CAMERA</span>
-            <span className="text-white">RIGHT STICK</span>
-          </div>
-        </div>
+const CONTROLS: [string, string, string][] = [
+  ['Throttle and brake', 'R2 / L2', 'W S or arrows'],
+  ['Steer', 'Left stick', 'A D or arrows'],
+  ['Drift', 'R1', 'Space'],
+  ['Nitro', 'Cross / A', 'Shift or F'],
+  ['Use pod / ultimate', 'Square / Triangle', 'E / Q'],
+  ['Camera', 'Right stick', 'C'],
+  ['Pause', 'Options', 'Esc or P'],
+];
 
-        <div className="carbon-panel p-5 flex flex-col gap-2.5 border-t-2 border-t-[#ff1e38]">
-          <div className="font-head font-black text-xl uppercase text-[#ff1e38]">
-            KEYBOARD CONTROLS
-          </div>
-          <div className="font-mono-tech text-xs text-neutral-200 flex justify-between">
-            <span>STEER & THROTTLE</span>
-            <span className="text-white">WASD / ARROW KEYS</span>
-          </div>
-          <div className="font-mono-tech text-xs text-neutral-200 flex justify-between">
-            <span>APEX DRIFT</span>
-            <span className="text-white">SPACEBAR</span>
-          </div>
-          <div className="font-mono-tech text-xs text-neutral-200 flex justify-between">
-            <span>FIRE POD / ULTIMATE</span>
-            <span className="text-white">E / Q</span>
-          </div>
-          <div className="font-mono-tech text-xs text-neutral-200 flex justify-between">
-            <span>NITRO BOOST</span>
-            <span className="text-white">SHIFT / F</span>
-          </div>
-          <div className="font-mono-tech text-xs text-neutral-200 flex justify-between">
-            <span>PAUSE</span>
-            <span className="text-white">ESC / P</span>
-          </div>
+export const HowToScreen: React.FC<MenuProps> = ({ engine }) => (
+  <div className="rz-screen rz-scrim-full">
+    <Header engine={engine} eyebrow="Controls" title="How to drive" />
+    <section className="rz-col rz-center" style={{ maxWidth: 820, gap: 6 }}>
+      <div className="rz-spread" style={{ padding: '0 14px 8px' }}><span className="rz-eyebrow rz-grow">Action</span><span className="rz-eyebrow" style={{ width: 200 }}>Controller</span><span className="rz-eyebrow" style={{ width: 180 }}>Keyboard</span></div>
+      {CONTROLS.map(([a, pad, kb]) => (
+        <div key={a} className="rz-item" style={{ cursor: 'default' }}>
+          <span className="rz-grow rz-h3" style={{ fontSize: 16 }}>{a}</span><span className="rz-small" style={{ width: 200 }}>{pad}</span><span className="rz-small" style={{ width: 180 }}>{kb}</span>
         </div>
-      </div>
-      <div />
-    </div>
-  );
-};
+      ))}
+      <p className="rz-small" style={{ marginTop: 14 }}>Slipstream behind a rival, thread past one, or overtake to top up your nitro. Drift through corners for a boost on the exit.</p>
+    </section>
+    <div />
+  </div>
+);
 
 // ============================================================================
-// 10. PAUSE & POST-RACE CLASSIFICATION OVERLAY
+// Pause and results
 // ============================================================================
 export const RaceModalOverlay: React.FC<MenuProps> = ({ engine }) => {
   if (engine.mode === 'paused') {
     return (
-      <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/85 p-4 pointer-events-auto">
-        <div className="carbon-panel p-6 w-full max-w-xs flex flex-col gap-3 border-t-2 border-t-[#ff1e38]">
-          <h2 className="font-head font-black text-3xl uppercase tracking-wider text-white text-center">
-            RACE PAUSED
-          </h2>
-          <button
-            type="button"
-            onClick={() => engine.resume()}
-            className="py-3 bg-white hover:bg-[#00e5ff] text-black font-head font-black text-lg uppercase cursor-pointer transition"
-          >
-            RESUME
-          </button>
-          <button
-            type="button"
-            onClick={() => engine.restartRace()}
-            className="py-3 carbon-card text-white font-head font-bold text-base uppercase cursor-pointer"
-          >
-            RESTART
-          </button>
-          <button
-            type="button"
-            onClick={() => engine.quitRace(false)}
-            className="py-3 carbon-card text-[#ff1e38] font-head font-bold text-base uppercase cursor-pointer"
-          >
-            QUIT TO PADDOCK
-          </button>
+      <div className="rz-screen rz-scrim-full" style={{ zIndex: 30, placeItems: 'center', gridTemplateRows: '1fr' }}>
+        <div className="rz-col" style={{ gap: 10, width: 'min(340px, 100%)' }}>
+          <span className="rz-eyebrow" style={{ textAlign: 'center' }}>Paused</span>
+          <h2 className="rz-h1" style={{ textAlign: 'center', marginBottom: 14 }}>Race paused</h2>
+          <Button kind="light" size="lg" block onClick={() => engine.resume()}>Resume</Button>
+          <Button block onClick={() => engine.restartRace()}>Restart</Button>
+          <Button block onClick={() => engine.quitRace(false)}>Quit to the paddock</Button>
         </div>
       </div>
     );
   }
-
   if (engine.mode === 'results' && engine.postRace) {
     const res = engine.postRace;
     return (
-      <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/88 p-4 pointer-events-auto">
-        <div className="carbon-panel p-6 w-full max-w-2xl flex flex-col gap-4 border-t-2 border-t-[#00e5ff]">
-          <div className="flex items-center justify-between border-b border-white/15 pb-3">
-            <div>
-              <h2 className="font-head font-black text-4xl uppercase text-white">{res.title}</h2>
+      <div className="rz-screen rz-scrim-full" style={{ zIndex: 30 }}>
+        <header className="rz-spread">
+          <div className="rz-col" style={{ gap: 6 }}><span className="rz-eyebrow">Results</span><h2 className="rz-h1">{res.title}</h2></div>
+          <div className="rz-col" style={{ gap: 4, alignItems: 'flex-end' }}>
+            <span className="rz-num" style={{ fontSize: 30 }}>+{res.coins.toLocaleString()}<span className="rz-small"> coins</span></span>
+            {res.gold > 0 && <span className="rz-num rz-red" style={{ fontSize: 20 }}>+{res.gold} gems</span>}
+          </div>
+        </header>
+        <section className="rz-col rz-scroll rz-center" style={{ gap: 6, maxWidth: 760, minHeight: 0 }}>
+          {res.entries.map((row) => (
+            <div key={`${row.rank}-${row.name}`} className={`rz-item ${row.isPlayer ? 'on' : ''}`} style={{ cursor: 'default' }}>
+              <span className="rz-num" style={{ width: 38, fontSize: 20 }}>P{row.rank}</span><Dot color={row.colorHex} />
+              <span className="rz-grow rz-h3" style={{ fontSize: 17 }}>{row.name}</span>
+              <span className="rz-num" style={{ fontSize: 17 }}>{row.eliminated ? 'Out' : fmtTime(row.time)}</span>
             </div>
-            <div className="text-right font-mono-tech text-sm font-bold text-[#00e5ff]">
-              +{res.coins} COINS {res.gold > 0 ? `· +${res.gold} GEMS` : ''}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto">
-            {res.entries.map((row) => (
-              <div
-                key={`${row.rank}-${row.name}`}
-                className={`carbon-card px-3 py-2 flex items-center justify-between ${
-                  row.isPlayer ? 'border-[#00e5ff] bg-white/10' : ''
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <span className="font-mono-tech font-bold text-sm text-[#00e5ff] w-7">
-                    P{row.rank}
-                  </span>
-                  <span
-                    className="w-3 h-3 border border-white/30"
-                    style={{ background: row.colorHex }}
-                  />
-                  <span className="font-head font-bold text-base uppercase text-white">
-                    {row.name}
-                  </span>
-                </div>
-                <span className="font-mono-tech text-xs font-bold text-neutral-300">
-                  {row.eliminated ? 'OUT' : fmtTime(row.time)}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex gap-3 pt-2">
-            {res.canRetry && (
-              <button
-                type="button"
-                onClick={() => engine.restartRace()}
-                className="flex-1 py-3 carbon-card text-white font-head font-bold text-base uppercase cursor-pointer"
-              >
-                REMATCH
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => engine.quitRace(res.canNext)}
-              className="flex-1 py-3 bg-white hover:bg-[#00e5ff] text-black font-head font-black text-lg uppercase cursor-pointer transition"
-            >
-              CONTINUE
-            </button>
-          </div>
-        </div>
+          ))}
+        </section>
+        <footer className="rz-row" style={{ justifyContent: 'center' }}>
+          {res.canRetry && <Button size="lg" onClick={() => engine.restartRace()}>Rematch</Button>}
+          <Button kind="primary" size="lg" onClick={() => engine.quitRace(res.canNext)}>Continue</Button>
+        </footer>
       </div>
     );
   }
-
   return null;
 };

@@ -28,7 +28,7 @@ export const STUDIO: Palette = {
   shoulder: 0x040508,
   road: 0x030407,
   line: 0xffffff,
-  curbA: 0x00e5ff,
+  curbA: 0xff2b3d,
   curbB: 0xffffff,
   wall: 0xffffff,
   water: 0x0d2847,
@@ -124,8 +124,8 @@ function studioWallTex(): THREE.CanvasTexture {
       g.fillStyle = x % 32 === 0 ? '#0a0d13' : '#06080c';
       g.fillRect(x + 2, 24, 10, H * 0.68);
     }
-    // Crisp ice-cyan laser horizon strip
-    g.fillStyle = '#00e5ff';
+    // A thin white light strip at the horizon line
+    g.fillStyle = '#f4f5f7';
     g.fillRect(0, H * 0.72 - 2, W, 2);
   }, true);
 }
@@ -188,14 +188,14 @@ function bannerTex(): THREE.CanvasTexture {
     g.fillRect(0, 0, 1024, 4);
     g.fillStyle = '#ff1e38';
     g.fillRect(0, 214, 1024, 6);
-    g.font = '800 96px "Chakra Petch", "Barlow Semi Condensed", sans-serif';
+    g.font = 'italic 800 104px "Barlow Semi Condensed", sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#ffffff';
-    g.fillText('RASERZ MOTORSPORT', 512, 88);
-    g.font = '700 26px "Chakra Petch", sans-serif';
-    g.fillStyle = '#00e5ff';
-    g.fillText('WORLD SERIES HYPERWORKS  ·  ULTRA TELEMETRY DIVISION', 512, 168);
+    g.fillText('RASERZ', 512, 92);
+    g.font = '600 24px "Plus Jakarta Sans", sans-serif';
+    g.fillStyle = '#a2a7af';
+    g.fillText('S T R E E T   S E R I E S', 512, 170);
   });
 }
 
@@ -223,7 +223,7 @@ export const PADDOCK: Palette = {
   road: 0x22262e,
   line: 0xffffff,
   curbA: 0xffffff,
-  curbB: 0x06b6d4,
+  curbB: 0xf4f5f7,
   wall: 0xffffff,
   water: 0x165e8a,
   ambient: 0xe2e8f4,
@@ -240,7 +240,7 @@ export async function loadDriverCharacter(
   driverId: string,
   skinIndex = 0,
   paintColor = 0xffffff,
-  accentColor = 0x00e5ff,
+  accentColor = 0xff2b3d,
 ): Promise<{ group: THREE.Group; mixer: THREE.AnimationMixer | null } | null> {
   void accentColor;
   const gltf = await loadGLB(`paddock/${driverId}.glb`)
@@ -346,7 +346,7 @@ export class Showroom {
   }
 
   /** Architectural Dark LED Motorsport Studio: RectAreaLight softboxes, Reflector floor, illuminated turntable & props. */
-  private async workshop(hq: boolean, turntable = false, accentHex = 0x00e5ff): Promise<void> {
+  private async workshop(hq: boolean, turntable = false, accentHex = 0xff2b3d): Promise<void> {
     const { x0, x1, z0, z1, h, door0, door1, doorH } = ROOM;
     if (hq) {
       const mirror = new Reflector(new THREE.PlaneGeometry(x1 - x0, z1 - z0), {
@@ -388,7 +388,7 @@ export class Showroom {
 
       const ledRing = new THREE.Mesh(
         new THREE.TorusGeometry(3.32, 0.026, 12, 96),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(0x00e5ff).multiplyScalar(1.8), toneMapped: false }),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(0xf4f5f7).multiplyScalar(1.6), toneMapped: false }),
       );
       ledRing.rotation.x = Math.PI / 2;
       ledRing.position.y = 0.045;
@@ -438,7 +438,7 @@ export class Showroom {
 
     // Overhead geometric LED softbox banks + ceiling light-portal ribs
     const softboxMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xf4f8ff).multiplyScalar(1.65), toneMapped: false });
-    const portalCyanMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x00e5ff).multiplyScalar(1.5), toneMapped: false });
+    const portalCyanMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xf4f5f7).multiplyScalar(1.3), toneMapped: false });
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x05070b, metalness: 0.85, roughness: 0.25 });
     for (const bx of [-2.4, 2.4]) {
       const area = new THREE.RectAreaLight(0xf4f8ff, 4.8, 1.35, 7.0);
@@ -532,7 +532,8 @@ export class Showroom {
 
 
   /** Dedicated Dark Architectural Studio Garage mode (player car on illuminated turntable + driver beside it). */
-  async studioGarage(setup: KartSetup, hq = true): Promise<void> {
+  /** The studio turntable; the driver stands beside the car only where the screen is about drivers. */
+  async studioGarage(setup: KartSetup, hq = true, withDriver = false): Promise<void> {
     const tk = ++this.token;
     this.lastHq = hq;
     this.clear();
@@ -555,8 +556,8 @@ export class Showroom {
     this.group.add(view.root);
     this.car = view;
 
-    // Load photorealistic rigged driver standing beside the turntable in the studio
-    const charResult = await loadDriverCharacter(
+    // The driver stands beside the turntable on driver screens only; elsewhere the car has the stage to itself.
+    const charResult = !withDriver ? null : await loadDriverCharacter(
       setup.driver.id,
       setup.skin ?? 0,
       setup.driver.colors.paint,

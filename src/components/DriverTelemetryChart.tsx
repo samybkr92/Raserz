@@ -49,13 +49,13 @@ export const DriverTelemetryChart: React.FC<DriverTelemetryChartProps> = ({ driv
   };
 
   return (
-    <div className="carbon-card p-3 flex flex-col gap-2.5 border border-white/15 bg-black/80">
+    <div className="rz-panel p-3 flex flex-col gap-2.5 border border-white/15 bg-black/80">
       {/* Header and Toggle */}
       <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-3 bg-[#00e5ff] inline-block skew-x-[-15deg]" />
+          <span className="w-2 h-3 bg-[#ff2b3d] inline-block skew-x-[-15deg]" />
           <div>
-            <div className="font-mono-tech text-[9px] font-bold tracking-[0.25em] text-[#00e5ff] uppercase">
+            <div className="font-mono-tech text-[9px] font-bold tracking-[0.25em] text-[#a2a7af] uppercase">
               TELEMETRY COMPARATOR
             </div>
             <div className="font-head font-extrabold text-sm uppercase tracking-wider text-white">
@@ -121,9 +121,9 @@ export const DriverTelemetryChart: React.FC<DriverTelemetryChartProps> = ({ driv
               <Radar
                 name={driver.name}
                 dataKey="driver"
-                stroke="#00e5ff"
+                stroke="#ff2b3d"
                 strokeWidth={2}
-                fill="#00e5ff"
+                fill="#ff2b3d"
                 fillOpacity={0.4}
               />
             </RadarChart>
@@ -148,7 +148,7 @@ export const DriverTelemetryChart: React.FC<DriverTelemetryChartProps> = ({ driv
                 wrapperStyle={{ fontSize: 10, fontFamily: 'Chakra Petch, monospace', paddingTop: 4 }}
                 iconSize={8}
               />
-              <Bar name={driver.name} dataKey="driver" fill="#00e5ff" radius={[2, 2, 0, 0]} />
+              <Bar name={driver.name} dataKey="driver" fill="#ff2b3d" radius={[2, 2, 0, 0]} />
               <Bar name="Field Average" dataKey="fieldAvg" fill="#64748b" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -172,7 +172,7 @@ export const DriverTelemetryChart: React.FC<DriverTelemetryChartProps> = ({ driv
               </span>
               <span
                 className={`font-mono-tech text-[9px] font-bold leading-none ${
-                  isPositive ? 'text-[#00e5ff]' : 'text-[#ff1e38]'
+                  isPositive ? 'text-[#ff2b3d]' : 'text-[#ff1e38]'
                 }`}
               >
                 {m.deltaPercent}
