@@ -32,12 +32,13 @@ export class AIDriver {
     const c: Controls = { throttle: 1, steer: 0, drift: false, nitro: false, item: false, ult: false };
     if (k.busted) return c;
 
-    // Medium difficulty rubber-banding: keeps the pack competitive without outrunning the player's car.
+    // Rubber banding toward the player keeps the pack together (light in boss races); the story's difficulty ramp
+    // sets how hard the field pushes (Samy is tuned through it: medium-hard in Algiers, very hard in Bejaia).
     const player = race.player;
     const gap = player.raceDist - k.raceDist;
     const boss = race.cfg.format === 'boss';
-    const diff = boss ? 0.96 : 0.92 + (race.cfg.difficulty ?? 0.35) * 0.04;
-    k.data.band = THREE.MathUtils.clamp(1 + gap * (boss ? 0.00045 : 0.0007), 0.86, boss ? 1.01 : 1.02) * diff;
+    const diff = boss ? 1 : 1 + (race.cfg.difficulty ?? 0) * 0.03;
+    k.data.band = THREE.MathUtils.clamp(1 + gap * (boss ? 0.0003 : 0.0009), boss ? 0.95 : 0.92, boss ? 1.02 : 1.1) * diff;
 
     // Look ahead along the racing line, with individual multi-lane spacing and active overtaking.
     const look = 11 + Math.max(k.speed, 0) * 0.44;

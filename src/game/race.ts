@@ -303,6 +303,7 @@ export class Race {
     this.updateStandings();
     this.slipstream(dt);
     this.overtakes();
+    this.nearMisses();
     this.updateMode(dt);
   }
 
@@ -310,11 +311,12 @@ export class Race {
    *  by 6% and charges nitro. Pulling out to pass is how you use it. */
   private slipstream(dt: number): void {
     for (const k of this.active) {
-      if (k.finished || k.airborne || k.speed < 15) { k.draftT = 0; continue; }
+      if (k.finished || k.speed < 15) { k.draftT = 0; continue; }
+      if (k.airborne) continue; // a crest hop holds the tow, it doesn't break it
       const f = k.forward;
       let towed = false;
       for (const o of this.active) {
-        if (o === k || o.airborne) continue;
+        if (o === k) continue;
         const dx = o.pos.x - k.pos.x, dz = o.pos.z - k.pos.z;
         const along = dx * f.x + dz * f.z;
         if (along < 4 || along > 22) continue;
@@ -326,6 +328,28 @@ export class Race {
         k.addFx('draft', 0.3);
         k.nitro = Math.min(1, k.nitro + 0.05 * dt);
         if (!was) this.emit({ type: 'toast', text: 'SLIPSTREAM', kart: k });
+      }
+    }
+  }
+
+  /** Threading past a rival at speed with a hand's width to spare (no contact) is worth a little nitro. */
+  private nearMisses(): void {
+    if (this.time < 2.5) return;
+    for (const k of this.active) {
+      if (k.finished || k.busted || k.speed < 24 || this.time - (k.data.touchT ?? -9) < 0.6 || this.time < (k.data.missT ?? 0)) continue;
+      for (const o of this.active) {
+        if (o === k || o.busted || o.has('ghost')) continue;
+        const dx = o.pos.x - k.pos.x, dz = o.pos.z - k.pos.z, d2 = dx * dx + dz * dz;
+        const r = RADIUS * 2;
+        if (d2 < r * r || d2 > (r + 0.9) ** 2 || Math.abs(o.pos.y - k.pos.y) > 1.2) continue;
+        // Side by side and closing past it: the gap is beside the car, not a nose-to-tail tow.
+        const along = (dx * k.forward.x + dz * k.forward.z) / Math.sqrt(d2);
+        const passing = (k.vel.x - o.vel.x) * k.forward.x + (k.vel.z - o.vel.z) * k.forward.z;
+        if (Math.abs(along) > 0.55 || passing < 5) continue;
+        k.data.missT = this.time + 1.8;
+        k.nitro = Math.min(1, k.nitro + 0.06);
+        this.emit({ type: 'toast', text: 'NEAR MISS  +NITRO', kart: k });
+        break;
       }
     }
   }
@@ -417,6 +441,7 @@ export class Race {
       const r = RADIUS * 2 * (a.has('shrink') || b.has('shrink') ? 0.75 : 1);
       if (d2 > r * r || d2 < 1e-6) continue;
       const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
+      a.data.touchT = b.data.touchT = this.time;
       const total = a.mass + b.mass;
       const push = r - d;
       a.pos.x -= nx * push * (b.mass / total); a.pos.z -= nz * push * (b.mass / total);
@@ -729,10 +754,12 @@ function stepEntity(race: Race, e: Entity, dt: number): void {
       // Crane cycle: warn (shadow) → drop → sit as obstacle → lift.
       e.data.timer = Number(e.data.timer) - dt;
       const s = Number(e.data.s);
-      if (e.data.state === 0 && Number(e.data.timer) <= 0) {
-        e.data.state = 1; e.data.timer = 1.4; e.data.lane = (Math.random() * 2 - 1) * (t.halfWidthAt(t.indexAt(s)) - 3);
-        e.pos.copy(t.sample(s, Number(e.data.lane)));
-        e.data.y = 26;
+      if (e.data.state === 0) {
+        // Hanging under the gantry: the trolley carries it across to the lane it will drop on.
+        const target = t.sample(s, Number(e.data.lane));
+        const d = target.clone().sub(e.pos).setY(0), len = d.length();
+        if (len > 1e-3) e.pos.addScaledVector(d, Math.min(1, (9 * dt) / len));
+        if (Number(e.data.timer) <= 0) { e.data.state = 1; e.data.timer = 1.4; e.pos.copy(target); }
       } else if (e.data.state === 1) {
         e.data.y = Math.max(0, Number(e.data.y) - 40 * dt * (1.4 - Number(e.data.timer)));
         if (Number(e.data.timer) <= 0 || Number(e.data.y) <= 0) {
@@ -750,8 +777,11 @@ function stepEntity(race: Race, e: Entity, dt: number): void {
         }
         if (Number(e.data.timer) <= 0) { e.data.state = 3; e.data.timer = 1.5; }
       } else if (e.data.state === 3) {
-        e.data.y = Number(e.data.y) + 25 * dt;
-        if (Number(e.data.timer) <= 0) { e.data.state = 0; e.data.timer = 4 + Math.random() * 4; e.data.y = 30; }
+        e.data.y = Math.min(30, Number(e.data.y) + 25 * dt);
+        if (Number(e.data.timer) <= 0) {
+          e.data.state = 0; e.data.timer = 4 + Math.random() * 4; e.data.y = 30;
+          e.data.lane = (Math.random() * 2 - 1) * (t.halfWidthAt(t.indexAt(s)) - 3);
+        }
       }
       return;
     }

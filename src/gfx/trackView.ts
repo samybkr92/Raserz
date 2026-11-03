@@ -1,4 +1,4 @@
-// Builds the 3D world for a track: multi-band rubberized road, 3D FIA rumble curbs, motorsport barriers + posts,
+// Builds the 3D world for a track: multi-band rubberized road, 3D rumble kerbs, motorsport barriers + posts,
 // corner apex chevron boards, space-frame LED start/finish gantry, terrain, water, scenery, landmarks & cities.
 import * as THREE from 'three';
 import type { Track } from '../game/track';
@@ -121,7 +121,7 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
   group.add(centerLine);
   flat.push(centerLine);
 
-  // ---------- 3D Beveled FIA Rumble Curbs + Shoulders ----------
+  // ---------- 3D bevelled rumble kerbs + Shoulders ----------
   const curbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, metalness: 0.05 });
   const shoulderKey: SetKey = track.real
     ? 'cobble'
@@ -378,7 +378,7 @@ function ribbon(
   return g;
 }
 
-/** 3D beveled FIA rumble kerb swept along both track edges. */
+/** 3D bevelled rumble kerb swept along both track edges. */
 function curbGeometry(track: Track, side: number, ca: THREE.Color, cb: THREE.Color): THREE.BufferGeometry {
   // Profile from inner road edge (0) out to shoulder (CURB)
   const profile: [number, number][] = [
@@ -544,7 +544,7 @@ function buildBarrierPostsAndChevrons(track: Track, night: boolean): THREE.Group
     g.add(im);
   }
 
-  // FIA 150m / 100m / 50m Braking Distance Boards + Glowing Apex Bollards on major corners
+  // 150 m / 100 m / 50 m braking Distance Boards + Glowing Apex Bollards on major corners
   const cornerPeaks: { idx: number; s: number; sign: number }[] = [];
   for (let i = 40; i < SAMPLES - 40; i += 10) {
     const c = track.curvature[i];

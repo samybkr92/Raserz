@@ -528,7 +528,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
             {drone.trackName}
           </h2>
           <div className="font-mono-tech text-xs font-semibold tracking-[0.16em] uppercase text-neutral-300 mt-1">
-            FIA WORLD SERIES GRID · {drone.laps} LAPS{drone.reverse ? ' · REVERSE CIRCUIT' : ''}
+            RASERZ STREET SERIES · {drone.laps} LAPS{drone.reverse ? ' · REVERSE CIRCUIT' : ''}
           </div>
         </div>
         <button

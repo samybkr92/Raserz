@@ -133,9 +133,9 @@ export class Kart {
     this.isPlayer = setup.isPlayer;
     const { levels: lv, car, driver, cls } = setup;
     const talent = 1 + (driver.stat - 350) * 0.0015;
-    const ai = setup.isPlayer ? 1.06 : setup.skill;
+    const ai = setup.isPlayer ? 1 : setup.skill;
     this.topSpeed = (29.5 + cls * 0.022 + lv.speed * 1.25) * (car.feel.speed ?? 1) * ai;
-    this.accel = (23.0 + cls * 0.015 + lv.accel * 1.55) * car.feel.accel * (setup.isPlayer ? Math.max(talent, 1.05) : talent * ai);
+    this.accel = (23.0 + cls * 0.015 + lv.accel * 1.55) * car.feel.accel * talent * ai;
     this.turnRate = 2.75 * (1 + lv.handling * 0.048) * car.feel.handling * talent;
     this.grip = 14.2 * (1 + lv.handling * 0.065);
     this.armor = lv.armor;

@@ -158,6 +158,9 @@ export class KartView {
   private brakeMat: THREE.MeshBasicMaterial | null = null;
   private rotorMat: THREE.MeshStandardMaterial | null = null;
   private brakeHeat = 0;
+  /** A rival's own copies of every material, dissolved (hashed alpha) as it passes right in front of the camera. */
+  private fadeMats: { mat: THREE.Material; base: number }[] = [];
+  private fade = 1;
   private trail: { mesh: THREE.Mesh; pts: THREE.Vector3[]; tail: THREE.Vector3 } | null = null;
   private readonly extras: Record<string, THREE.Object3D> = {};
   private flame!: THREE.Group;
@@ -398,12 +401,14 @@ export class KartView {
 
     this.buildBrakeHardware(scale, isKart, driver.colors.accent);
     this.buildCosmetics(scale, isKart);
-    this.buildCarLighting();
+    // Imported real cars carry their own modelled lamps; the add-on light bars are for the Blender buggies only.
+    this.buildCarLighting(isKart);
     this.buildStatusVisuals();
+    if (!this.kart.isPlayer) this.makeFadeable();
     this.loaded = true;
   }
 
-  /** Ventilated steel brake rotors & painted Brembo-style calipers tucked cleanly inside each wheel hub. */
+  /** Ventilated steel brake rotors and painted calipers tucked inside each wheel hub. */
   private buildBrakeHardware(scale: number, isKart: boolean, accent: number): void {
     const r = (0.19 / scale) * (isKart ? 0.72 : 1);
     const rotorGeo = new THREE.CylinderGeometry(r, r, 0.022 / scale, 20);
@@ -434,6 +439,30 @@ export class KartView {
       cal.userData.caliper = true;
       w.node.add(cal);
     }
+  }
+
+  /** Fading only the paint would show the cabin through the body: the whole car dissolves together instead. */
+  private makeFadeable(): void {
+    const own = new Map<THREE.Material, THREE.Material>();
+    // Glass, flames and glows (transparent) and the brake materials animated through their fields stay shared.
+    const live = new Set<THREE.Material | null>([this.rotorMat, this.brakeMat, this.flameOuter ?? null]);
+    const copy = (mat: THREE.Material) => {
+      if (this.bodyMats.includes(mat as THREE.MeshPhysicalMaterial)) { mat.alphaHash = true; return mat; }
+      if (mat.transparent || live.has(mat)) return mat;
+      let c = own.get(mat);
+      if (!c) {
+        c = mat.clone();
+        c.alphaHash = true;
+        own.set(mat, c);
+        this.fadeMats.push({ mat: c, base: c.opacity });
+      }
+      return c;
+    };
+    this.body.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.material = Array.isArray(m.material) ? m.material.map(copy) : copy(m.material);
+    });
   }
 
   private buildCosmetics(scale: number, isKart: boolean): void {
@@ -721,7 +750,7 @@ export class KartView {
   }
 
   /** All-weather LED DRLs, projector headlights, dynamic crimson brake light bar, and night road beams. */
-  private buildCarLighting(): void {
+  private buildCarLighting(bars: boolean): void {
     const box = new THREE.Box3().setFromObject(this.body);
     const front = box.max.z - 0.04;
     const rear = box.min.z + 0.04;
@@ -731,34 +760,36 @@ export class KartView {
     const halfW = (box.max.x - box.min.x) * 0.33;
     const oneEyed = !!this.kart.setup.car.boss;
 
-    const drlMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0xf4f8ff).multiplyScalar(this.night ? 2.4 : 1.45),
-      toneMapped: false,
-    });
-    const sides = oneEyed ? [halfW] : [-halfW, halfW];
-    for (const x of sides) {
-      // Sleek angular LED DRL strip + projector core
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 0.04), drlMat);
-      strip.position.set(x, yFront, front);
-      strip.rotation.z = x > 0 ? -0.14 : 0.14;
-      const core = new THREE.Mesh(new THREE.CircleGeometry(0.085, 14), drlMat);
-      core.position.set(x * 0.92, yFront + 0.02, front + 0.025);
-      this.body.add(strip, core);
-    }
+    if (bars) {
+      const drlMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0xf4f8ff).multiplyScalar(this.night ? 2.4 : 1.45),
+        toneMapped: false,
+      });
+      const sides = oneEyed ? [halfW] : [-halfW, halfW];
+      for (const x of sides) {
+        // Sleek angular LED DRL strip + projector core
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 0.04), drlMat);
+        strip.position.set(x, yFront, front);
+        strip.rotation.z = x > 0 ? -0.14 : 0.14;
+        const core = new THREE.Mesh(new THREE.CircleGeometry(0.085, 14), drlMat);
+        core.position.set(x * 0.92, yFront + 0.02, front + 0.025);
+        this.body.add(strip, core);
+      }
 
-    // Dynamic rear LED tail / brake light bars + central F1 rain light
-    this.brakeMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0xff182c).multiplyScalar(this.night ? 2.0 : 1.15),
-      toneMapped: false,
-    });
-    for (const x of [-halfW, halfW]) {
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.055, 0.045), this.brakeMat);
-      tail.position.set(x, yRear, rear);
-      this.body.add(tail);
+      // Dynamic rear LED tail / brake light bars + central F1 rain light
+      this.brakeMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0xff182c).multiplyScalar(this.night ? 2.0 : 1.15),
+        toneMapped: false,
+      });
+      for (const x of [-halfW, halfW]) {
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.055, 0.045), this.brakeMat);
+        tail.position.set(x, yRear, rear);
+        this.body.add(tail);
+      }
+      const f1Rain = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, 0.04), this.brakeMat);
+      f1Rain.position.set(0, box.min.y + h * 0.22, rear);
+      this.body.add(f1Rain);
     }
-    const f1Rain = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, 0.04), this.brakeMat);
-    f1Rain.position.set(0, box.min.y + h * 0.22, rear);
-    this.body.add(f1Rain);
 
     if (this.night) {
       if (this.kart.isPlayer) {
@@ -973,10 +1004,10 @@ export class KartView {
     }
 
     // Dynamic brake light flare & glowing carbon-ceramic brake rotors when braking at speed
-    if (this.brakeMat && !this.parked) {
+    if (!this.parked) {
       const braking = k.throttleIn < -0.05;
       const mult = braking ? 5.2 : this.night ? 2.1 : 1.1;
-      this.brakeMat.color.setHex(0xff1428).multiplyScalar(mult);
+      this.brakeMat?.color.setHex(0xff1428).multiplyScalar(mult);
       if (this.rotorMat) {
         const targetHeat = braking && Math.abs(k.speed) > 8 ? Math.min(1, Math.abs(k.speed) / 32) : 0;
         this.brakeHeat += (targetHeat - this.brakeHeat) * (1 - Math.exp(-(targetHeat > this.brakeHeat ? 9 : 3.5) * dt));
@@ -1031,10 +1062,16 @@ export class KartView {
 
     const ghost = k.has('ghost') || k.has('cloak');
     const frozen = k.has('timestop') || k.fxv('grip', 1) < 0.2;
+    if (Math.abs(camFade - this.fade) > 0.01 || (camFade === 1 && this.fade !== 1)) {
+      this.fade = camFade;
+      for (const f of this.fadeMats) f.mat.opacity = f.base * camFade;
+    }
+    // Right on top of the camera the car is gone altogether (its lamps and glass with it).
+    this.body.visible = this.fade > 0.02;
     for (const m of this.bodyMats) {
-      const op = Math.min(ghost ? (k.isPlayer ? 0.5 : 0.25) : 1, camFade);
+      const op = ghost ? (k.isPlayer ? 0.5 : 0.25) : 1;
       m.transparent = op < 1;
-      m.opacity = op;
+      m.opacity = op * (m.alphaHash ? this.fade : 1);
       m.depthWrite = op > 0.6;
       if (frozen) {
         m.emissive.setHex(k.has('timestop') ? 0x2a7a8a : 0x5fc8ff);

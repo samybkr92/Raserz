@@ -56,7 +56,7 @@ export const DriverTelemetryChart: React.FC<DriverTelemetryChartProps> = ({ driv
           <span className="w-2 h-3 bg-[#00e5ff] inline-block skew-x-[-15deg]" />
           <div>
             <div className="font-mono-tech text-[9px] font-bold tracking-[0.25em] text-[#00e5ff] uppercase">
-              FIA TELEMETRY COMPARATOR
+              TELEMETRY COMPARATOR
             </div>
             <div className="font-head font-extrabold text-sm uppercase tracking-wider text-white">
               {driver.name} vs FIELD AVERAGE

@@ -26,11 +26,12 @@ export function aiCar(driverId: string, cls: PowerClass): CarDef {
 export function aiSetup(driverId: string, cls: PowerClass, ramp = 0.5, boss = false): KartSetup {
   const driver = driverById(driverId);
   const car = aiCar(driverId, cls);
-  // Medium difficulty progression: chapter rivals scale smoothly without overpowering stock starter cars.
-  const lvl = boss ? Math.round(1 + ramp * 2) : Math.round(ramp * 2);
+  // Chapter rivals run 1..4 upgrade levels across a class group (Samy is set below).
+  const lvl = boss ? Math.round(1 + ramp * 3) : Math.round(ramp * 3);
   const levels: Record<StatKey, number> = { speed: lvl, accel: lvl, handling: lvl, armor: Math.max(0, lvl - 1) };
   if (driverId === 'samy') { const l = ramp >= 1 ? 3 : 2; levels.speed = levels.accel = levels.handling = levels.armor = l; }
-  const skill = boss ? 0.96 : 0.89 + ramp * 0.05;
+  // Rivals beat you on upgrades and racecraft, not a hidden speed bonus (no hidden bonus for the player either).
+  const skill = boss ? 1.0 : 0.93 + ramp * 0.04;
   return { driver, car, cls, levels, cosmetics: {}, skin: 0, isPlayer: false, skill };
 }
 

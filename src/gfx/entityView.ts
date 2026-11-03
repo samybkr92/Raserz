@@ -67,6 +67,39 @@ function podRingMat(): THREE.MeshBasicMaterial {
   return ringMat;
 }
 
+const CRANE_H = 36;
+let craneMats: { steel: THREE.MeshStandardMaterial; dark: THREE.MeshStandardMaterial } | null = null;
+
+/** A port gantry crane straddling the road (Algiers harbour front): the containers hang from its trolley. */
+function portCrane(track: Track, s: number, yaw: number): THREE.Group {
+  craneMats ??= { steel: M(0xc8442b, { roughness: 0.55, metalness: 0.35 }), dark: M(0x23262c, { roughness: 0.6, metalness: 0.5 }) };
+  const { steel, dark } = craneMats;
+  const crane = new THREE.Group();
+  crane.name = 'crane';
+  crane.rotation.y = yaw;
+  crane.userData.center = track.sample(s, 0);
+  const span = track.wallAt(track.indexAt(s)) + 2.2;
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat = steel) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    crane.add(m);
+    return m;
+  };
+  for (const side of [-1, 1]) {
+    for (const z of [-4, 4]) box(1.1, CRANE_H, 1.1, side * span, CRANE_H / 2, z);
+    box(1.4, 1.2, 9.4, side * span, 0.6, 0, dark); // wheel bogie
+    box(0.6, 0.6, 8, side * span, CRANE_H * 0.55, 0); // leg tie
+  }
+  for (const z of [-4, 4]) box(span * 2 + 3, 1.8, 1.4, 0, CRANE_H, z);
+  const trolley = box(3.4, 1.6, 9.6, 0, CRANE_H - 0.6, 0, dark);
+  trolley.name = 'trolley';
+  const cable = box(0.12, 1, 0.12, 0, CRANE_H / 2, 0, dark);
+  cable.name = 'cable';
+  cable.castShadow = false;
+  return crane;
+}
+
 export function makeEntityMesh(e: Entity, track: Track, ownerModel?: THREE.Object3D): THREE.Object3D {
   const g = new THREE.Group();
   const add = (o: THREE.Object3D) => { o.castShadow = true; g.add(o); return o; };
@@ -230,6 +263,7 @@ export function makeEntityMesh(e: Entity, track: Track, ownerModel?: THREE.Objec
       const warn = new THREE.Mesh(new THREE.RingGeometry(2.4, 3, 32), glow(0xf43f5e, 0.8));
       warn.rotation.x = -Math.PI / 2; warn.position.y = 0.1; warn.name = 'warn';
       g.add(warn);
+      g.add(portCrane(track, Number(e.data.s), yaw));
       break;
     }
     case 'tumbleweed': add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 1), new THREE.MeshStandardMaterial({ color: 0xb8904a, wireframe: true }))); break;
@@ -257,8 +291,18 @@ export function updateEntityMesh(o: THREE.Object3D, e: Entity, track: Track, tim
       o.position.set(e.pos.x, track.heightAt(Number(e.data.s)), e.pos.z);
       const box = o.getObjectByName('box')!;
       box.position.y = 1.3 + Number(e.data.y);
-      box.visible = st !== 0 || Number(e.data.timer) < 1.5;
       o.getObjectByName('warn')!.visible = st === 1 || (st === 0 && Number(e.data.timer) < 1.5);
+      // The gantry stands over the road centre while the container (and this group) moves to its lane: the trolley
+      // runs across to the container and the hoist cable reaches down to it.
+      const crane = o.getObjectByName('crane')!;
+      const c = crane.userData.center as THREE.Vector3;
+      crane.position.set(c.x - o.position.x, 0, c.z - o.position.z);
+      const lat = (o.position.x - c.x) * Math.cos(crane.rotation.y) - (o.position.z - c.z) * Math.sin(crane.rotation.y);
+      const trolley = crane.getObjectByName('trolley')!, cable = crane.getObjectByName('cable')!;
+      trolley.position.x += (lat - trolley.position.x) * 0.08;
+      const top = CRANE_H - 1.4, bottom = box.position.y + 1.3;
+      cable.position.set(trolley.position.x, (top + bottom) / 2, 0);
+      cable.scale.y = Math.max(0.1, top - bottom);
       return;
     }
     default:

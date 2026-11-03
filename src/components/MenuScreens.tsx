@@ -259,7 +259,7 @@ export const TitleScreen: React.FC<MenuProps> = ({ engine }) => {
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-3.5 bg-[#ff1e38] skew-x-[-18deg]" />
             <span className="font-mono-tech text-[11px] font-bold tracking-[0.36em] text-neutral-200 uppercase">
-              FIA WORLD SERIES MOTORSPORT
+              RASERZ STREET SERIES
             </span>
           </div>
           <h1 className="font-head font-black italic text-6xl sm:text-8xl tracking-tight text-white leading-none drop-shadow-[0_12px_36px_rgba(0,0,0,0.98)]">
@@ -2437,7 +2437,7 @@ export const CupsScreen: React.FC<MenuProps> = ({ engine }) => {
 
   return (
     <div className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 bg-black/80 pointer-events-auto">
-      <TopBar engine={engine} title="CONTINENTAL CUPS & WORLD SERIES" subtitle="FIA KNOCKOUT CHAMPIONSHIPS" />
+      <TopBar engine={engine} title="CONTINENTAL CUPS & WORLD SERIES" subtitle="KNOCKOUT CHAMPIONSHIPS" />
 
       <div className="my-auto max-w-5xl w-full mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
         {CONTINENT_KEYS.map((cont) => {
@@ -2474,7 +2474,7 @@ export const CupsScreen: React.FC<MenuProps> = ({ engine }) => {
         <div className="carbon-panel p-5 flex flex-col justify-between gap-4 border-t-2 border-t-[#ff1e38]">
           <div>
             <span className="font-mono-tech text-[10px] font-bold text-[#ff1e38] uppercase">
-              FIA GLOBAL CHAMPIONSHIP
+              GLOBAL CHAMPIONSHIP
             </span>
             <h3 className="font-head font-black text-3xl uppercase tracking-wider text-white mt-1">
               WORLD CUP

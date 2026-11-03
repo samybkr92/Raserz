@@ -26,7 +26,7 @@ export const STORY_ACTS: StoryAct[] = [
     cls: 250,
     chapters: [1, 7],
     accentHex: '#00e5ff',
-    synopsis: 'Prove your racecraft on neon-soaked city loops and mountain switchbacks to earn your FIA Street License and recruit your first factory crew.',
+    synopsis: 'Prove your racecraft on neon-soaked city loops and mountain switchbacks to earn your street licence and recruit your first factory crew.',
     rewardLabel: 'UNLOCKS 500 HP POWERTRAIN & 5 CREW PILOTS',
   },
   {

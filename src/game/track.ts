@@ -13,6 +13,8 @@ const JUMP_LEN = 22;
 const JUMP_DROP = 22;
 const JUMP_HEIGHT = 1.65;
 export const TARGET_LENGTH = 2120;
+/** Corner radius beyond the widest half-width: room for the run-off and barrier on the inside of a hairpin. */
+const MIN_CORNER_MARGIN = 7.5;
 
 interface Feature { at: number; amp: number; width: number }
 
@@ -76,11 +78,12 @@ export class Track {
     this.sectors = this.real ? this.real.sectors.map((s) => ({ at: s.at, name: s.name })) : def.sectors;
     let loop: THREE.Vector3[];
     if (this.real) {
-      // Keep 1:1 alignment with real OpenStreetMap street centerlines so roads never clip 3D city buildings
+      // Follow the real street centrelines; only corners tighter than the barriers get rounded off (a tighter one
+      // folds the inner kerb and barrier over themselves). The city drops any building the rounded road reaches.
       const control: [number, number][] = [];
       for (let i = 0; i < this.real.path.length; i += 2) control.push([this.real.path[i], this.real.path[i + 1]]);
       if (reverse) control.reverse();
-      loop = buildLoop(control, SAMPLES, 12.5);
+      loop = buildLoop(control, SAMPLES, Math.min(11.2, Math.max(...this.real.half)) + MIN_CORNER_MARGIN);
     } else {
       const features = trackFeatures(def.id);
       const shape = (R: number): [number, number][] => {
@@ -102,7 +105,7 @@ export class Track {
         if (reverse) control.reverse();
         return control;
       };
-      const minR = 9.8;
+      const minR = Math.max(def.halfWidth, ...def.sectors.map((s) => s.halfWidth ?? 0)) + MIN_CORNER_MARGIN;
       loop = buildLoop(shape(def.radius), SAMPLES, minR);
       // Scale to the calibrated 3-minute race target lap length (~2.12 km = ~60s/lap).
       const len0 = loop.reduce((n, p, i) => n + p.distanceTo(loop[(i + 1) % SAMPLES]), 0);

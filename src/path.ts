@@ -16,12 +16,13 @@ function radiusAt(p: THREE.Vector3[], i: number, k: number): number {
 export function buildLoop(control: [number, number][], samples: number, minRadius: number): THREE.Vector3[] {
   const curve = new THREE.CatmullRomCurve3(control.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
   let pts = curve.getSpacedPoints(samples).slice(0, samples);
-  // Locally relax only genuinely folded corners while keeping chicanes, 90-degree city intersections, and hairpins crisp.
-  for (let pass = 0; pass < 3; pass++) {
-    pts = relax(pts, minRadius);
-    const relaxed = new THREE.CatmullRomCurve3(pts.filter((_, i) => i % 2 === 0), true, 'centripetal');
+  // Relax, re-space, and repeat: re-spacing can tighten a corner again.
+  // Real street corners can need several rounds (tight S-bends); generated layouts settle in one or two.
+  for (let pass = 0; pass < 12; pass++) {
+    pts = relax(pts, minRadius * (1 + pass * 0.04));
+    const relaxed = new THREE.CatmullRomCurve3(pts.filter((_, i) => i % 3 === 0), true, 'centripetal');
     pts = relaxed.getSpacedPoints(samples).slice(0, samples);
-    if (minLoopRadius(pts) >= minRadius * 0.96) break;
+    if (minLoopRadius(pts) >= minRadius) break;
   }
   return pts;
 }
@@ -29,25 +30,25 @@ export function buildLoop(control: [number, number][], samples: number, minRadiu
 function relax(input: THREE.Vector3[], minRadius: number): THREE.Vector3[] {
   let pts = input;
   const n = pts.length;
-  const k = 4;
-  for (let iter = 0; iter < 48; iter++) {
+  const k = 6;
+  for (let iter = 0; iter < 400; iter++) {
     const tight: number[] = [];
     for (let i = 0; i < n; i++) if (radiusAt(pts, i, k) < minRadius) tight.push(i);
     if (tight.length === 0) break;
     const mark = new Uint8Array(n);
-    for (const i of tight) for (let d = -k; d <= k; d++) mark[(i + d + n) % n] = 1;
+    for (const i of tight) for (let d = -2 * k; d <= 2 * k; d++) mark[(i + d + n) % n] = 1;
     const next = pts.map((p) => p.clone());
     for (let i = 0; i < n; i++) {
       if (!mark[i]) continue;
       const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
-      next[i].lerp(new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), 0.36);
+      next[i].lerp(new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), 0.5);
     }
     pts = next;
   }
   return pts;
 }
 
-export function minLoopRadius(pts: THREE.Vector3[], k = 4): number {
+export function minLoopRadius(pts: THREE.Vector3[], k = 6): number {
   let r = Infinity;
   for (let i = 0; i < pts.length; i++) r = Math.min(r, radiusAt(pts, i, k));
   return r;

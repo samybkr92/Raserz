@@ -28,7 +28,8 @@ function setup(playerId = 'teko', others = ['rook', 'mila', 'ox']) {
     if (c < best) { best = c; s0 = s; }
   }
   const put = (k: Kart, s: number, lat: number) => { k.placeAt(t, s, lat); k.raceDist = s; k.vel.copy(k.forward).multiplyScalar(18); };
-  put(p, s0, -2); put(ahead, s0 + 28, -2); put(behind, s0 - 16, -2); put(side, s0, 3);
+  // The car behind is far enough back that dropped traps have armed (0.6 s) by the time it arrives.
+  put(p, s0, -2); put(ahead, s0 + 28, -2); put(behind, s0 - 22, -2); put(side, s0, 3);
   race.updateStandings();
   race.events = [];
   return { race, p, ahead, behind, side };
@@ -46,17 +47,16 @@ function drive(race: Race, k: Kart, extra: Partial<Controls> = {}): Controls {
 
 function run(race: Race, seconds: number, playerExtra: Partial<Controls> = {}): RaceEvent[] {
   const events: RaceEvent[] = [];
-  // Freeze AI drivers' own decisions: drive them with the lane keeper.
-  const ais = race.ais.splice(0);
+  // Freeze AI drivers' own decisions (no items or ultimates): drive them with the lane keeper.
+  const thinks = race.ais.map((ai) => ai.think);
+  for (const ai of race.ais) ai.think = () => drive(race, ai.kart);
   for (let t = 0; t < seconds; t += DT) {
     const extra = t === 0 ? playerExtra : {};
-    // Rivals: feed lane-keeping controls by temporarily acting as their input.
-    for (const k of race.karts) if (!k.isPlayer) { const c = drive(race, k); k.update(0, c, race.track, race.time); void c; }
     race.update(DT, drive(race, race.player, extra));
     events.push(...race.events);
     race.events = [];
   }
-  race.ais.push(...ais);
+  race.ais.forEach((ai, i) => { ai.think = thinks[i]; });
   return events;
 }
 
