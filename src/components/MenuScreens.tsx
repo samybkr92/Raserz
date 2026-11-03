@@ -879,6 +879,7 @@ export const RaceModalOverlay: React.FC<MenuProps> = ({ engine }) => {
           <span className="rz-eyebrow" style={{ textAlign: 'center' }}>Paused</span>
           <h2 className="rz-h1" style={{ textAlign: 'center', marginBottom: 14 }}>Race paused</h2>
           <Button kind="light" size="lg" block onClick={() => engine.resume()}>Resume</Button>
+          <Button block onClick={() => engine.enterPhoto()}>Photo mode</Button>
           <Button block onClick={() => engine.restartRace()}>Restart</Button>
           <Button block onClick={() => engine.quitRace(false)}>Quit to the paddock</Button>
         </div>

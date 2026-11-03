@@ -21,6 +21,7 @@ import { atmosphereFor } from '../data/atmosphere';
 import { CHAPTERS, chapterRaces, bossRamp, raceDifficulty, SAMY_FINALE_HP, ALGIERS_CHAPTER, STORY_ONLY_TRACKS, RIVAL_LINES, SAMY_LINES } from '../data/campaign';
 import { raceCoins, raceGold, type PowerClass, type CosmeticSlot } from '../data/economy';
 import { Rewind } from './rewind';
+import { PhotoMode } from './photoMode';
 import {
   loadProfile, saveProfile, newProfile, clearCampaignRace, award, unlockedSection, sectionCleared, carHP, newCarState, type Profile,
 } from '../core/profile';
@@ -146,6 +147,11 @@ export class GameEngine {
   race: Race | null = null;
   /** Rewind buffer for the current race (not online). */
   rewind: Rewind | null = null;
+  private photoMode: PhotoMode | null = null;
+  /** Photo mode (free camera round the frozen race), made on first use. */
+  get photo(): PhotoMode {
+    return (this.photoMode ??= new PhotoMode(this.stage.renderer.domElement));
+  }
   view: RaceView | null = null;
   ctx: Ctx = { kind: 'quick' };
   lastCfg: RaceConfig | null = null;
@@ -1036,7 +1042,21 @@ export class GameEngine {
     this.emitChange();
   }
 
+  enterPhoto(): void {
+    if (this.mode !== 'paused' || !this.race) return;
+    this.sfx('select');
+    this.photo.enter(this.race.player.heading);
+    this.emitChange();
+  }
+
+  exitPhoto(): void {
+    if (!this.photoMode?.active) return;
+    this.photo.exit();
+    this.emitChange();
+  }
+
   restartRace(): void {
+    this.exitPhoto();
     this.sfx('select');
     if (this.lastCfg && this.lastCtx.kind !== 'online') {
       void this.start(this.lastCfg, this.lastCtx, true);
@@ -1044,6 +1064,7 @@ export class GameEngine {
   }
 
   quitRace(advanceNext = false): void {
+    this.exitPhoto();
     this.sfx('select');
     const ctx = this.ctx;
     if (ctx.kind === 'online' && this.mode === 'paused') {
@@ -1252,6 +1273,11 @@ export class GameEngine {
     if (this.mode === 'race') {
       if (a === 'pause') this.pause();
       else if (a === 'camera') this.cycleCameraMode();
+      return;
+    }
+    if (this.mode === 'paused' && this.photoMode?.active) {
+      if (a === 'pause' || a === 'back') this.exitPhoto();
+      else if (a === 'confirm') this.photo.shot = true;
       return;
     }
     if (this.mode === 'paused') {
@@ -1602,7 +1628,12 @@ export class GameEngine {
       }
     }
 
+    if (this.photoMode?.active && this.race) this.photo.apply(this.stage.camera, this.race.player.pos, dt, this.input.rightStick);
     this.stage.render();
+    if (this.photoMode?.shot) {
+      this.photo.save(this.stage.renderer.domElement);
+      this.sfx('select');
+    }
 
     if (this.stage.isSoftwareGl) {
       this.stage.afterDraw(() => this.scheduleNextFrame());

@@ -213,3 +213,23 @@
 #hud .font-head, #intro-card .font-head { font-family: var(--rz-display); }
 .font-hudnum { font-family: var(--rz-display); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
 #hud .text-\[9px\], #hud .text-\[10px\] { letter-spacing: 0.16em; }
+
+/* Photo mode controls strip */
+.rz-photo-bar {
+  position: fixed;
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 10px 8px 14px;
+  white-space: nowrap;
+  background: #0b0b0d;
+  border-left: 3px solid #e10600;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  z-index: 40;
+  max-width: calc(100vw - 32px);
+  flex-wrap: wrap;
+}

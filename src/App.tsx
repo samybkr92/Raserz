@@ -127,13 +127,24 @@ export function App() {
       )}
 
       {/* Active Race Telemetry HUD */}
-      {engine && (engine.mode === 'race' || engine.mode === 'paused' || engine.mode === 'results') && (
+      {engine && !engine.photo.active && (engine.mode === 'race' || engine.mode === 'paused' || engine.mode === 'results') && (
         <RaceHud engine={engine} />
       )}
 
       {/* Pause & Post-Race Classification Modals */}
-      {engine && (engine.mode === 'paused' || engine.mode === 'results') && (
+      {engine && !engine.photo.active && (engine.mode === 'paused' || engine.mode === 'results') && (
         <RaceModalOverlay engine={engine} />
+      )}
+
+      {/* Photo mode: only the controls strip, hidden from the saved picture (it is not part of the canvas). */}
+      {engine && engine.photo.active && (
+        <div className="rz-photo-bar">
+          <span className="rz-eyebrow">Photo mode</span>
+          <span>Drag or arrows to orbit</span>
+          <span>Wheel or Q / E to zoom</span>
+          <button type="button" className="rz-btn light sm" onClick={() => { engine.photo.shot = true; }}>Save picture</button>
+          <button type="button" className="rz-btn sm" onClick={() => engine.exitPhoto()}>Back</button>
+        </div>
       )}
     </div>
   );

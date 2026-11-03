@@ -37,6 +37,7 @@ Install on a device: Safari → Share → Add to Home Screen · Chrome → ⋮ �
 | Rewind (hold, 3 per race) | Backspace | View / Share | — |
 | Camera | C | R3 | — |
 | Pause / Back | Esc | Start / B | ❚❚ |
+| Photo mode | Pause → Photo mode, then drag / arrows, wheel / Q E, Enter saves | Right stick, A saves | — |
 
 Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
 
