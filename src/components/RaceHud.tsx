@@ -130,12 +130,20 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           return dd > 5 && dd < 55;
         });
 
+        // Deep standing water on the player's side of the road (rainy tracks).
+        const water = t.puddles.find((w) => {
+          const dd = t.deltaS(p.hit.s, w.s);
+          return w.deep > 0.75 && dd > 12 && dd < 60 && Math.abs(w.lat - p.hit.lateral) < w.w / 2 + 1.2;
+        });
+
         let paceHtml = '';
         const absC = Math.abs(maxC);
         const dirLabel = maxC > 0 ? 'RIGHT' : 'LEFT';
         const arrow = maxC > 0 ? '>>' : '<<';
         if (jumpAhead !== undefined) {
           paceHtml = `<div class="inline-flex items-center gap-2 px-3 py-1 bg-black/95 border border-white/40 text-white font-hudnum text-xs font-extrabold tracking-[0.18em] uppercase shadow-lg"><span>^^ CREST JUMP</span><span class="text-white/80">${Math.round(t.deltaS(p.hit.s, jumpAhead))}M</span></div>`;
+        } else if (water) {
+          paceHtml = `<div class="inline-flex items-center gap-2 px-3 py-1 bg-black/95 border border-white/40 text-white font-hudnum text-xs font-extrabold tracking-[0.18em] uppercase shadow-lg"><span>~~ STANDING WATER ${water.lat > p.hit.lateral ? 'RIGHT' : 'LEFT'}</span><span class="text-white/80">${Math.round(t.deltaS(p.hit.s, water.s))}M</span></div>`;
         } else if (signChanges >= 1 && absC > 0.015) {
           paceHtml = `<div class="inline-flex items-center gap-2 px-3 py-1 bg-black/95 border border-white/40 text-white font-hudnum text-xs font-extrabold tracking-[0.18em] uppercase shadow-lg"><span>&lt;&gt; CHICANE ${dirLabel}</span><span class="text-white/80">${peakDist}M</span></div>`;
         } else if (absC > 0.032) {
