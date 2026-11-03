@@ -639,7 +639,7 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
   type Buf = { pos: number[]; uv: number[]; col: number[] };
   const roofs: Buf = { pos: [], uv: [], col: [] };
   // Facades: one shader draws every architectural style (src/gfx/facade.ts); the city's buildings each get theirs.
-  const facMat = makeFacadeMaterial({ night: lit > 0 ? Math.min(1, lit) : 0 });
+  const facMat = makeFacadeMaterial({ night: lit > 0 ? Math.min(1, lit) : 0, litShare: atmo.storm ? 0.3 : 1 });
   const fac = { pos: [] as number[], col: [] as number[], fuv: [] as number[], fac: [] as number[], top: [] as number[] };
   const domes: THREE.Matrix4[] = [], domeCol: THREE.Color[] = [], minarets: THREE.Matrix4[] = [];
   const tmp = new THREE.Color();
@@ -927,9 +927,10 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       }
     });
     group.add(o);
-    const spin: THREE.Object3D[] = [];
-    o.traverse((c) => { if (c.userData.spin) spin.push(c); });
+    const spin: THREE.Object3D[] = [], spinY: THREE.Object3D[] = [];
+    o.traverse((c) => { if (c.userData.spin) spin.push(c); if (c.userData.spinY) spinY.push(c); });
     if (spin.length) tick.push((_, t) => { for (const s of spin) s.rotation.z = t * s.userData.spin; });
+    if (spinY.length) tick.push((_, t) => { for (const s of spinY) s.rotation.y = t * s.userData.spinY; });
   }
   const port = marks.find((m) => m.name === 'port-cranes');
   if (port) {

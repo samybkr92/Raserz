@@ -189,6 +189,8 @@ export class GameEngine {
   constructor(canvas: HTMLCanvasElement, touchRoot: HTMLElement) {
     const q = this.profile.settings.quality;
     this.stage = new Stage(canvas, q === 'auto' ? autoQuality() : q);
+    // Storm tracks: thunder rolls in after each lightning strike (only while racing).
+    this.stage.onThunder = (power, delay) => { if (this.mode === 'race') this.audio.thunder(power, delay); };
     this.input = new Input(touchRoot);
     this.audio.setMuted(this.profile.settings.muted);
     this.section = unlockedSection(this.profile);

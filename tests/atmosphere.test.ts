@@ -7,7 +7,7 @@ const SPEC: Record<string, string> = {
   algiers: 'sunset', marrakech: 'sunset', riyadh: 'night', dubai: 'midday', pharaohs: 'sunset', cape: 'golden', simien: 'sunrise',
   tokyo: 'night', shanghai: 'night', steppe: 'afternoon', outback: 'midday', autobahn: 'dusk', london: 'night', riviera: 'sunset',
   colosseum: 'midday', santorini: 'golden', 'costa-brava': 'sunset', rocky: 'snowday', fiesta: 'night',
-  rio: 'midday', jungle: 'morning', bejaia: 'afternoon', 'new-york': 'night', monaco: 'golden', bergen: 'morning', istanbul: 'sunset',
+  rio: 'midday', jungle: 'morning', bejaia: 'night', 'new-york': 'night', monaco: 'golden', bergen: 'morning', istanbul: 'sunset',
   mumbai: 'golden', seoul: 'dusk', singapore: 'night', 'buenos-aires': 'afternoon', queenstown: 'morning',
 };
 

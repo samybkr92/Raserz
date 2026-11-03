@@ -127,7 +127,7 @@ export class Stage {
     this.sun.shadow.radius = 1.8;
 
     this.rimLight.position.set(-40, 35, -50);
-    this.scene.add(this.sun, this.sun.target, this.hemi, this.rimLight, this.rimLight.target);
+    this.scene.add(this.sun, this.sun.target, this.hemi, this.rimLight, this.rimLight.target, this.flashLight, this.flashLight.target);
 
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -145,11 +145,12 @@ export class Stage {
         mid: { value: new THREE.Color() },
         cloudLit: { value: new THREE.Color(0xfff4ea) },
         cloudShade: { value: new THREE.Color(0x7c8aa6) },
+        flash: { value: 0 },
       },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `
         uniform vec3 top, horizon, sunColor, sunDir, mid, cloudLit, cloudShade;
-        uniform float night, time, cloudsOn, painted;
+        uniform float night, time, cloudsOn, painted, flash;
         varying vec3 vDir;
 
         float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
@@ -229,6 +230,8 @@ export class Stage {
             c += vec3(0.92, 0.96, 1.0) * (st1 * twinkle + st2) * skyVis * 1.15;
           }
 
+          // Lightning: the storm deck lit from inside.
+          c += vec3(0.55, 0.62, 0.82) * flash * smoothstep(-0.05, 0.35, d.y) * (0.45 + 0.55 * n2(d.xz / (d.y + 0.2) * 2.0 + time * 0.01));
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
@@ -391,9 +394,16 @@ export class Stage {
     this.sun.intensity = !a ? Math.min(p.sunIntensity, 3.0) * 1.12 : Math.min(p.sunIntensity, 2.2) * 0.85;
     this.hemi.color.setHex(p.ambient);
     this.hemi.groundColor.setHex(p.night ? 0x1e293b : p.ground);
-    this.hemi.intensity = !a ? (p.hemi ?? 1.35) : p.night ? 1.15 : 0.48;
+    this.hemi.intensity = !a ? (p.hemi ?? 1.35) : (p.night ? 1.15 : 0.48) * (a.storm ? 0.45 : 1);
+    this.hemiBase = this.hemi.intensity;
+    this.storm = !!a?.storm;
+    this.stormT = 3;
+    this.flashes = [];
+    this.skyMat.uniforms.flash.value = 0;
+    this.flashLight.intensity = 0;
+    if (this.bolt) this.bolt.visible = false;
     this.rimLight.color.setHex(p.night ? 0x38bdf8 : 0xe0f2fe);
-    this.rimLight.intensity = !a ? 1.25 : p.night ? 0.85 : 0.52;
+    this.rimLight.intensity = !a ? 1.25 : (p.night ? 0.85 : 0.52) * (a.storm ? 0.35 : 1);
     this.baseExposure = !a ? (p.exposure ?? 1.08) : p.night ? 1.12 : 0.92;
     this.renderer.toneMappingExposure = this.baseExposure * preset.exposureMul;
 
@@ -726,6 +736,7 @@ export class Stage {
     this.skyMat.uniforms.time.value += dt;
     this.weather.update(dt, this.camera.position);
     this.post?.tick(dt);
+    this.updateStorm(dt);
   }
 
   private updateFlare(): void {
@@ -757,6 +768,72 @@ export class Stage {
 
   mirror: WetMirror | null = null;
   probe: CarProbe | null = null;
+
+  // ---------- thunderstorm (Bejaia): lightning flashes, a bolt in the sky, thunder after ----------
+  private storm = false;
+  private stormT = 4;
+  private flashes: { at: number; dur: number; amp: number }[] = [];
+  private flashClock = 0;
+  private hemiBase = 1;
+  private readonly flashLight = new THREE.DirectionalLight(0xcfe0ff, 0);
+  private bolt: THREE.Mesh | null = null;
+  /** Called with (power, delay seconds) when lightning strikes, for the thunder. */
+  onThunder: ((power: number, delay: number) => void) | null = null;
+
+  private updateStorm(dt: number): void {
+    if (!this.storm) return;
+    this.stormT -= dt;
+    if (this.stormT <= 0) {
+      this.stormT = 5 + Math.random() * 9;
+      this.flashClock = 0;
+      const n = 1 + Math.floor(Math.random() * 3);
+      this.flashes = [];
+      let at = 0;
+      for (let i = 0; i < n; i++) { this.flashes.push({ at, dur: 0.05 + Math.random() * 0.08, amp: i === 0 ? 1 : 0.5 + Math.random() * 0.5 }); at += 0.08 + Math.random() * 0.16; }
+      const power = 0.6 + Math.random() * 0.4;
+      this.onThunder?.(power, 0.5 + Math.random() * 1.6);
+      // A bolt somewhere ahead in the sky, and the light coming from it.
+      const yaw = this.camYaw + (Math.random() - 0.5) * 1.6, dist = 500 + Math.random() * 500;
+      this.boltMesh().position.set(this.camera.position.x + Math.sin(yaw) * dist, 0, this.camera.position.z + Math.cos(yaw) * dist);
+      this.bolt!.rotation.y = Math.random() * Math.PI;
+      this.flashLight.position.set(Math.sin(yaw) * 200, 300, Math.cos(yaw) * 200).add(this.camera.position);
+      this.flashLight.target.position.copy(this.camera.position);
+    }
+    this.flashClock += dt;
+    let f = 0;
+    for (const fl of this.flashes) {
+      const u = (this.flashClock - fl.at) / fl.dur;
+      if (u >= 0 && u <= 1) f = Math.max(f, fl.amp * (1 - u) * (1 - u));
+    }
+    this.skyMat.uniforms.flash.value = f * 2.2;
+    this.hemi.intensity = this.hemiBase + f * 3.2;
+    this.flashLight.intensity = f * 7;
+    if (this.bolt) this.bolt.visible = f > 0.15;
+  }
+
+  /** A forked lightning bolt: a jagged glowing ribbon from the cloud base down towards the hills. */
+  private boltMesh(): THREE.Mesh {
+    if (this.bolt) { this.scene.remove(this.bolt); this.bolt.geometry.dispose(); }
+    const pos: number[] = [];
+    const branch = (x: number, y: number, z: number, len: number, w: number, depth: number) => {
+      let px = x, py = y, pz = z;
+      const steps = 14;
+      for (let i = 0; i < steps && py > 0; i++) {
+        const nx = px + (Math.random() - 0.5) * len * 0.35, ny = py - len / steps * (0.8 + Math.random() * 0.6), nz = pz + (Math.random() - 0.5) * len * 0.12;
+        pos.push(px - w, py, pz, px + w, py, pz, nx + w, ny, nz, px - w, py, pz, nx + w, ny, nz, nx - w, ny, nz);
+        if (depth < 2 && Math.random() < 0.22) branch(nx, ny, nz, len * 0.45, w * 0.6, depth + 1);
+        px = nx; py = ny; pz = nz;
+      }
+    };
+    branch(0, 520, 0, 480, 2.2, 0);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    this.bolt = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xdfe8ff).multiplyScalar(12), side: THREE.DoubleSide, fog: false, toneMapped: true }));
+    this.bolt.frustumCulled = false;
+    this.bolt.visible = false;
+    this.scene.add(this.bolt);
+    return this.bolt;
+  }
 
   render(): void {
     const now = performance.now();

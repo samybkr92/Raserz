@@ -57,6 +57,39 @@ export class Audio {
     this.screech.gain.setTargetAtTime(on && drifting ? 0.05 : 0, t, 0.05);
   }
 
+  private rumble: AudioBuffer | null = null;
+
+  /** Thunder: a sharp crack that rolls into a long low rumble (brown noise through a closing low-pass). */
+  thunder(power = 1, delay = 0): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (!this.rumble) {
+      const n = Math.round(ctx.sampleRate * 4);
+      this.rumble = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = this.rumble.getChannelData(0);
+      let b = 0;
+      for (let i = 0; i < n; i++) { b = (b + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = b * 3.5; }
+    }
+    const t = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this.rumble;
+    src.playbackRate.value = 0.8 + Math.random() * 0.35;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2400, t);
+    lp.frequency.exponentialRampToValueAtTime(110, t + 2.8);
+    const g = ctx.createGain();
+    const v = 0.55 * power;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(v * 0.45, t + 0.4);
+    g.gain.linearRampToValueAtTime(v * 0.6, t + 0.9);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 3.8);
+    src.connect(lp).connect(g).connect(this.master);
+    src.start(t);
+    src.stop(t + 4);
+  }
+
   blip(freq: number, dur = 0.12, type: OscillatorType = 'square', vol = 0.25, slide = 0, delay = 0): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + delay;

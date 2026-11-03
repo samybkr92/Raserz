@@ -35,6 +35,11 @@ export interface Atmosphere {
   procSky?: boolean;
   /** Sun azimuth (radians) for painted skies. */
   sunAz?: number;
+  /** Thunderstorm: lightning lights the clouds and the scene, thunder follows; low cloud keeps the fog close and
+   *  the ambient light dim. */
+  storm?: boolean;
+  /** Fog colour override (else the time of day's). */
+  fog?: number;
   /** Optional sky tint overrides for the procedural sky (night horizon glow etc.). */
   skyTop?: number;
   skyHorizon?: number;
@@ -158,10 +163,10 @@ export const ATMOS: Record<string, Atmosphere> = {
   },
   // Story finale: a storm breaking over the Gulf of Bejaia, sun rays through the clouds, soaked road.
   bejaia: {
-    time: 'afternoon', sky: 'overcast', wet: 0.95, weather: ['rain', 'spray', 'mist'], lights: ['lamps'], neon: [0xffe6c0, 0xfff4e0], fogFar: 1400, godRays: true,
-    procSky: true, skyTop: 0x2e3440, skyMid: 0x6c7684, skyHorizon: 0xd0d4d8,
-    vibe: 'Bejaia Grand Prix: the final test. Storm clouds over Yemma Gouraya, sun breaking through, Cap Carbon lighthouse on the point.',
-    road: 'Rain-soaked asphalt mirroring the broken sky.', grade: G(0.95, 1.2, -0.05, 0.3, 0.45),
+    time: 'night', sky: 'streetnight', wet: 1, weather: ['rain', 'spray', 'mist'], lights: ['lamps'], neon: [0xffd8a8, 0xbfd8ff], fogFar: 950, storm: true, fog: 0x141a22,
+    procSky: true, skyTop: 0x05070c, skyMid: 0x141a24, skyHorizon: 0x2a3240,
+    vibe: 'Bejaia, the final test: a night storm off the sea, lightning over Yemma Gouraya, the Cap Carbon beam sweeping the rain, the old town shuttered tight.',
+    road: 'Storm-flooded asphalt, every lightning strike mirrored in it.', grade: G(0.82, 1.22, -0.12, 0.45, 0.55),
   },
   'new-york': {
     time: 'night', sky: 'citynight', wet: 1, weather: ['rain'], lights: ['neon', 'lamps'], neon: [0xff2a8a, 0x2ab4ff, 0xffd84a, 0xff4a3a], fogFar: 900,
@@ -238,7 +243,7 @@ export const atmosphereFor = (id: string): Atmosphere => {
   let v = VISTA.get(id);
   if (!v) {
     const pt = PAINT[a.time];
-    v = { ...a, fogFar: Math.max(a.fogFar * 3.6, 4200), procSky: true, skyTop: a.skyTop ?? pt.top, skyMid: a.skyMid ?? pt.mid, skyHorizon: a.skyHorizon ?? pt.horizon };
+    v = { ...a, fogFar: a.storm ? a.fogFar : Math.max(a.fogFar * 3.6, 4200), procSky: true, skyTop: a.skyTop ?? pt.top, skyMid: a.skyMid ?? pt.mid, skyHorizon: a.skyHorizon ?? pt.horizon };
     VISTA.set(id, v);
   }
   return v;
@@ -252,11 +257,11 @@ export function applyAtmosphere(id: string, p: Palette): void {
   const t = TIME[a.time];
   p.skyTop = a.skyTop ?? t.skyTop;
   p.skyHorizon = a.skyHorizon ?? t.skyHorizon;
-  p.fog = t.fog;
+  p.fog = a.fog ?? t.fog;
   p.sun = t.sun;
-  p.sunIntensity = t.sunIntensity;
-  p.ambient = t.ambient;
-  p.hemi = t.hemi;
+  p.sunIntensity = t.sunIntensity * (a.storm ? 0.4 : 1);
+  p.ambient = a.storm ? 0x3a4660 : t.ambient;
+  p.hemi = t.hemi * (a.storm ? 0.45 : 1);
   p.exposure = t.exposure;
   p.night = !!t.night;
   p.rain = a.weather.includes('rain');

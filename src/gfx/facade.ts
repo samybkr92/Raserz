@@ -73,8 +73,10 @@ function wallTextures(): { diff: THREE.Texture; nor: THREE.Texture; rough: THREE
 }
 
 export interface FacadeOptions {
-  /** 0 day … 1 night: share of lit rooms and shop glow. */
+  /** 0 day … 1 night: how bright lit rooms and shop signs are. */
   night: number;
+  /** Share of windows with the light on at night (1 = the city's usual; a shuttered storm town is far lower). */
+  litShare?: number;
 }
 
 /** One material draws every facade style; per-building variety comes from the vertex attributes. */
@@ -86,6 +88,7 @@ export function makeFacadeMaterial(o: FacadeOptions): THREE.MeshStandardMaterial
     shader.uniforms.tWallNor = { value: tex.nor };
     shader.uniforms.tWallRough = { value: tex.rough };
     shader.uniforms.uNight = { value: o.night };
+    shader.uniforms.uLitShare = { value: o.litShare ?? 1 };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec2 aFacUv;
@@ -103,7 +106,7 @@ export function makeFacadeMaterial(o: FacadeOptions): THREE.MeshStandardMaterial
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D tWallDiff, tWallNor, tWallRough;
-        uniform float uNight;
+        uniform float uNight, uLitShare;
         varying vec2 vFacUv;
         varying vec4 vFac;
         varying float vTop;
@@ -277,7 +280,7 @@ export function makeFacadeMaterial(o: FacadeOptions): THREE.MeshStandardMaterial
             // Blinds and curtains drawn part-way on some windows.
             float blind = step(0.55, fHash(cellId + 4.0)) * step(1.0 - fHash(cellId + 6.0) * 0.6, wp.y / max(wsize.y, 0.01));
             inside = mix(inside, vec3(0.72, 0.7, 0.66), blind * (curtain ? 0.0 : 1.0));
-            float litRoom = step(1.0 - (gf ? 0.85 : curtain ? 0.55 : 0.4), fHash(cellId + 11.0 + seed));
+            float litRoom = step(1.0 - (gf ? 0.85 : curtain ? 0.55 : 0.4) * uLitShare, fHash(cellId + 11.0 + seed));
             vec3 lamp = mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.92, 1.0), curtain ? 0.7 : fHash(cellId + 13.0) * 0.4);
             vec3 seen = inside * (0.06 + 0.9 * uNight * litRoom * lightK) * (curtain ? lamp : mix(vec3(1.0), lamp, uNight));
             fEmit += seen * glass;

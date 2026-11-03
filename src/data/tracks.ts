@@ -235,8 +235,8 @@ export const TRACKS: TrackDef[] = [
     radius: 290, lobes: [[3, 0.2, 0.7], [2, 0.1, 2.0]], hills: { amp: 14, count: 2, phase: 0.6 }, jumps: [], halfWidth: 9, surface: 'wet',
     sectors: [{ at: 0, name: 'Port of Bejaia' }, { at: 0.5, name: 'Gouraya Cliffs' }],
     scenery: 'mediterranean', landmarks: ['lighthouse', 'port-cranes'], water: true,
-    palette: P({ skyTop: 0x3a4250, skyHorizon: 0xc8ccd0, fog: 0x9aa2ac, sun: 0xfff2dc, sunIntensity: 2.4, ground: 0x6f8a4a, ground2: 0x8a8a7a,
-      shoulder: 0x9a968a, road: 0x3a3e46, line: 0xffffff, curbA: 0xd21f2b, curbB: 0xffffff, wall: 0xe8e8e4, water: 0x2a5f80, ambient: 0xb8c4d4 }),
+    palette: P({ skyTop: 0x05070c, skyHorizon: 0x2a3240, fog: 0x1a2028, sun: 0x9fb0d0, sunIntensity: 0.9, ground: 0x2c3628, ground2: 0x3a3e38,
+      shoulder: 0x4a4e52, road: 0x2a2e34, line: 0xe8eaee, curbA: 0xb81c26, curbB: 0xd8dadc, wall: 0x3a3e44, water: 0x0e1a24, ambient: 0x4a5878, night: true }),
   },
   {
     id: 'new-york', name: 'New York Grand Prix', country: 'USA', flag: 'US', continent: 'americas', city: 'New York',

@@ -722,7 +722,39 @@ function capLighthouse(): THREE.Group {
   g.add(mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.6, 12), mat(0x2a2c30, { metal: 0.6, rough: 0.4 }), 0, 20.3, 0));
   g.add(mesh(new THREE.CylinderGeometry(1.9, 1.9, 2.8, 12), mat(0xfff6dc, { emissive: 0xfff2c8, ei: 3.5 }), 0, 22, 0));
   g.add(mesh(new THREE.ConeGeometry(2.3, 2.2, 12), mat(0x2a2c30, { metal: 0.6, rough: 0.4 }), 0, 24.5, 0));
+  // The light: two opposed beams sweeping the storm, fading with distance (cityView spins `spinY` groups).
+  const beam = new THREE.Group();
+  beam.position.y = 22;
+  beam.userData.spinY = 0.7;
+  const fadeTex = beamTexture();
+  for (const dir of [1, -1]) {
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 26, 700, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfff0d0, map: fadeTex, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    cone.rotation.z = (dir * Math.PI) / 2;
+    cone.position.x = dir * 351;
+    cone.rotation.y = 0;
+    beam.add(cone);
+  }
+  g.add(beam);
   return g;
+}
+
+let beamTex: THREE.CanvasTexture | null = null;
+/** Brightest at the lamp, gone by the far end; soft at the edges of the cone. */
+function beamTexture(): THREE.CanvasTexture {
+  if (beamTex) return beamTex;
+  const c = document.createElement('canvas');
+  c.width = 32; c.height = 256;
+  const x = c.getContext('2d')!;
+  const gr = x.createLinearGradient(0, 0, 0, 256);
+  // Canvas top = the cone's narrow end at the lamp (texture v = 1).
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.4, 'rgba(255,255,255,0.35)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 32, 256);
+  beamTex = new THREE.CanvasTexture(c);
+  return beamTex;
 }
 
 /** Oriental Pearl Tower: three inclined legs and three columns carrying the two great spheres, the small pod and the
