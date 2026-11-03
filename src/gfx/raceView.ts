@@ -121,7 +121,7 @@ export class RaceView {
       const k = v.kart;
       const ground = race.track.heightAt(k.hit.s);
       const camD = k.isPlayer ? 99 : k.pos.distanceTo(this.camera);
-      v.update(dt, ground, THREE.MathUtils.clamp((camD - 2.8) / 2.2, 0, 1));
+      v.update(dt, ground, THREE.MathUtils.clamp((camD - 1.9) / 1.4, 0, 1));
       if (k.eliminated) continue;
       // Tyre effects.
       const back = k.pos.clone().addScaledVector(k.forward, -1.4);
