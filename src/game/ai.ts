@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { podById } from '../data/powerups';
 import type { Kart, Controls } from './kart';
 import type { Race } from './race';
+import { shadowAt, type ShadowLine } from './shadow';
 
 const ATTACK_ULTS = new Set(['quantum-shrink', 'tectonic-slam', 'bass-drop', 'plunder-aura', 'tesla-tether', 'zero-g', 'solar-flare', 'echo-blast']);
 const SPEED_ULTS = new Set(['airtime-surge', 'hyper-draft', 'spectral-chain', 'wind-cutter', 'hydro-surge']);
@@ -18,6 +19,8 @@ export class AIDriver {
   private stuck = 0;
   private reverse = 0;
   private driftHold = 0;
+  /** Set in quick races for the rival that drives the player's own learnt line. */
+  shadow: ShadowLine | null = null;
   private readonly tmp = new THREE.Vector3();
 
   constructor(kart: Kart, race: Race, seed: number) {
@@ -45,7 +48,7 @@ export class AIDriver {
     const s = k.hit.s + look;
     const idx = t.indexAt(s);
     const personalLane = ((this.seed % 5) - 2) * 0.85 + Math.sin(this.seed * 1.7 + race.time * 0.18) * 0.75;
-    let lane = t.line[idx] + personalLane;
+    let lane = this.shadow ? shadowAt(this.shadow.lane, t, s) : t.line[idx] + personalLane;
     // Active overtaking: pull out of the car ahead's wake to pass cleanly instead of ramming
     const carAhead = race.ahead(k, 18);
     if (carAhead) {
@@ -78,7 +81,9 @@ export class AIDriver {
     c.steer = THREE.MathUtils.clamp(-d * 2.9, -1, 1);
 
     // Corner speed: brake for technical chicanes & hairpins; stay on throttle through sweepers.
-    const safe = t.safeSpeed[t.indexAt(k.hit.s + 6)] * (k.isPlayer ? 1 : Number(k.data.band ?? 1)) * 1.1;
+    const band = k.isPlayer ? 1 : Number(k.data.band ?? 1);
+    // The shadow brakes where you brake: your own speed through each part of the lap is its limit.
+    const safe = this.shadow ? shadowAt(this.shadow.speed, t, k.hit.s + 6) * 1.05 * band : t.safeSpeed[t.indexAt(k.hit.s + 6)] * band * 1.1;
     if (k.speed > safe + 5.5) c.throttle = -0.35;
     else if (k.speed > safe + 1.8) c.throttle = 0.55;
 

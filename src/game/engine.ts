@@ -22,6 +22,7 @@ import { CHAPTERS, chapterRaces, bossRamp, raceDifficulty, SAMY_FINALE_HP, ALGIE
 import { raceCoins, raceGold, type PowerClass, type CosmeticSlot } from '../data/economy';
 import { Rewind } from './rewind';
 import { PhotoMode } from './photoMode';
+import { ShadowRecorder, loadShadow } from './shadow';
 import {
   loadProfile, saveProfile, newProfile, clearCampaignRace, award, unlockedSection, sectionCleared, carHP, newCarState, type Profile,
 } from '../core/profile';
@@ -148,6 +149,8 @@ export class GameEngine {
   /** Rewind buffer for the current race (not online). */
   rewind: Rewind | null = null;
   private photoMode: PhotoMode | null = null;
+  /** Learns the player's line on this track for the shadow rival. */
+  private shadowRec: ShadowRecorder | null = null;
   /** Photo mode (free camera round the frozen race), made on first use. */
   get photo(): PhotoMode {
     return (this.photoMode ??= new PhotoMode(this.stage.renderer.domElement));
@@ -968,6 +971,14 @@ export class GameEngine {
 
     this.race = race;
     this.rewind = this.ctx.kind === 'online' ? null : new Rewind(race);
+    this.shadowRec = this.ctx.kind === 'online' ? null : new ShadowRecorder(race);
+    // Quick races: the last rival on the grid drives the line you drove here before.
+    const learnt = this.ctx.kind === 'quick' ? loadShadow(race.track) : null;
+    const shadowAi = race.ais[race.ais.length - 1];
+    if (learnt && shadowAi) {
+      shadowAi.shadow = learnt;
+      shadowAi.kart.setup.shadow = true;
+    }
     this.view = view;
     this.stage.mirror = view.mirror;
     this.stage.probe = view.probe;
@@ -1246,7 +1257,7 @@ export class GameEngine {
       bestLap: res.bestLap,
       entries: res.entries.map((e, i) => ({
         rank: i + 1,
-        name: e.kart.setup.tag ?? e.name,
+        name: e.kart.setup.tag ?? (e.kart.setup.shadow ? 'Shadow' : e.name),
         colorHex: hexc(e.kart.driver.colors.paint),
         isPlayer: e.isPlayer,
         isOnline: !!e.kart.setup.tag,
@@ -1550,6 +1561,8 @@ export class GameEngine {
             race.update(sub, i === 0 ? c : { ...c, item: false, ult: false, nitro: false });
           }
           rw?.record(dt);
+          this.shadowRec?.record();
+          if (race.player.finished) this.shadowRec?.save();
         }
         document.body.classList.toggle('rewinding', !!rw?.active);
         if (rw) document.body.dataset.rewinds = String(rw.left);

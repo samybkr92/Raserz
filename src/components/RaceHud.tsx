@@ -163,7 +163,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           let html = '';
           for (const k of topList) {
             const hex = '#' + k.driver.colors.paint.toString(16).padStart(6, '0');
-            const label = (k.setup.tag ?? k.driver.name).slice(0, 10);
+            const label = (k.setup.tag ?? (k.setup.shadow ? 'Shadow' : k.driver.name)).slice(0, 10);
             const isMe = k.isPlayer;
             const gapM = Math.max(0, leaderDist - k.raceDist);
             const gapSec = (gapM / 28).toFixed(1);

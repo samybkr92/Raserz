@@ -31,6 +31,8 @@ export interface KartSetup {
   remote?: boolean;
   /** Display name for online players. */
   tag?: string;
+  /** Quick races: this rival drives the player's learnt line (shown as SHADOW). */
+  shadow?: boolean;
 }
 
 /** Named status effects with remaining time and a strength value. */

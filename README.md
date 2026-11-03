@@ -22,6 +22,9 @@ resolution scale, draw calls and triangles.
 Driving line: Settings → Off / Braking zones / Full line. Chevrons on the racing line turn red where you need to
 lift or brake. Rainy tracks have standing water: deep puddles cut grip at speed, so read the road.
 
+Shadow rival: every track you finish teaches Raserz your line. In quick races one rival, shown as Shadow,
+drives it back at you.
+
 Install on a device: Safari → Share → Add to Home Screen · Chrome → ⋮ → Install app.
 
 ## Controls
