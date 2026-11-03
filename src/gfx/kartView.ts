@@ -441,6 +441,30 @@ export class KartView {
     }
   }
 
+  /** Reflect a live environment (the ultra reflection probe) in every surface of this car: its own copies of shared
+   * materials, so other cars of the same model keep the sky reflection. */
+  useEnvMap(tex: THREE.Texture): void {
+    const own = new Map<THREE.Material, THREE.Material>();
+    const live = new Set<THREE.Material | null>([this.rotorMat, this.brakeMat, this.flameOuter ?? null]);
+    const swap = (mat: THREE.Material): THREE.Material => {
+      const m = mat as THREE.MeshStandardMaterial;
+      if (!m.isMeshStandardMaterial) return mat;
+      let c = own.get(mat) as THREE.MeshStandardMaterial | undefined;
+      if (!c) {
+        c = this.bodyMats.includes(m as THREE.MeshPhysicalMaterial) || live.has(m) ? m : m.clone();
+        if (c !== m) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; }
+        c.envMap = tex;
+        c.needsUpdate = true;
+        own.set(mat, c);
+      }
+      return c;
+    };
+    this.body.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+    });
+  }
+
   /** Fading only the paint would show the cabin through the body: the whole car dissolves together instead. */
   private makeFadeable(): void {
     const own = new Map<THREE.Material, THREE.Material>();

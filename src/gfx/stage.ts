@@ -1,15 +1,13 @@
 // Renderer, post-processing, volumetric sky/environment lighting, weather and dynamic motorsport camera.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { PostStack, type PostOptions } from './post';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Palette, SkyKey } from '../data/tracks';
 import { TIME, PAINT, type Atmosphere } from '../data/atmosphere';
 import { loadSky, sunDirection, horizonColor } from './pbr';
 import { WeatherFx } from './weather';
 import type { WetMirror } from './wetMirror';
+import type { CarProbe } from './carProbe';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 export type CamMode = 'chase' | 'close' | 'hood';
@@ -21,12 +19,23 @@ export function autoQuality(): Quality {
   return 'ultra';
 }
 
-const PRESETS: Record<Quality, { pr: number; shadow: number; bloom: boolean; ao: boolean; fxaa: boolean; density: number; exposureMul: number; envMul: number }> = {
-  low: { pr: 1.0, shadow: 1024, bloom: false, ao: false, fxaa: false, density: 0.5, exposureMul: 1.0, envMul: 0.9 },
-  medium: { pr: 1.35, shadow: 1536, bloom: false, ao: false, fxaa: false, density: 0.8, exposureMul: 1.05, envMul: 1.05 },
-  high: { pr: 1.75, shadow: 2048, bloom: false, ao: false, fxaa: false, density: 1.0, exposureMul: 1.1, envMul: 1.18 },
-  ultra: { pr: 2.0, shadow: 2048, bloom: false, ao: false, fxaa: false, density: 1.15, exposureMul: 1.14, envMul: 1.32 },
+interface Preset {
+  pr: number; shadow: number; shadowSpan: number; post: PostOptions | null; density: number; exposureMul: number; envMul: number;
+  /** Live reflections of the world in the player's paint (cube camera) and the planar wet-road mirror. */
+  reflections: boolean;
+}
+
+const PRESETS: Record<Quality, Preset> = {
+  low: { pr: 1.0, shadow: 1024, shadowSpan: 34, post: null, density: 0.5, exposureMul: 1.0, envMul: 0.9, reflections: false },
+  medium: { pr: 1.35, shadow: 2048, shadowSpan: 42, post: { ao: false, bloom: true, msaa: 0 }, density: 0.8, exposureMul: 1.0, envMul: 1.0, reflections: false },
+  high: { pr: 1.6, shadow: 2048, shadowSpan: 48, post: { ao: 'medium', bloom: true, msaa: 4 }, density: 1.0, exposureMul: 1.0, envMul: 1.05, reflections: false },
+  ultra: { pr: 2.0, shadow: 4096, shadowSpan: 60, post: { ao: 'high', bloom: true, msaa: 4 }, density: 1.15, exposureMul: 1.0, envMul: 1.1, reflections: true },
 };
+
+/** `?gpu=1` treats a software rasteriser like a real GPU (full effects): used to capture review frames. */
+const FORCE_GPU = typeof location !== 'undefined' && new URLSearchParams(location.search).has('gpu');
+/** `?pr=<n>` pins the pixel ratio (review captures on a software rasteriser). */
+const FORCE_PR = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('pr')) || 0 : 0;
 
 // Pre-allocated scratch vectors for zero-GC per-frame camera updates
 const _camTarget = new THREE.Vector3();
@@ -36,6 +45,10 @@ const _camRight = new THREE.Vector3();
 const _upVec = new THREE.Vector3(0, 1, 0);
 const _flareProj = new THREE.Vector3();
 const _flareDir = new THREE.Vector3();
+const _shadowAt = new THREE.Vector3();
+const _lightX = new THREE.Vector3();
+const _lightY = new THREE.Vector3();
+const _lightZ = new THREE.Vector3();
 
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
@@ -49,9 +62,7 @@ export class Stage {
   camMode: CamMode = 'chase';
   garagePreset: GaragePreset = 'auto';
 
-  private composer: EffectComposer | null = null;
-  private bloom: UnrealBloomPass | null = null;
-  private fxaa: ShaderPass | null = null;
+  private post: PostStack | null = null;
   private baseExposure = 1.08;
   private readonly skyMat: THREE.ShaderMaterial;
   private readonly sky: THREE.Mesh;
@@ -60,8 +71,6 @@ export class Stage {
   private roomEnvRT: THREE.WebGLRenderTarget;
   private envRT: THREE.WebGLRenderTarget | null = null;
   readonly weather = new WeatherFx();
-  private grade: ShaderPass | null = null;
-  protected ao: GTAOPass | null = null;
   private readonly gradeU = { sat: 1.06, contrast: 1.06, warmth: 0, vignette: 0.18, haze: 0, bloom: 0.3, split: 0.5 };
   private flareEl: HTMLDivElement;
   private flareOn = false;
@@ -89,7 +98,7 @@ export class Stage {
     const probe = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
     const dbg = probe?.getExtension('WEBGL_debug_renderer_info');
     const rendererInfo = dbg && probe ? String(probe.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
-    this.isSoftwareGl = /SwiftShader|llvmpipe|Software|Microsoft Basic Render/i.test(rendererInfo);
+    this.isSoftwareGl = !FORCE_GPU && /SwiftShader|llvmpipe|Software|Microsoft Basic Render/i.test(rendererInfo);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -295,7 +304,7 @@ export class Stage {
           : this.quality === 'medium'
             ? Math.min(Math.max(dpr, 1.25), pr.pr)
             : 1.0;
-    this.renderer.setPixelRatio(targetPr);
+    this.renderer.setPixelRatio(FORCE_PR || targetPr);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.sun.castShadow = !this.isSoftwareGl;
     this.sun.shadow.mapSize.set(pr.shadow, pr.shadow);
@@ -303,25 +312,57 @@ export class Stage {
     this.sun.shadow.map = null;
     this.renderer.toneMappingExposure = this.baseExposure * pr.exposureMul;
     this.scene.environmentIntensity = pr.envMul;
+    this.basePr = FORCE_PR || targetPr;
+    this.dynScale = 1;
 
-    // Dispose any legacy post-processing composer so hardware MSAA & ACESFilmicToneMapping render cleanly without FXAA blur
-    this.composer?.dispose();
-    this.composer = null;
-    this.bloom = null;
-    this.ao = null;
-    this.fxaa = null;
-    this.grade = null;
+    // Medium and up render through the post stack (HDR, AgX tone mapping in the stack); low draws straight to screen.
+    this.post?.dispose();
+    this.post = null;
+    const post = this.isSoftwareGl ? null : pr.post;
+    if (post) {
+      this.renderer.toneMapping = THREE.NoToneMapping;
+      this.post = new PostStack(this.renderer, this.scene, this.camera, post);
+    } else this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.resize();
+    this.applyGrade();
+  }
+
+  /** Live reflections (cube camera in the player's paint, wet-road mirror) are on at this quality. */
+  get reflections(): boolean {
+    return !this.isSoftwareGl && (PRESETS[this.quality] ?? PRESETS.ultra).reflections;
+  }
+
+  // Dynamic resolution: the drawing buffer shrinks (to 60 %) when frames run long and grows back when there is room.
+  private basePr = 1;
+  private dynScale = 1;
+  private frameMs = 16;
+  private lastFrame = 0;
+  private lastScaleChange = 0;
+
+  private adaptResolution(now: number): void {
+    if (this.lastFrame) this.frameMs += (Math.min(now - this.lastFrame, 100) - this.frameMs) * 0.05;
+    this.lastFrame = now;
+    if (this.isSoftwareGl || FORCE_GPU || now - this.lastScaleChange < 1200) return;
+    let next = this.dynScale;
+    if (this.frameMs > 19) next = Math.max(0.6, this.dynScale - 0.1);
+    else if (this.frameMs < 13.5 && this.dynScale < 1) next = Math.min(1, this.dynScale + 0.05);
+    if (next !== this.dynScale) {
+      this.dynScale = next;
+      this.lastScaleChange = now;
+      this.renderer.setPixelRatio(this.basePr * next);
+      this.resize();
+    }
   }
 
   private applyGrade(): void {
-    const g = this.grade?.uniforms;
-    if (g) for (const k of ['sat', 'contrast', 'warmth', 'vignette', 'split'] as const) g[k].value = this.gradeU[k];
-    if (this.bloom) this.bloom.strength = this.bloomStrength();
+    this.post?.setGrade({ ...this.gradeU, haze: this.hazeOn ? this.gradeU.haze : 0 });
+    this.post?.setBloom(this.bloomStrength());
   }
 
+  private hazeOn = false;
+
   private bloomStrength(): number {
-    return 0.22 + this.gradeU.bloom * 0.52;
+    return 0.3 + this.gradeU.bloom * 0.8;
   }
 
   /** Track lighting: sky colours, fog, sun, image-based environment, weather, grade (atmosphere = race track). */
@@ -443,9 +484,8 @@ export class Stage {
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
     const pix = this.renderer.getPixelRatio();
     this.renderer.setSize(w, h, false);
-    this.composer?.setSize(w, h);
-    this.bloom?.resolution.set(w / 2, h / 2);
-    if (this.fxaa) this.fxaa.material.uniforms.resolution.value.set(1 / (w * pix), 1 / (h * pix));
+    void pix;
+    this.post?.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -529,7 +569,7 @@ export class Stage {
   }
 
   private setBlur(v: number): void {
-    if (this.grade) this.grade.uniforms.blur.value = v;
+    this.post?.setBlur(v);
   }
 
   orbit(time: number, center: THREE.Vector3, radius = 8, height = 2.6): void {
@@ -659,14 +699,33 @@ export class Stage {
   }
 
   private place(at: THREE.Vector3, dt: number): void {
-    this.sun.position.copy(at).addScaledVector(this.sunDir, 130);
-    this.sun.target.position.copy(at);
+    // The shadow map covers the road ahead of the subject (where the camera looks), snapped to whole shadow texels in
+    // the light's frame so edges don't crawl as the car moves.
+    const span = (PRESETS[this.quality] ?? PRESETS.ultra).shadowSpan;
+    const sc = this.sun.shadow.camera;
+    if (sc.right !== span) {
+      sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.near = 1; sc.far = 420;
+      sc.updateProjectionMatrix();
+    }
+    this.camera.getWorldDirection(_flareDir).setY(0);
+    if (_flareDir.lengthSq() > 1e-6) _flareDir.normalize();
+    _shadowAt.copy(at).addScaledVector(_flareDir, span * 0.4);
+    _lightZ.copy(this.sunDir).negate();
+    _lightX.crossVectors(_upVec, _lightZ);
+    if (_lightX.lengthSq() < 1e-6) _lightX.set(1, 0, 0);
+    _lightX.normalize();
+    _lightY.crossVectors(_lightZ, _lightX);
+    const texel = (2 * span) / this.sun.shadow.mapSize.x;
+    const u = Math.round(_shadowAt.dot(_lightX) / texel) * texel, v = Math.round(_shadowAt.dot(_lightY) / texel) * texel, w = _shadowAt.dot(_lightZ);
+    _shadowAt.copy(_lightX).multiplyScalar(u).addScaledVector(_lightY, v).addScaledVector(_lightZ, w);
+    this.sun.position.copy(_shadowAt).addScaledVector(this.sunDir, 200);
+    this.sun.target.position.copy(_shadowAt);
     this.rimLight.position.set(at.x - this.sunDir.x * 75, at.y + 42, at.z - this.sunDir.z * 75);
     this.rimLight.target.position.copy(at);
     this.sky.position.copy(this.camera.position);
     this.skyMat.uniforms.time.value += dt;
     this.weather.update(dt, this.camera.position);
-    if (this.grade) this.grade.uniforms.time.value += dt;
+    this.post?.tick(dt);
   }
 
   private updateFlare(): void {
@@ -692,14 +751,23 @@ export class Stage {
   }
 
   setHaze(on: boolean): void {
-    if (this.grade) this.grade.uniforms.haze.value = on ? this.gradeU.haze : 0;
+    this.hazeOn = on;
+    this.applyGrade();
   }
 
   mirror: WetMirror | null = null;
+  probe: CarProbe | null = null;
 
   render(): void {
+    const now = performance.now();
+    const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, 0.1) : 1 / 60;
+    this.adaptResolution(now);
     this.updateFlare();
-    if (this.composer && !this.isSoftwareGl) this.composer.render();
+    if (this.reflections) {
+      this.probe?.update(this.renderer, this.scene);
+      this.mirror?.update(this.renderer, this.scene, this.camera);
+    }
+    if (this.post) this.post.render(dt);
     else this.renderer.render(this.scene, this.camera);
   }
 }

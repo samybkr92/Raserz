@@ -59,9 +59,12 @@ CITIES: dict[str, dict] = {
     'simien': dict(center=(12.6075, 37.4690), terrain=14000, landmarks=[('fasil-ghebbi', 12.6077, 37.4692)]),
     'fiesta': dict(center=(17.0615, -96.7255), terrain=9000, landmarks=[('zocalo', 17.0606, -96.7253), ('santo-domingo', 17.0657, -96.7232)]),
     'rio': dict(center=(-22.9700, -43.1830), coast=True, terrain=12000, landmarks=[('sugarloaf', -22.9486, -43.1566), ('corcovado', -22.9519, -43.2105)]),
-    # Shanhaiguan: the Great Wall comes down from the Jiaoshan ridge through the old walled town
-    # ("First Pass Under Heaven") to the sea; Badaling itself has no streets to race on.
-    'great-wall': dict(center=(40.0070, 119.7480), terrain=12000, wall=True, landmarks=[('first-pass', 40.0090, 119.7553), ('jiaoshan', 40.0300, 119.7520)]),
+    # Shanghai, Lujiazui: the ring road at the feet of the Oriental Pearl, Jin Mao, World Financial Center and
+    # Shanghai Tower, the Huangpu and the Bund across the water (replaces the Great Wall for China).
+    'shanghai': dict(center=(31.2375, 121.5010), river=True, search=(31.2370, 121.5020), minlen=1500,
+                     prefer=['陆家嘴', '世纪大道', '银城', '花园石桥', 'Lujiazui', 'Century', 'Yincheng'],
+                     landmarks=[('oriental-pearl', 31.2397, 121.4998), ('shanghai-tower', 31.2335, 121.5056),
+                                ('jin-mao', 31.2353, 121.5015), ('swfc', 31.2347, 121.5075), ('the-bund', 31.2400, 121.4900)]),
     'riviera': dict(center=(48.8580, 2.2930), river=True, landmarks=[('eiffel-tower', 48.8584, 2.2945), ('trocadero', 48.8616, 2.2893)]),
     'dubai': dict(center=(25.1960, 55.2750), landmarks=[('burj-khalifa', 25.1972, 55.2744)]),
     # Times Square: Broadway and Seventh Avenue under the billboards, Empire State to the south.

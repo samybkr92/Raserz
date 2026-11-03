@@ -6,6 +6,7 @@ import type { Track } from '../game/track';
 import { SAMPLES } from '../game/track';
 import { chunkByCell, instanceProp, loadGLB } from './assets';
 import { waterNormal } from './textures';
+import { makeFacadeMaterial, pickFacadeStyle, facadeStoreys } from './facade';
 import { cityLandmark, portCranes } from './landmarks';
 import { FILL, fillRoadside } from './roadside';
 import type { Atmosphere } from '../data/atmosphere';
@@ -86,8 +87,8 @@ const STYLES: Record<string, Style> = {
     land: 0x8a9a52, sea: 0x3a7fa0, trees: 'broad', sprawl: 2500, sprawlH: [4, 9] }),
   rio: S({ gp: 'RIO', flag: ['#009c3b', '#38bdf8', '#002776'], facades: [0xf5f0e6, 0xf7d6a8, 0xa8d8e8, 0xf0b8a8, 0xe8e8e0], roofs: [0x9aa0a6, 0xb05a3a], ground: '#c8c0b0',
     land: 0x3f7a3a, sea: 0x1f80a8, trees: 'palm', sprawl: 4500, sprawlH: [10, 40] }),
-  'great-wall': S({ gp: 'BADALING', flag: ['#de2910', '#38bdf8'], facades: [0x9a9690, 0xb0aaa0, 0xc8c0b0], roofs: [0x4a4e56, 0x8a3a30], ground: '#a8a49a',
-    land: 0x5f7a45, sea: 0x3a7fa0, trees: 'broad', sprawl: 200, sprawlH: [4, 8] }),
+  shanghai: S({ gp: 'SHANGHAI', flag: ['#de2910', '#ffffff'], facades: [0x8a96a4, 0x9aa4b0, 0xb8c0c8, 0x6e7a88, 0xc8ccd0], roofs: [0x6a7078, 0x5a6068], ground: '#9a9ea4',
+    land: 0x4a6a4a, sea: 0x2a4a5a, trees: 'broad', sprawl: 3500, sprawlH: [40, 160] }),
   riviera: S({ gp: 'PARIS', flag: ['#002395', '#ffffff', '#ed2939'], facades: [0xeee3cf, 0xe6d8bf, 0xf2e9d8, 0xe0d4bc], roofs: [0x7d8a96, 0x6a7682], ground: '#c4bcac',
     land: 0x6f8f55, sea: 0x4a6a70, trees: 'broad', sprawl: 6000, sprawlH: [16, 26] }),
   dubai: S({ gp: 'DUBAI', flag: ['#00732f', '#ffffff', '#000000', '#ff0000'], facades: [0xdce8f0, 0xb8cede, 0xf0ece4, 0x9fb8cc, 0xe8dcc8], roofs: [0xc8ccd0, 0xb8bcc0], ground: '#d8c8a8',
@@ -328,67 +329,6 @@ function facadeTextures(style: Style, rand: () => number): {
   };
 }
 
-function curtainTextures(rand: () => number): {
-  map: THREE.CanvasTexture;
-  lit: THREE.CanvasTexture;
-  bump: THREE.CanvasTexture;
-  rough: THREE.CanvasTexture;
-} {
-  const S = 512;
-  const [c, g] = canvas(S, S);
-  const [e, ge] = canvas(S, S);
-  const [b, gb] = canvas(S, S);
-  const [r, gr] = canvas(S, S);
-  ge.fillStyle = '#000000';
-  ge.fillRect(0, 0, S, S);
-  gb.fillStyle = '#808080';
-  gb.fillRect(0, 0, S, S);
-  gr.fillStyle = '#202020';
-  gr.fillRect(0, 0, S, S);
-
-  for (let y = 0; y < 8; y++) {
-    const y0 = y * 64;
-    // Anodized dark aluminum spandrel beam between storeys
-    g.fillStyle = '#1e293b';
-    g.fillRect(0, y0, S, 14);
-    g.fillStyle = '#0f172a';
-    g.fillRect(0, y0 + 12, S, 3);
-    gb.fillStyle = '#c8c8c8';
-    gb.fillRect(0, y0, S, 14);
-    gr.fillStyle = '#787878';
-    gr.fillRect(0, y0, S, 14);
-
-    // Structural curtain-wall glass band
-    const grad = g.createLinearGradient(0, y0 + 14, 0, y0 + 64);
-    grad.addColorStop(0, '#0f172a');
-    grad.addColorStop(0.5, '#1e3a5f');
-    grad.addColorStop(1, '#172554');
-    g.fillStyle = grad;
-    g.fillRect(0, y0 + 14, S, 50);
-
-    for (let x = 0; x < 16; x++) {
-      const x0 = x * 32;
-      // Vertical aluminum mullion fin
-      g.fillStyle = '#334155';
-      g.fillRect(x0, y0, 3, 64);
-      gb.fillStyle = '#e0e0e0';
-      gb.fillRect(x0, y0, 3, 64);
-      gr.fillStyle = '#686868';
-      gr.fillRect(x0, y0, 3, 64);
-
-      if (rand() < 0.28) {
-        ge.fillStyle = `hsl(${38 + rand() * 150},55%,${52 + rand() * 18}%)`;
-        ge.fillRect(x0 + 4, y0 + 16, 25, 44);
-      }
-    }
-  }
-  return {
-    map: tex(c, true, true),
-    lit: tex(e, true, true),
-    bump: tex(b, false, true),
-    rough: tex(r, false, true),
-  };
-}
 
 /** A strip following the barrier line at lateral offset `lat`(i), between heights y0..y1 (UV u = metres / uLen). */
 function wallStrip(track: Track, lat: (i: number) => number, y0: number, y1: number, uLen: number, flip: boolean, flipU = flip): THREE.BufferGeometry {
@@ -692,37 +632,15 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
   }
 
   // ---------- real buildings ----------
-  const fac = facadeTextures(style, rand);
-  const cur = curtainTextures(rand);
+  // Distant sprawl boxes keep a cheap painted facade texture; real and street-front buildings use the facade shader.
+  const sprawlTex = facadeTextures(style, rand);
   const warm = new THREE.Color(0xffc27a);
-  const facadeMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    map: fac.map,
-    emissiveMap: fac.lit,
-    emissive: warm,
-    emissiveIntensity: lit,
-    bumpMap: fac.bump,
-    bumpScale: 0.18,
-    roughnessMap: fac.rough,
-    roughness: 0.92,
-    metalness: 0.08,
-  });
-  const glassMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    map: cur.map,
-    emissiveMap: cur.lit,
-    emissive: 0xffffff,
-    emissiveIntensity: lit * 0.9,
-    bumpMap: cur.bump,
-    bumpScale: 0.12,
-    roughnessMap: cur.rough,
-    roughness: 0.24,
-    metalness: 0.72,
-    envMapIntensity: 1.25,
-  });
   const roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.06 });
   type Buf = { pos: number[]; uv: number[]; col: number[] };
-  const walls: Buf = { pos: [], uv: [], col: [] }, glass: Buf = { pos: [], uv: [], col: [] }, roofs: Buf = { pos: [], uv: [], col: [] };
+  const roofs: Buf = { pos: [], uv: [], col: [] };
+  // Facades: one shader draws every architectural style (src/gfx/facade.ts); the city's buildings each get theirs.
+  const facMat = makeFacadeMaterial({ night: lit > 0 ? Math.min(1, lit) : 0 });
+  const fac = { pos: [] as number[], col: [] as number[], fuv: [] as number[], fac: [] as number[], top: [] as number[] };
   const domes: THREE.Matrix4[] = [], domeCol: THREE.Color[] = [], minarets: THREE.Matrix4[] = [];
   const tmp = new THREE.Color();
   map.buildings.forEach(([ring0, h, minH, kind], k) => {
@@ -735,15 +653,17 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     for (const [x, z] of ring) { g0 = Math.min(g0, heightAt(x, z)); cx += x; cz += z; }
     cx /= ring.length; cz /= ring.length;
     const tall = h > 52 || (kind === 4 && h > 26);
-    const buf = tall ? glass : walls;
     const top = g0 + h, bottom = minH > 0 ? g0 + minH : g0 - 0.8;
     const hash = (k * 2654435761) >>> 0;
+    const seed = ((hash >>> 3) % 10007) / 10007;
+    const fStyle = pickFacadeStyle(track.def.id, seed, tall);
+    const [storeyH, groundH] = facadeStoreys(fStyle, seed);
+    const wallH = top - bottom;
     tmp.setHex(tall ? [0xc8d8e8, 0xa8bcd0, 0xd8e2ec, 0x98afc4][hash % 4] : kind === 6 ? 0xabaeb2 : style.facades[hash % style.facades.length]);
     // Slightly deepen overly bright white tints so masonry texture relief and sunlit vs shadow walls have rich contrast
     const hsl = { h: 0, s: 0, l: 0 };
     tmp.getHSL(hsl);
     tmp.setHSL(hsl.h, Math.min(1, hsl.s * 1.15), Math.min(0.84, hsl.l * 0.90) + (((hash >>> 8) % 100) / 100 * 0.06 - 0.03));
-    const [uW, vH] = tall ? [16 * 3, 8 * 4] : [27.2, 25.6];
     let perim = 0;
     const rc = new THREE.Color(tall ? 0x525a64 : style.roofs[(hash >>> 4) % style.roofs.length]).multiplyScalar(0.88);
     const parapetH = tall ? 0.95 : 0.62;
@@ -751,21 +671,17 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
       const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
       const dx = bx - ax, dz = bz - az;
       const len = Math.hypot(dx, dz) || 1;
-      // Outward wall normal directional shading + vertical ground-to-roof AO
-      const nx = -dz / len, nz = dx / len;
-      const sunDot = nx * 0.58 + nz * 0.52;
-      const wallShade = 0.68 + 0.32 * (0.5 + 0.5 * sunDot);
-      const bR = tmp.r * wallShade * 0.64, bG = tmp.g * wallShade * 0.64, bB = tmp.b * wallShade * 0.64;
-      const tR = tmp.r * wallShade, tG = tmp.g * wallShade, tB = tmp.b * wallShade;
-
-      const u0 = perim / uW, u1 = (perim + len) / uW;
+      // Real lighting and shadows shade the walls now; the tint only keeps a little street-level occlusion.
+      const wallShade = 1;
+      const bR = tmp.r * 0.78, bG = tmp.g * 0.78, bB = tmp.b * 0.78;
+      const tR = tmp.r, tG = tmp.g, tB = tmp.b;
+      // Facade coordinates in metres (along the wall, up from the base); the street sits at the ground floor.
+      const u0 = perim, u1 = perim + len, vb = minH > 0 ? minH : -0.8, vt = vb + wallH;
       perim += len;
-      // Map v1 = 1.0 at bottom and v0 = 1 - storeys/8 at top so ground floor sits at bottom of texture
-      const storeys = Math.max(1, Math.round((top - bottom) / (vH / 8)));
-      const vBottom = 1.0, vTop = 1.0 - storeys / 8;
-      buf.pos.push(ax, bottom, az, bx, bottom, bz, bx, top, bz, ax, bottom, az, bx, top, bz, ax, top, az);
-      buf.uv.push(u0, vBottom, u1, vBottom, u1, vTop, u0, vBottom, u1, vTop, u0, vTop);
-      buf.col.push(bR, bG, bB, bR, bG, bB, tR, tG, tB, bR, bG, bB, tR, tG, tB, tR, tG, tB);
+      fac.pos.push(ax, bottom, az, bx, bottom, bz, bx, top, bz, ax, bottom, az, bx, top, bz, ax, top, az);
+      fac.fuv.push(u0, vb, u1, vb, u1, vt, u0, vb, u1, vt, u0, vt);
+      fac.col.push(bR, bG, bB, bR, bG, bB, tR, tG, tB, bR, bG, bB, tR, tG, tB, tR, tG, tB);
+      for (let n = 0; n < 6; n++) { fac.fac.push(seed, fStyle, storeyH, groundH); fac.top.push(h); }
 
       // 3D Roof parapet coping wall around perimeter
       const pShade = wallShade * 0.82;
@@ -809,9 +725,21 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     mesh.receiveShadow = true;
     group.add(mesh);
   };
-  mk(walls, facadeMat, false);
-  mk(glass, glassMat, false);
-  mk(roofs, roofMat, false);
+  if (fac.pos.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(fac.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(fac.col, 3));
+    g.setAttribute('aFacUv', new THREE.Float32BufferAttribute(fac.fuv, 2));
+    g.setAttribute('aFac', new THREE.Float32BufferAttribute(fac.fac, 4));
+    g.setAttribute('aTop', new THREE.Float32BufferAttribute(fac.top, 1));
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, facMat);
+    // Buildings throw real shadows across the streets on high and ultra.
+    mesh.castShadow = quality === 'ultra' || quality === 'high';
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  mk(roofs, roofMat, quality === 'ultra' || quality === 'high');
   if (domes.length) {
     const dm = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 }), domes.length);
     domes.forEach((m, i) => { dm.setMatrixAt(i, m); dm.setColorAt(i, domeCol[i]); });
@@ -900,18 +828,18 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     g.translate(0, 0.5, 0);
     const uv = g.getAttribute('uv') as THREE.BufferAttribute;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.45, uv.getY(i) * 0.45);
-    const sm = new THREE.MeshStandardMaterial({ map: fac.map, emissiveMap: fac.lit, emissive: warm, emissiveIntensity: lit, roughness: 0.85 });
+    const sm = new THREE.MeshStandardMaterial({ map: sprawlTex.map, emissiveMap: sprawlTex.lit, emissive: warm, emissiveIntensity: lit, roughness: 0.85 });
     const inst = new THREE.InstancedMesh(g, sm, mats.length);
     mats.forEach((m, i) => { inst.setMatrixAt(i, m); inst.setColorAt(i, cols[i]); });
     inst.receiveShadow = true;
     group.add(inst);
   }
 
-  // ---------- historic walls (the Great Wall, medina ramparts, old city walls) on the real terrain ----------
+  // ---------- historic walls (medina ramparts, old city walls) on the real terrain ----------
   if (map.walls.length) {
-    const brick = track.def.id === 'marrakech' ? 0xc9784f : track.def.id === 'great-wall' ? 0x8f8a80 : 0xb8ad98;
+    const brick = track.def.id === 'marrakech' ? 0xc9784f : 0xb8ad98;
     const wallMat = new THREE.MeshStandardMaterial({ color: brick, roughness: 0.95 });
-    const H = track.def.id === 'great-wall' ? 7.5 : 6, W = track.def.id === 'great-wall' ? 5 : 2.4;
+    const H = 6, W = 2.4;
     const body: THREE.Matrix4[] = [], merlons: THREE.Matrix4[] = [], towers: THREE.Matrix4[] = [];
     for (const line of map.walls) {
       let run = 0;
@@ -1136,7 +1064,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
   // Roadside fill: line every stretch the real map leaves bare (street-front blocks or the country's nature).
   const fillHit = fillRoadside({
     track, rand, group, quality: q, facades: style.facades, roofs: style.roofs, shutters: !!style.shutters,
-    wallMat: fmap ? repMat : facadeMat,
+    wallMat: facMat,
     ground: heightAt,
     plant,
     green: (x, z) => maskAt(x, z, 0),

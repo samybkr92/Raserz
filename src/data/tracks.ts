@@ -175,12 +175,12 @@ export const TRACKS: TrackDef[] = [
       shoulder: 0xf0d89a, road: 0x454a56, line: 0x38bdf8, curbA: 0x1fbf6a, curbB: 0x38bdf8, wall: 0x1f3fd9, water: 0x1fb8e0, ambient: 0xc8f0ff }),
   },
   {
-    id: 'great-wall', name: 'Great Wall Ridge Run', country: 'China', flag: 'CN', continent: 'asia', city: 'Shanhaiguan',
-    radius: 300, lobes: [[3, 0.2, 0.6], [2, 0.08, 1.8]], hills: { amp: 15, count: 3, phase: 0.2 }, jumps: [0.42], halfWidth: 8.5, surface: 'cobble',
-    sectors: [{ at: 0, name: 'Watchtower Gate' }, { at: 0.5, name: 'Ridge Run', halfWidth: 7.5 }],
-    scenery: 'pines', landmarks: ['great-wall', 'pagoda'], water: false,
-    palette: P({ skyTop: 0x4a8fe0, skyHorizon: 0xe8f0e8, fog: 0xdfe8dc, sun: 0xfff0d8, sunIntensity: 3, ground: 0x6aa84a, ground2: 0x5a8a3f,
-      shoulder: 0xa89a7a, road: 0x7a7468, line: 0xf8fafc, curbA: 0xd21f2b, curbB: 0xf8fafc, wall: 0xd21f2b, water: 0x3f8fc8, ambient: 0xd0e0d0 }),
+    id: 'shanghai', name: 'Shanghai Lujiazui Nights', country: 'China', flag: 'CN', continent: 'asia', city: 'Shanghai',
+    radius: 300, lobes: [[3, 0.2, 0.6], [2, 0.08, 1.8]], hills: { amp: 2, count: 2, phase: 0.2 }, jumps: [], halfWidth: 9.5, surface: 'asphalt',
+    sectors: [{ at: 0, name: 'Lujiazui Ring' }, { at: 0.5, name: 'Century Avenue' }],
+    scenery: 'neon', landmarks: ['oriental-pearl', 'shanghai-tower', 'jin-mao', 'swfc'], water: true,
+    palette: P({ skyTop: 0x060a1c, skyHorizon: 0x2a2450, fog: 0x1c1a3c, sun: 0xa8b8ff, sunIntensity: 1.2, ground: 0x2a3040, ground2: 0x343a4a,
+      shoulder: 0x4a4f5a, road: 0x34384a, line: 0xf8fafc, curbA: 0xde2910, curbB: 0xf8fafc, wall: 0x1e2230, water: 0x14203a, ambient: 0x6a70d0, night: true }),
   },
   {
     id: 'riviera', name: 'Riviera Sunset & Paris', country: 'France', flag: 'FR', continent: 'europe', city: 'Nice / Paris',

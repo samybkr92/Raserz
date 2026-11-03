@@ -2,6 +2,7 @@
 // with street-front blocks and towers in the city's facade kit (back rows rising behind), or with the country's
 // nature — rainforest, pine forest, highland, red outback, canyon country — so every metre of the lap has a backdrop.
 import * as THREE from 'three';
+import { pickFacadeStyle, facadeStoreys } from './facade';
 import type { Track } from '../game/track';
 import { chunkByCell } from './assets';
 
@@ -37,7 +38,7 @@ export const FILL: Record<string, FillProfile> = {
   simien: { biome: 'highland' },
   fiesta: { biome: 'city', h: [5, 10], rows: 2 },
   rio: { biome: 'city', h: [10, 30], towers: [0.18, 40, 100], rows: 2, offices: 0.2 },
-  'great-wall': { biome: 'forest' },
+  shanghai: { biome: 'city', h: [30, 90], towers: [0.6, 140, 360], rows: 3, offices: 0.85 },
   riviera: { biome: 'city', h: [16, 24], rows: 2, offices: 0.1 },
   dubai: { biome: 'city', h: [12, 30], towers: [0.6, 80, 280], rows: 3, offices: 0.3, dunes: true },
   colosseum: { biome: 'city', h: [12, 22], rows: 2 },
@@ -69,19 +70,11 @@ export interface FillCtx {
   facades: number[];
   roofs: number[];
   shutters: boolean;
-  /** City facade-kit material in atlas-repeat mode (reads the `uvTile` attribute), or a plain fallback. */
+  /** The city's facade material (src/gfx/facade.ts). */
   wallMat: THREE.Material;
   quality: number;
 }
 
-// Facade atlas tiles (col, row) — see tools/blender/kit.py FACADE_TILES.
-const T = {
-  window: [[0, 0], [6, 0]], balcony: [[1, 0], [7, 0]], closed: [[2, 0], [3, 2]], small: [[3, 0], [0, 1]], top: [[4, 0], [1, 1]],
-  arcade: [[2, 1], [3, 1]], shop: [[4, 1], [5, 1]], awning: [[6, 1], [7, 1]], curtain: [[0, 3], [1, 3]], office: [[2, 3], [3, 3]],
-  curtainTop: [[4, 3], [5, 3]], officeTop: [[6, 3], [7, 3]],
-} as const;
-type Tile = keyof typeof T;
-const BAY = 3.4, STOREY = 3.2, GROUND = 4.4, COLS = 8, ROWS = 4;
 
 /** Spatial hash of placed footprints (fill vs fill, and trees vs fill). */
 class Footprints {
@@ -118,49 +111,29 @@ const area = (q: XZ[]) => { let a = 0; for (let i = 0; i < q.length; i++) { cons
 
 interface Block { q: XZ[]; h: number; kind: 'res' | 'office' | 'tower'; tint: THREE.Color; roof: THREE.Color; shopFront: number }
 
-/** Street-front buildings: per-storey quads in the facade kit (repeat mode), flat roof slabs with a lip. */
+/** Street-front buildings: one facade quad per side (the facade shader draws storeys, windows and shopfronts),
+ * flat roof slabs with a lip. */
 function blockMeshes(ctx: FillCtx, blocks: Block[]): void {
   const { rand } = ctx;
-  const pos: number[] = [], nrm: number[] = [], uv: number[] = [], tile: number[] = [], col: number[] = [];
+  const pos: number[] = [], nrm: number[] = [], col: number[] = [], fuv: number[] = [], fac: number[] = [], top: number[] = [];
   const rpos: number[] = [], rnrm: number[] = [], rcol: number[] = [];
-  const pick = (t: Tile, lit: boolean): [number, number] => { const [c, r] = T[t][lit ? 1 : 0]; return [c / COLS, (r + 1) / ROWS]; };
-  const quad = (
-    a: XZ,
-    b: XZ,
-    y0: number,
-    y1: number,
-    bays: number,
-    reps: number,
-    tl: [number, number],
-    c: THREE.Color,
-    baseY: number,
-    topY: number,
-  ) => {
+  const wall = (a: XZ, b: XZ, y0: number, y1: number, u0: number, c: THREE.Color, f: [number, number, number, number]) => {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
     // Outward normal for counter-clockwise rings in (x, z): right-hand side of the edge.
     const nx = dz / L, nz = -dx / L;
-    const sunDot = nx * 0.58 + nz * 0.52;
-    const wallShade = 0.68 + 0.32 * (0.5 + 0.5 * sunDot);
-    const span = Math.max(4, topY - baseY);
-    const ao0 = 0.62 + 0.38 * THREE.MathUtils.clamp((y0 - baseY) / span, 0, 1);
-    const ao1 = 0.62 + 0.38 * THREE.MathUtils.clamp((y1 - baseY) / span, 0, 1);
-    const s0 = wallShade * ao0, s1 = wallShade * ao1;
-
     // Wound so the front face looks along the outward normal (rings have positive area).
     const P = [[a[0], y0, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]]];
-    const S = [s0, s1, s0, s0, s1, s1];
-    // Map to 8x8 PBR architectural facade texture (bays / 8 horizontally, reps / 8 vertically)
-    const uMax = bays / 8;
-    const vBot = y0 <= baseY + GROUND + 0.5 ? 1.0 : 0.875;
-    const vTop = vBot - reps / 8;
-    const U = [[0, vBot], [uMax, vTop], [uMax, vBot], [0, vBot], [0, vTop], [uMax, vTop]];
+    const U = [[u0, 0], [u0 + L, y1 - y0], [u0 + L, 0], [u0, 0], [u0, y1 - y0], [u0 + L, y1 - y0]];
+    const S = [0.78, 1, 0.78, 0.78, 1, 1];
     for (let k = 0; k < 6; k++) {
       pos.push(...P[k]);
       nrm.push(nx, 0, nz);
-      uv.push(...U[k]);
-      tile.push(...tl);
+      fuv.push(U[k][0], U[k][1] - 1.2);
+      fac.push(...f);
+      top.push(y1 - y0 - 1.2);
       col.push(c.r * S[k], c.g * S[k], c.b * S[k]);
     }
+    return L;
   };
   const slab = (q: XZ[], y: number, t: number, c: THREE.Color) => {
     // Roof: a slab 0.6 m proud of the walls so the skyline has a crisp lip.
@@ -181,35 +154,18 @@ function blockMeshes(ctx: FillCtx, blocks: Block[]): void {
     let g0 = Infinity;
     for (const [x, z] of b.q) g0 = Math.min(g0, ctx.ground(x, z));
     const base = g0 - 1.2, top = g0 + b.h;
-    const tower = b.kind === 'tower', office = b.kind === 'office';
+    const tower = b.kind === 'tower';
     // Tone down overly white facade tints so masonry relief and shadow sides read clearly
     const hsl = { h: 0, s: 0, l: 0 };
     b.tint.getHSL(hsl);
     b.tint.setHSL(hsl.h, Math.min(1, hsl.s * 1.15), Math.min(0.82, hsl.l * 0.88));
-    // Storey bands: shop floor, upper storeys (grouped on towers), top storey.
-    const bands: [number, number, number, 'ground' | 'upper' | 'top'][] = [];
-    let y = g0 + GROUND;
-    bands.push([base, y, 1, 'ground']);
-    const n = Math.max(1, Math.floor((top - y) / STOREY));
-    const group = tower ? 4 : 1;
-    for (let k = 0; k < n - 1; k += group) { const m = Math.min(group, n - 1 - k); bands.push([y, y + m * STOREY, m, 'upper']); y += m * STOREY; }
-    bands.push([y, y + STOREY, 1, 'top']);
-    y += STOREY;
-    for (let e = 0; e < 4; e++) {
-      const a = b.q[e], c = b.q[(e + 1) % 4];
-      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      const bays = Math.max(1, Math.round(L / BAY));
-      const front = e === b.shopFront;
-      const resTile: Tile = ctx.shutters && rand() < 0.45 ? 'closed' : rand() < 0.35 ? 'balcony' : rand() < 0.3 ? 'small' : 'window';
-      for (const [y0, y1, reps, kind] of bands) {
-        const lit = rand() < (kind === 'ground' ? 0.6 : 0.3);
-        let t: Tile;
-        if (kind === 'ground') t = tower || office ? 'shop' : front ? (rand() < 0.5 ? 'awning' : rand() < 0.4 ? 'arcade' : 'shop') : rand() < 0.5 ? 'shop' : 'small';
-        else if (kind === 'top') t = tower ? 'curtainTop' : office ? 'officeTop' : 'top';
-        else t = tower ? 'curtain' : office ? 'office' : resTile;
-        quad(a, c, y0, y1, bays, reps, pick(t, lit), b.tint, base, y);
-      }
-    }
+    const seed = rand();
+    const style = pickFacadeStyle(ctx.track.def.id, seed, tower);
+    const [storey, ground] = facadeStoreys(style, seed);
+    // Whole storeys above the shop floor, so the roof slab sits on a floor line.
+    const y = g0 + ground + Math.max(1, Math.round((top - g0 - ground) / storey)) * storey;
+    let u = 0;
+    for (let e = 0; e < 4; e++) u += wall(b.q[e], b.q[(e + 1) % 4], base, y, u, b.tint, [seed, style, storey, ground]);
     slab(b.q, y, 0.8, b.roof);
     // Rooftop clutter (water tanks, plant rooms) on low and mid-rise blocks.
     if (!tower && rand() < 0.55) {
@@ -222,11 +178,12 @@ function blockMeshes(ctx: FillCtx, blocks: Block[]): void {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute('uvTile', new THREE.Float32BufferAttribute(tile, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('aFacUv', new THREE.Float32BufferAttribute(fuv, 2));
+    g.setAttribute('aFac', new THREE.Float32BufferAttribute(fac, 4));
+    g.setAttribute('aTop', new THREE.Float32BufferAttribute(top, 1));
     const m = new THREE.Mesh(g, ctx.wallMat);
-    m.castShadow = false;
+    m.castShadow = ctx.quality >= 1;
     m.receiveShadow = true;
     ctx.group.add(m);
   }

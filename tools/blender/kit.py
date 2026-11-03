@@ -23,7 +23,7 @@ ROOFS = {
     'london': [0x50555c, 0x5e5a56, 0x6a6e74], 'marrakech': [0xc9784f, 0xb86a44, 0xd08a60], 'autobahn': [0xa8483a, 0x8a3a30, 0x707880],
     'jungle': [0xb0453a, 0x8a9096, 0x6a7a8a], 'outback': [0xb0b5b8, 0x8e3a2a, 0xc8ccd0], 'cape': [0x8a9096, 0xb05a3a, 0xd8d8d0],
     'steppe': [0x5a7a8a, 0x6a8a5a, 0x8a3a30], 'riyadh': [0xd0bc98, 0xc0aa86, 0xd8c8a8], 'simien': [0x9a9ea2, 0x7a5a40, 0xa8acb0],
-    'fiesta': [0xc0603a, 0xb05a3a, 0xd8c8b0], 'rio': [0x9aa0a6, 0xb05a3a, 0xe0e0d8], 'great-wall': [0x4a4e56, 0x5a5e66, 0x8a3a30],
+    'fiesta': [0xc0603a, 0xb05a3a, 0xd8c8b0], 'rio': [0x9aa0a6, 0xb05a3a, 0xe0e0d8], 'shanghai': [0x6a7078, 0x5a6068, 0x7a8088],
     'riviera': [0x7d8a96, 0x6a7682, 0x8a96a2], 'dubai': [0xc8ccd0, 0xb8bcc0, 0xd8d4cc],
     'colosseum': [0xb05a3a, 0xa04a30, 0xc06a48], 'santorini': [0xffffff, 0xf2f2ee, 0x1f5fd9], 'costa-brava': [0xb85a3a, 0xa84a30, 0xc87050],
     'pharaohs': [0xb8a080, 0xa08868, 0xc8b090], 'bejaia': [0xb8603e, 0xa85436, 0xd8d2c6], 'new-york': [0x5a5e64, 0x6a6e74, 0x4a4e54],
@@ -64,12 +64,13 @@ STYLES = {
                 tints=[0xf2a541, 0x5bc0be, 0xe85d75, 0x9b5de5, 0xf6d55c, 0x77c66e, 0xf4efe6]),
     'rio': S(trim=0xffffff, frame=0xc8c8c8, shutter=None, sign=0x009c3b, awning=0x009c3b, arcades=False, iron=True,
              tints=[0xf2ede4, 0xf7d6a8, 0xa8d8e8, 0xf0b8a8, 0xffffff]),
-    'great-wall': S(trim=0x8a2a20, frame=0x8a2a20, shutter=None, sign=0xde2910, awning=0xde2910, arcades=False, iron=False,
-                    tints=[0x9a9690, 0xb0aaa0, 0xc8c0b0]),
     'riviera': S(trim=0xf8f2e4, frame=0xf4f2ec, shutter=None, sign=0x1a2a4a, awning=0xa8282a, arcades=False, iron=True,
                  tints=[0xeee3cf, 0xe6d8bf, 0xf2e9d8, 0xe0d4bc]),
     'dubai': S(trim=0xc8ccd0, frame=0x8a9aa8, shutter=None, sign=0xc8a050, awning=0xc8a050, arcades=True, iron=False,
                tints=[0xe8e4dc, 0xdce8f0, 0xf0ece4, 0xe8dcc8]),
+    # Lujiazui: blue-grey glass curtain walls over granite podiums; red neon signage at street level.
+    'shanghai': S(trim=0xb8bcc2, frame=0x2a3038, shutter=None, sign=0xff2a3a, awning=0x1e2228, arcades=False, iron=False,
+                  tints=[0x8a96a4, 0x9aa4b0, 0xb8c0c8, 0x6e7a88, 0xc8ccd0]),
     'colosseum': S(trim=0xf0d8b0, frame=0x6a4a2a, shutter=0x3a5a3a, sign=0xc87048, awning=0xc87048, arcades=True, iron=True,
                    tints=[0xe0a060, 0xd88850, 0xe8c090, 0xc87048, 0xf0d8b0]),
     'santorini': S(trim=0xffffff, frame=0x1f5fd9, shutter=0x1f5fd9, sign=0x1f5fd9, awning=0x1f5fd9, arcades=False, iron=False,
@@ -108,6 +109,7 @@ LANDMARK_CLEAR = {
     'maqam-echahid': 45, 'first-pass': 25, 'london-eye': 30, 'olympic-tower': 20,
     'empire-state': 40, 'casino': 30, 'hagia-sophia': 45, 'blue-mosque': 45, 'gateway-of-india': 20, 'gyeongbokgung': 30,
     'namsan-tower': 20, 'marina-bay-sands': 70, 'obelisco': 15,
+    'oriental-pearl': 60, 'shanghai-tower': 70, 'jin-mao': 50, 'swfc': 60,
 }
 
 # Dome colour on churches, mosques and temples (None: no domes); minarets on mosques where True.

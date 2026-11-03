@@ -106,10 +106,10 @@ export const ATMOS: Record<string, Atmosphere> = {
     vibe: 'Heavy pink and cyan neon billboards, rainy atmosphere, lit cherry blossom trees.',
     road: 'Soak-wet asphalt with full neon reflections.', grade: G(1.3, 1.14, -0.04, 0.38, 0.6), skyHorizon: 0x4a1f5e,
   },
-  'great-wall': {
-    time: 'sunset', sky: 'fire', wet: 0, weather: ['mist'], lights: ['lanterns'], neon: [0xff3a2a, 0xffb020], fogFar: 950, flare: true,
-    vibe: 'Crimson sky, glowing red lanterns along stone wall parapets, mist over mountains.',
-    road: 'Worn ancient stone pavers with golden sunset glares.', grade: G(1.25, 1.1, 0.08, 0.32, 0.55), procSky: true, skyTop: 0x3a1e4e, skyHorizon: 0xff4a3a,
+  shanghai: {
+    time: 'night', sky: 'citynight', wet: 0.85, weather: ['rain', 'mist'], lights: ['neon', 'lamps'], neon: [0xff2a5a, 0x3ad8ff, 0xffd0a0, 0x9b5cff], fogFar: 1700,
+    vibe: 'Lujiazui at night: the Oriental Pearl, Jin Mao, the World Financial Center and the Shanghai Tower lit above rain-glazed streets.',
+    road: 'Rain-glazed asphalt mirroring the skyline.', grade: G(1.18, 1.12, -0.04, 0.32, 0.6), skyHorizon: 0x2a2450,
   },
   steppe: {
     time: 'afternoon', sky: 'clear', wet: 0, weather: ['dust'], lights: [], neon: [0xffffff], fogFar: 1800, flare: true,

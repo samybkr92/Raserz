@@ -21,7 +21,6 @@ import {
   SAMY_FINALE_HP,
   ALGIERS_CHAPTER,
   FINAL_CHAPTER,
-  STORY_ONLY_TRACKS,
 } from '../data/campaign';
 import {
   CLASSES,
@@ -66,7 +65,8 @@ interface MenuProps {
 }
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
-const OPEN_TRACKS = TRACKS.filter((t) => !STORY_ONLY_TRACKS.includes(t.id));
+// Quick Race and the circuit browser offer every place, Bejaia included (cups and leagues leave it to the story).
+const OPEN_TRACKS = TRACKS;
 const CONTINENT_KEYS = Object.keys(CONTINENTS) as Continent[];
 
 const CAM_PRESETS: { id: GaragePreset; label: string }[] = [

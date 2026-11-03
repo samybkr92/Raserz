@@ -5,6 +5,7 @@ import { DRIFT_COLORS } from '../game/kart';
 import { atmosphereFor } from '../data/atmosphere';
 import { buildTrackView, type TrackView } from './trackView';
 import { WetMirror } from './wetMirror';
+import { CarProbe } from './carProbe';
 import { KartView } from './kartView';
 import { Effects } from './effects';
 import { makeEntityMesh, updateEntityMesh } from './entityView';
@@ -40,7 +41,25 @@ export class RaceView {
     }
     await Promise.all(this.karts.map((k) => k.load()));
     for (const e of this.race.entities) this.addEntity(e);
+    if (quality === 'ultra') {
+      // Ultra: the world mirrored in the wet road, and live reflections in the player's car.
+      const wet = this.trackView.wet;
+      if (this.wet >= 0.45 && wet.mats.length) {
+        const m = new WetMirror(0.5);
+        for (const { mat, wet: w } of wet.mats) m.attach(mat, w);
+        for (const o of wet.flat) m.hide(o);
+        this.mirror = m;
+      }
+      const pv = this.karts.find((v) => v.kart.isPlayer);
+      if (pv) {
+        this.probe = new CarProbe(pv.root);
+        pv.useEnvMap(this.probe.texture);
+      }
+    }
   }
+
+  /** Ultra: live reflection probe around the player's car (the stage refreshes it before each frame). */
+  probe: CarProbe | null = null;
 
   private addEntity(e: Entity): void {
     const owner = e.owner ? this.karts.find((k) => k.kart === e.owner)?.root : undefined;
@@ -146,6 +165,8 @@ export class RaceView {
   dispose(): void {
     this.mirror?.dispose();
     this.mirror = null;
+    this.probe?.dispose();
+    this.probe = null;
     for (const v of this.karts) v.dispose();
     const seen = new Set<object>();
     this.group.traverse((o) => {

@@ -181,7 +181,7 @@ export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | '
     for (const m of parts) if (m) group.add(m);
   }
 
-  // ---------- lantern strings across the road (Algiers port, Great Wall, Marrakech, Fiesta) ----------
+  // ---------- lantern strings across the road (Algiers port, Marrakech, Fiesta) ----------
   if (a.lights.includes('lanterns')) {
     const poles: THREE.Matrix4[] = [], bulbs: THREE.Matrix4[] = [], bulbCol: THREE.Color[] = [];
     let k = 0;

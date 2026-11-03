@@ -21,3 +21,7 @@ Paddock scene surfaces (in public/models/paddock/*.glb, via tools/blender/surfac
 white_plaster_02, wood_planks, wood_table_001, bark_brown_02, clay_roof_tiles_02, rough_linen, sandstone_blocks_08,
 rock_wall_13, red_brick_03, leafy_grass, metal_plate, thatch_roof_angled, marble_01, floor_tiles_06,
 terracotta_floor_tiles, pavement_02, concrete_floor_02, coast_sand_01.
+
+Building facade walls (env/tex/facade_walls_*.webp, packed by tools/textures/facade_walls.py) — Poly Haven, CC0:
+white_stucco, white_sandstone_blocks_02, red_bricks_04, concrete_wall_008, rectangular_facade_tiles, painted_plaster_wall.
+https://polyhaven.com (CC0 1.0).

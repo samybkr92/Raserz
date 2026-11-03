@@ -929,6 +929,7 @@ export class GameEngine {
 
     this.view?.dispose();
     this.stage.mirror = null;
+    this.stage.probe = null;
     const race = new Race(cfg);
     const view = new RaceView(race);
     try {
@@ -943,6 +944,7 @@ export class GameEngine {
     this.race = race;
     this.view = view;
     this.stage.mirror = view.mirror;
+    this.stage.probe = view.probe;
     this.stage.setEnvironment(cfg.track.palette, atmosphereFor(cfg.track.id));
     this.stage.setHaze(true);
     const atmo = atmosphereFor(cfg.track.id);
@@ -1038,6 +1040,7 @@ export class GameEngine {
     this.view?.dispose();
     this.view = null;
     this.stage.mirror = null;
+    this.stage.probe = null;
     this.race = null;
 
     if (ctx.kind === 'tournament') {
@@ -1305,7 +1308,7 @@ export class GameEngine {
       void this.updateShowroom('garage', this.browsedDriverId);
       this.emitChange();
     } else if (this.screen === 'quick') {
-      const list = TRACKS.filter((t) => !STORY_ONLY_TRACKS.includes(t.id));
+      const list = TRACKS;
       const cur = list.findIndex((t) => t.id === this.quickOpts.track);
       const next = list[(cur + dir + list.length) % list.length];
       if (next) {

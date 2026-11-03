@@ -189,24 +189,6 @@ function colosseum(): THREE.Group {
   return g;
 }
 
-function greatWall(track: Track, h: HeightFn, rand: Rand): THREE.Group {
-  const g = new THREE.Group();
-  const stone = mat(0xb8a888, { rough: 0.95 });
-  for (let k = 0; k < 26; k++) {
-    const s = (k / 26) * track.length;
-    const b = beside(track, s, k % 2 ? 1 : -1, 28 + rand() * 20);
-    const seg = mesh(new THREE.BoxGeometry(5, 6, 26), stone);
-    seg.position.set(b.p.x, h(b.p.x, b.p.z) + 3, b.p.z);
-    seg.rotation.y = b.yaw;
-    g.add(seg);
-    if (k % 4 === 0) {
-      const t = mesh(new THREE.BoxGeometry(8, 11, 8), stone);
-      t.position.set(b.p.x, h(b.p.x, b.p.z) + 5.5, b.p.z);
-      g.add(t);
-    }
-  }
-  return g;
-}
 
 function pagoda(): THREE.Group {
   const g = new THREE.Group();
@@ -533,7 +515,6 @@ export function buildLandmarks(track: Track, h: HeightFn, rand: Rand): THREE.Gro
       case 'sugarloaf': add(sugarloaf(), farSpot(track, L * 0.15, 1, 220, 120)); break;
       case 'favela-houses': { const [a, b] = sectorRange(track, 'Favela Climb'); along(a, b, 36, 'both', [3, 22], () => favela(rand)); break; }
       case 'carnival-floats': { const [a, b] = sectorRange(track, 'Sambadrome'); along(a, b, 8, 'both', [4, 10], () => carnivalFloat(rand)); break; }
-      case 'great-wall': g.add(greatWall(track, h, rand)); break;
       case 'pagoda': add(pagoda(), farSpot(track, L * 0.35, 1, 50)); break;
       case 'lattice-tower': add(tower(90, 0x7a6a5a, 4), farSpot(track, L * 0.62, -1, 90)); break;
       case 'arc': add(arc(), farSpot(track, L * 0.8, 1, 40)); break;
@@ -722,6 +703,10 @@ export function cityLandmark(name: string, rand: Rand): { obj: THREE.Object3D; c
     case 'gyeongbokgung': return { obj: fit(pagoda(), 20), clear: 30 };
     case 'namsan-tower': return { obj: fit(needleTower(), 236), clear: 20 };
     case 'marina-bay-sands': return { obj: marinaBaySands(), clear: 70 };
+    case 'oriental-pearl': return { obj: orientalPearl(), clear: 60 };
+    case 'shanghai-tower': return { obj: shanghaiTower(), clear: 70 };
+    case 'jin-mao': return { obj: jinMao(), clear: 50 };
+    case 'swfc': return { obj: worldFinancialCenter(), clear: 60 };
     case 'obelisco': return { obj: obelisco(), clear: 15 };
     default: return null;
   }
@@ -737,6 +722,106 @@ function capLighthouse(): THREE.Group {
   g.add(mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.6, 12), mat(0x2a2c30, { metal: 0.6, rough: 0.4 }), 0, 20.3, 0));
   g.add(mesh(new THREE.CylinderGeometry(1.9, 1.9, 2.8, 12), mat(0xfff6dc, { emissive: 0xfff2c8, ei: 3.5 }), 0, 22, 0));
   g.add(mesh(new THREE.ConeGeometry(2.3, 2.2, 12), mat(0x2a2c30, { metal: 0.6, rough: 0.4 }), 0, 24.5, 0));
+  return g;
+}
+
+/** Oriental Pearl Tower: three inclined legs and three columns carrying the two great spheres, the small pod and the
+ *  mast (468 m); the spheres glow magenta at night. */
+function orientalPearl(): THREE.Group {
+  const g = new THREE.Group();
+  const conc = mat(0xd8d4cc, { rough: 0.6 });
+  const pearl = mat(0xc83a7a, { rough: 0.25, metal: 0.4, emissive: 0xff3a9a, ei: 0.55 });
+  const pod = mat(0xc8ccd4, { rough: 0.3, metal: 0.5, emissive: 0x8ab8ff, ei: 0.4 });
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const leg = mesh(new THREE.CylinderGeometry(3.4, 4.2, 120, 12), conc, Math.cos(a) * 24, 56, Math.sin(a) * 24);
+    leg.rotation.set(Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.32);
+    g.add(leg);
+    g.add(mesh(new THREE.CylinderGeometry(4.5, 4.5, 330, 12), conc, Math.cos(a) * 7, 165, Math.sin(a) * 7));
+  }
+  g.add(mesh(new THREE.SphereGeometry(25, 32, 20), pearl, 0, 93, 0));
+  for (const y of [150, 185, 220]) g.add(mesh(new THREE.SphereGeometry(5.5, 16, 10), pearl, 0, y, 0));
+  g.add(mesh(new THREE.SphereGeometry(22.5, 32, 20), pearl, 0, 272, 0));
+  g.add(mesh(new THREE.SphereGeometry(7.5, 20, 12), pod, 0, 342, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.8, 3.2, 118, 10), mat(0xe0e2e6, { metal: 0.8, rough: 0.3 }), 0, 409, 0));
+  return g;
+}
+
+/** Shanghai Tower (632 m): a rounded-triangle glass tower that twists 120 degrees as it tapers, lit crown at night. */
+function shanghaiTower(): THREE.Group {
+  const g = new THREE.Group();
+  const H = 580, rings = 48, seg = 36;
+  const pos: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const f = i / rings, y = f * H;
+    const R = 38 * (1 - 0.5 * f) * (1 - 0.18 * f * f), twist = f * (Math.PI * 2) / 3;
+    for (let j = 0; j <= seg; j++) {
+      const th = (j / seg) * Math.PI * 2;
+      // Rounded triangle with the notch that runs up one corner.
+      const r = R * (1 + 0.1 * Math.cos(3 * th)) * (1 - 0.06 * Math.exp(-((th - Math.PI / 3) ** 2) * 40));
+      pos.push(Math.cos(th + twist) * r, y, Math.sin(th + twist) * r);
+    }
+  }
+  for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
+    const a = i * (seg + 1) + j, b = a + seg + 1;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  g.add(mesh(geo, mat(0x9fb4c8, { rough: 0.12, metal: 0.85, emissive: 0x2a4a6a, ei: 0.35 })));
+  const top = 38 * 0.5 * 0.82;
+  g.add(mesh(new THREE.CylinderGeometry(top * 0.7, top, 40, 24, 1, true), mat(0xdff4ff, { rough: 0.3, metal: 0.6, emissive: 0xbfe8ff, ei: 1.1 }), 0, H + 20, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.6, 1.6, 30, 8), mat(0xe0e2e6, { metal: 0.8, rough: 0.3 }), 0, H + 55, 0));
+  return g;
+}
+
+/** Jin Mao Tower (421 m): a pagoda of setbacks, each tier an eighth shorter than the last, silver with lit bands. */
+function jinMao(): THREE.Group {
+  const g = new THREE.Group();
+  const steel = mat(0xb8bcc4, { rough: 0.3, metal: 0.8 });
+  const band = mat(0xffe2b0, { rough: 0.4, emissive: 0xffc878, ei: 1.2 });
+  let y = 0, w = 54, h = 34;
+  for (let i = 0; i < 13 && h > 2; i++) {
+    g.add(mesh(new THREE.BoxGeometry(w, h, w), steel, 0, y + h / 2, 0));
+    g.add(mesh(new THREE.BoxGeometry(w + 1.4, 1.2, w + 1.4), band, 0, y + h, 0));
+    y += h;
+    w *= 0.93;
+    h *= 0.875;
+    if (i === 0) h = 30;
+  }
+  g.add(mesh(new THREE.ConeGeometry(w * 0.6, 40, 8), steel, 0, y + 20, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.6, 1.4, 60, 8), steel, 0, y + 70, 0));
+  for (const m of g.children) (m as THREE.Mesh).rotation.y = Math.PI / 4;
+  return g;
+}
+
+/** Shanghai World Financial Center (492 m): a square tower narrowing to a blade, with the trapezoid opening at the top. */
+function worldFinancialCenter(): THREE.Group {
+  const g = new THREE.Group();
+  const glass = mat(0x8a9cb0, { rough: 0.1, metal: 0.85, emissive: 0x1e3a5a, ei: 0.3 });
+  const H = 492, open0 = 430, open1 = 474;
+  // The body: a square plan whose two opposite faces lean in until they meet in a blade at the top.
+  const body = (y0: number, y1: number, half: (y: number) => number): THREE.BufferGeometry => {
+    const geo = new THREE.BoxGeometry(1, y1 - y0, 1, 1, 8, 1);
+    const p = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const y = y0 + (p.getY(i) + 0.5) * (y1 - y0);
+      p.setXYZ(i, p.getX(i) * 58, y, p.getZ(i) * 2 * half(y));
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const half = (y: number) => 29 * (1 - 0.9 * (y / H));
+  g.add(mesh(body(0, open0, half), glass));
+  // Two side slabs around the opening, the bridge across its top.
+  for (const x of [-1, 1]) {
+    const side = mesh(new THREE.BoxGeometry(10, open1 - open0, 2 * half(open0)), glass, x * 24, (open0 + open1) / 2, 0);
+    g.add(side);
+  }
+  g.add(mesh(new THREE.BoxGeometry(58, H - open1, 2 * half(open1)), glass, 0, (open1 + H) / 2, 0));
+  g.add(mesh(new THREE.BoxGeometry(59, 1.2, 2 * half(open0) + 1), mat(0xdff2ff, { emissive: 0xbfe0ff, ei: 1.2 }), 0, open0, 0));
   return g;
 }
 

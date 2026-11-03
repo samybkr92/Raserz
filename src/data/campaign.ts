@@ -112,7 +112,7 @@ export const CHAPTERS: ChapterDef[] = [
   C(14, 'fiesta', 500, 'Plaza Lights', 'kayo'),
   C(15, 'buenos-aires', 750, 'Obelisk Showdown'),
   C(16, 'rio', 750, 'Sugarloaf Bay', 'cruz'),
-  C(17, 'great-wall', 750, 'The Wall', 'taro'),
+  C(17, 'shanghai', 750, 'Lujiazui Lights', 'taro'),
   C(18, 'riviera', 750, 'Paris Nights', 'skye'),
   C(19, 'mumbai', 750, 'Sea Wall Showdown'),
   C(20, 'seoul', 750, 'Neon Showdown'),
@@ -217,7 +217,7 @@ export const SAMY_LINES = {
 
 export const ALGIERS_CHAPTER = 30;
 export const FINAL_CHAPTER = 31;
-/** Bejaia is raced once, in the finale: never offered anywhere else. */
+/** Bejaia is raced once in the story (the finale) and is open in Quick Race; cups and leagues never draw it. */
 export const STORY_ONLY_TRACKS = ['bejaia'];
 
 /** How hard the chapter's final rival is within its class group (the first of a class is the gentlest);
