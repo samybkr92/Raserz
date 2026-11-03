@@ -121,6 +121,11 @@ export class PostStack {
 
   setBloom(strength: number): void { if (this.bloom) this.bloom.intensity = strength; }
 
+  /** Ambient occlusion on or off (the performance governor drops it on a struggling GPU). */
+  setAO(on: boolean): void {
+    if (this.ao) this.ao.enabled = on;
+  }
+
   setBlur(v: number): void {
     this.blur.uniforms.get('amount')!.value = v;
     // No speed: skip the blur pass entirely.

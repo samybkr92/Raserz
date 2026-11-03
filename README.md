@@ -16,7 +16,9 @@ bunx vite preview  # serve the production build on http://localhost:4173
 ```
 
 Graphics: Settings → Low / Medium / High / Ultra (Ultra adds live car reflections, the wet-road mirror and 4K
-shadows; the resolution adapts to hold a steady frame rate). Press **F3** in a race for frame rate, frame time,
+shadows; the resolution adapts to hold a steady frame rate, and if the GPU still struggles at the lowest
+resolution the game redraws the mirror and reflections less often, then turns off ambient occlusion, then
+updates shadows every other frame). Press **F3** in a race for frame rate, frame time,
 resolution scale, draw calls and triangles.
 
 Driving line: Settings → Off / Braking zones / Full line. Chevrons on the racing line turn red where you need to

@@ -273,6 +273,7 @@ export class Stage {
 
   setQuality(q: Quality): void {
     this.quality = q;
+    this.resetGovernor();
     this.applyQuality();
   }
 
@@ -359,14 +360,16 @@ export class Stage {
     if (!this.perfEl || now - this.perfAt < 400) return;
     this.perfAt = now;
     const info = this.renderer.info.render;
-    this.perfEl.textContent = `${Math.round(1000 / Math.max(this.frameMs, 1))} fps · ${this.frameMs.toFixed(1)} ms\n`
+    this.perfEl.textContent = `${Math.round(1000 / Math.max(this.frameMs, 1))} fps · ${this.frameMs.toFixed(1)} ms${this.shed ? ` · saver ${this.shed}` : ''}\n`
       + `${this.quality} · resolution ${Math.round(this.dynScale * 100)}% · ${info.calls} draws · ${(info.triangles / 1e6).toFixed(2)} M tris`;
   }
 
   private adaptResolution(now: number): void {
     if (this.lastFrame) this.frameMs += (Math.min(now - this.lastFrame, 100) - this.frameMs) * 0.05;
     this.lastFrame = now;
-    if (this.isSoftwareGl || FORCE_GPU || now - this.lastScaleChange < 1200) return;
+    if (this.isSoftwareGl || FORCE_GPU) return;
+    this.govern(now);
+    if (now - this.lastScaleChange < 1200) return;
     let next = this.dynScale;
     if (this.frameMs > 19) next = Math.max(0.6, this.dynScale - 0.1);
     else if (this.frameMs < 13.5 && this.dynScale < 1) next = Math.min(1, this.dynScale + 0.05);
@@ -376,6 +379,38 @@ export class Stage {
       this.renderer.setPixelRatio(this.basePr * next);
       this.resize();
     }
+  }
+
+  /**
+   * Performance governor: when the resolution is already at its floor and frames still run long for 3 s, give up
+   * the costliest extras one step at a time (it never turns them back on mid-race; a quality change resets it).
+   * 1: wet-road mirror every third frame, 2: car reflection probe every fourth frame,
+   * 3: ambient occlusion off, 4: shadow map redrawn every other frame.
+   */
+  private shed = 0;
+  private slowSince = 0;
+  private frameNo = 0;
+
+  /** How many extras the governor has given up (shown in the F3 overlay). */
+  get shedLevel(): number { return this.shed; }
+
+  private govern(now: number): void {
+    if (this.dynScale <= 0.6 + 1e-6 && this.frameMs > 21) {
+      if (!this.slowSince) this.slowSince = now;
+      else if (now - this.slowSince > 3000 && this.shed < 4) {
+        this.shed++;
+        this.slowSince = now;
+        if (this.shed >= 3) this.post?.setAO(false);
+        if (this.shed >= 4) this.renderer.shadowMap.autoUpdate = false;
+      }
+    } else this.slowSince = 0;
+  }
+
+  private resetGovernor(): void {
+    this.shed = 0;
+    this.slowSince = 0;
+    this.post?.setAO(true);
+    this.renderer.shadowMap.autoUpdate = true;
   }
 
   private applyGrade(): void {
@@ -866,9 +901,11 @@ export class Stage {
     this.renderer.info.autoReset = false;
     this.renderer.info.reset();
     this.updateFlare();
+    const f = ++this.frameNo;
+    if (this.shed >= 4 && f % 2 === 0) this.renderer.shadowMap.needsUpdate = true;
     if (this.reflections) {
-      this.probe?.update(this.renderer, this.scene);
-      this.mirror?.update(this.renderer, this.scene, this.camera);
+      if (this.shed < 2 || f % 4 === 0) this.probe?.update(this.renderer, this.scene);
+      if (this.shed < 1 || f % 3 === 0) this.mirror?.update(this.renderer, this.scene, this.camera);
     }
     if (this.post) this.post.render(dt);
     else this.renderer.render(this.scene, this.camera);
