@@ -20,6 +20,7 @@ import { trackById, TRACKS, skyFor } from '../data/tracks';
 import { atmosphereFor } from '../data/atmosphere';
 import { CHAPTERS, chapterRaces, bossRamp, raceDifficulty, SAMY_FINALE_HP, ALGIERS_CHAPTER, STORY_ONLY_TRACKS, RIVAL_LINES, SAMY_LINES } from '../data/campaign';
 import { raceCoins, raceGold, type PowerClass, type CosmeticSlot } from '../data/economy';
+import { Rewind } from './rewind';
 import {
   loadProfile, saveProfile, newProfile, clearCampaignRace, award, unlockedSection, sectionCleared, carHP, newCarState, type Profile,
 } from '../core/profile';
@@ -143,6 +144,8 @@ export class GameEngine {
 
   // Race state
   race: Race | null = null;
+  /** Rewind buffer for the current race (not online). */
+  rewind: Rewind | null = null;
   view: RaceView | null = null;
   ctx: Ctx = { kind: 'quick' };
   lastCfg: RaceConfig | null = null;
@@ -958,6 +961,7 @@ export class GameEngine {
     }
 
     this.race = race;
+    this.rewind = this.ctx.kind === 'online' ? null : new Rewind(race);
     this.view = view;
     this.stage.mirror = view.mirror;
     this.stage.probe = view.probe;
@@ -1509,11 +1513,20 @@ export class GameEngine {
           now - this.raceShownAt < READY_TIMEOUT * 1000;
         const steps = Math.max(1, Math.round(dt / STEP));
         const sub = dt / steps;
-        if (!hold) {
+        const rw = this.rewind;
+        const wantRewind = !!rw && this.mode === 'race' && this.input.rewindHeld;
+        if (rw && wantRewind && !rw.active && rw.start()) this.audio.sfx('warp');
+        if (rw && !wantRewind && rw.active) rw.release();
+        if (rw?.active) {
+          rw.step(dt, race.events);
+        } else if (!hold) {
           for (let i = 0; i < steps; i++) {
             race.update(sub, i === 0 ? c : { ...c, item: false, ult: false, nitro: false });
           }
+          rw?.record(dt);
         }
+        document.body.classList.toggle('rewinding', !!rw?.active);
+        if (rw) document.body.dataset.rewinds = String(rw.left);
         if (online) this.hostStep(race, dt);
       }
 

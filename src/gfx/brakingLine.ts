@@ -33,7 +33,7 @@ export class BrakingLine {
 
   constructor(private readonly track: Track) {
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+      color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
     this.mesh = new THREE.InstancedMesh(chevron(), mat, COUNT);

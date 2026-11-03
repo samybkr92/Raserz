@@ -847,7 +847,8 @@ const CONTROLS: [string, string, string][] = [
   ['Drift', 'R1', 'Space'],
   ['Nitro', 'Cross / A', 'Shift or F'],
   ['Use pod / ultimate', 'Square / Triangle', 'E / Q'],
-  ['Camera', 'Right stick', 'C'],
+  ['Camera', 'Right stick press', 'C'],
+  ['Rewind (hold, 3 per race)', 'View / Share', 'Backspace'],
   ['Pause', 'Options', 'Esc or P'],
 ];
 

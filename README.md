@@ -19,6 +19,9 @@ Graphics: Settings → Low / Medium / High / Ultra (Ultra adds live car reflecti
 shadows; the resolution adapts to hold a steady frame rate). Press **F3** in a race for frame rate, frame time,
 resolution scale, draw calls and triangles.
 
+Driving line: Settings → Off / Braking zones / Full line. Chevrons on the racing line turn red where you need to
+lift or brake. Rainy tracks have standing water: deep puddles cut grip at speed, so read the road.
+
 Install on a device: Safari → Share → Add to Home Screen · Chrome → ⋮ → Install app.
 
 ## Controls
@@ -31,6 +34,8 @@ Install on a device: Safari → Share → Add to Home Screen · Chrome → ⋮ �
 | Nitro | Shift | LB | N2O |
 | Power-up | E | X | 🎁 |
 | Ultimate | Q | Y | ⚡ |
+| Rewind (hold, 3 per race) | Backspace | View / Share | — |
+| Camera | C | R3 | — |
 | Pause / Back | Esc | Start / B | ❚❚ |
 
 Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.

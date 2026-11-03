@@ -267,6 +267,10 @@ export class Input {
     return Math.abs(d) < dead ? 0 : Math.max(-1, Math.min(1, (d - Math.sign(d) * dead) / 22));
   }
 
+  private padRewind = false;
+  /** Rewind is held: Backspace, or View / Share on a controller. */
+  get rewindHeld(): boolean { return this.keys.has('backspace') || this.padRewind; }
+
   poll(dt: number): Controls {
     const k = this.keys;
     const tap = (key: string) => k.has(key) || this.tapped.has(key);
@@ -287,6 +291,7 @@ export class Input {
     this.rightStick.y = 0;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let anyPad = false;
+    this.padRewind = false;
     for (const pad of pads) {
       if (!pad) continue;
       anyPad = true;
@@ -320,6 +325,8 @@ export class Input {
       if (b(2)) item = true;
       // Y / Triangle (button 3) fires Ultimate
       if (b(3)) ult = true;
+      // View / Share (button 8) rewinds while held
+      if (b(8)) this.padRewind = true;
       this.padNav(pad, dt);
     }
     this.padConnected = anyPad;
@@ -346,7 +353,7 @@ export class Input {
     if (edge(0)) this.emit('confirm');
     if (edge(1)) this.emit('back');
     if (edge(9)) this.emit('pause');
-    if (edge(8) || edge(11)) this.emit('camera');
+    if (edge(11)) this.emit('camera');
     if (edge(4)) this.emit('tabL');
     if (edge(5)) this.emit('tabR');
     const ax = pad.axes[0] ?? 0, ay = pad.axes[1] ?? 0;

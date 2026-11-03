@@ -13,7 +13,7 @@ These notes come only from public sources: developer talks, interviews and press
 | Lighting and materials | A physically based lighting and material engine (built for Forza 5, carried into 6). Car paint has a clear coat over the base layer. | Physically based materials, clear-coat car paint, AgX tone mapping, ambient occlusion, soft fitted shadows, wet-road mirror and a live reflection probe on the player's car (Ultra). |
 | Global illumination | Later Forza games place dynamic light probes automatically (GDC 2020). | Not yet. Next step: baked irradiance probes per track. |
 | Driver AI | "Drivatars": rivals modelled on how real players drive, trained in the cloud. | Rivals follow a racing line with a personal lane, brake for corners, overtake, avoid hazards and now puddles, with a difficulty band. Next step: rivals that learn from your own laps. |
-| Assists | Braking line, rewind, and switchable driving aids. | **New:** a driving-line assist. Chevrons on the racing line turn red where you must lift or brake. Choose Off, Braking zones (the default) or Full line in Settings. Rewind is planned. |
+| Assists | Braking line, rewind, and switchable driving aids. | **New:** a driving-line assist. Chevrons on the racing line turn red where you must lift or brake. Choose Off, Braking zones (the default) or Full line in Settings. **New:** rewind. Hold Backspace, or View / Share on a controller, to roll the whole race back up to 10 seconds: cars, pods and timers. Each race allows 3 rewinds, and none online. |
 | Presentation | Night racing, rain, career, mod cards, photo mode. | Night and storm tracks, story mode, cups and tournaments. Photo mode is planned. |
 
 ## Decisions
