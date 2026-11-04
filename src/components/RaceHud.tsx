@@ -11,6 +11,7 @@ interface RaceHudProps {
 
 export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
   const lapValRef = useRef<HTMLSpanElement>(null);
+  const lapLabelRef = useRef<HTMLDivElement>(null);
   const lapTotRef = useRef<HTMLSpanElement>(null);
   const posValRef = useRef<HTMLSpanElement>(null);
   const posSupRef = useRef<HTMLElement>(null);
@@ -71,7 +72,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
     const unsubFrame = engine.onHudFrame((dt, race, inputMode) => {
       const p = race.player;
       const t = race.track;
-      const L = t.length;
+      const L = t.lapLength;
       const total = race.cfg.format === 'elimination' ? race.active.length : race.karts.length;
       const ord =
         p.place % 100 >= 11 && p.place % 100 <= 13
@@ -79,14 +80,19 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
           : (['th', 'st', 'nd', 'rd'][p.place % 10] ?? 'th');
       const curLap = Math.min(Math.max(p.lapOf(L), 1), race.laps);
 
+      const stage = !t.closed;
       if (lapValRef.current) {
-        lapValRef.current.textContent =
-          race.cfg.format === 'elimination' ? `${Math.max(p.lapOf(L), 1)}` : p.finished ? 'FIN' : `${curLap}`;
+        // A stage shows how far along the route you are instead of a lap count.
+        lapValRef.current.textContent = p.finished
+          ? 'FIN'
+          : stage
+            ? `${Math.round(Math.min(1, Math.max(0, p.raceDist / t.lapLength)) * 100)}`
+            : race.cfg.format === 'elimination' ? `${Math.max(p.lapOf(L), 1)}` : `${curLap}`;
       }
       if (lapTotRef.current) {
-        lapTotRef.current.textContent =
-          race.cfg.format === 'elimination' || p.finished ? '' : `/${race.laps}`;
+        lapTotRef.current.textContent = p.finished || (!stage && race.cfg.format === 'elimination') ? '' : stage ? '%' : `/${race.laps}`;
       }
+      if (lapLabelRef.current) lapLabelRef.current.textContent = stage ? 'STAGE' : 'LAP';
 
       if (posValRef.current) posValRef.current.textContent = `${p.place}`;
       if (posSupRef.current) posSupRef.current.textContent = ord.toUpperCase();
@@ -462,7 +468,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
             if (i === 0) ctx.moveTo(mx(pt.x), mz(pt.z));
             else ctx.lineTo(mx(pt.x), mz(pt.z));
           });
-          ctx.closePath();
+          if (race.track.closed) ctx.closePath();
           ctx.stroke();
 
           // Inner asphalt ribbon
@@ -576,7 +582,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({ engine }) => {
 
           {/* Lap */}
           <div>
-            <div className="text-[9px] font-bold tracking-[0.2em] text-neutral-400 uppercase leading-none">LAP</div>
+            <div ref={lapLabelRef} className="text-[9px] font-bold tracking-[0.2em] text-neutral-400 uppercase leading-none">LAP</div>
             <div className="font-head font-extrabold leading-none mt-0.5 flex items-baseline">
               <span ref={lapValRef} className="text-2xl text-white tabular-nums">
                 1

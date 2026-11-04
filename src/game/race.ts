@@ -100,7 +100,7 @@ export class Race {
     order.forEach((setup, i) => {
       const k = new Kart(i, setup);
       const row = Math.floor(i / 2), col = i % 2;
-      k.placeAt(this.track, -12 - row * 9.5 - col * 3.5, col ? 2.8 : -2.8);
+      k.placeAt(this.track, this.track.startS - 12 - row * 9.5 - col * 3.5, col ? 2.8 : -2.8);
       this.karts.push(k);
       if (!setup.isPlayer && !setup.remote) this.ais.push(new AIDriver(k, this, i));
     });
@@ -110,13 +110,17 @@ export class Race {
     this.updateStandings();
   }
 
-  get laps(): number { return this.cfg.format === 'elimination' ? 99 : this.cfg.format === 'chrono' ? 1 : this.cfg.laps; }
+  get laps(): number {
+    // A point-to-point stage is run once, start line to finish line.
+    if (!this.track.closed) return 1;
+    return this.cfg.format === 'elimination' ? 99 : this.cfg.format === 'chrono' ? 1 : this.cfg.laps;
+  }
   get active(): Kart[] { return this.karts.filter((k) => !k.eliminated); }
 
   // ---------- setup ----------
 
   private estLap(): number {
-    return this.track.length / (this.player.topSpeed * 0.76);
+    return this.track.lapLength / (this.player.topSpeed * 0.76);
   }
 
   private chronoStart(): number {
@@ -290,9 +294,9 @@ export class Race {
         if (k.ultWindup <= 0) this.fireUltimate(k);
       }
       if (k.ultTime > 0) updateUltimate(this, k, dt);
-      const lapBefore = k.lapOf(this.track.length);
+      const lapBefore = k.lapOf(this.track.lapLength);
       k.update(dt, c, this.track, this.time);
-      const lapAfter = k.lapOf(this.track.length);
+      const lapAfter = k.lapOf(this.track.lapLength);
       if (lapAfter > lapBefore && lapAfter >= 2) this.onLap(k, lapAfter);
       this.kartFx(k);
       this.ongoingFx(k, dt);
@@ -374,7 +378,7 @@ export class Race {
   private remotePilots = new Map<number, AIDriver>();
 
   private tryUltimate(k: Kart): void {
-    const lap = Math.max(1, k.lapOf(this.track.length));
+    const lap = Math.max(1, k.lapOf(this.track.lapLength));
     if (k.ult < 1 || k.ultLapUsed === lap || k.busted || k.ultTime > 0 || k.ultWindup > 0 || k.finished) return;
     k.ult = 0;
     k.ultLapUsed = lap;
@@ -521,7 +525,7 @@ export class Race {
   }
 
   updateStandings(): void {
-    const total = this.laps * this.track.length;
+    const total = this.laps * this.track.lapLength;
     for (const k of this.karts) {
       if (!k.finished && !k.eliminated && this.cfg.format !== 'elimination' && k.raceDist >= total) {
         k.finished = true;
@@ -585,7 +589,7 @@ export class Race {
   private finish(success?: boolean): void {
     if (this.phase === 'done') return;
     this.phase = 'done';
-    const total = this.laps * this.track.length;
+    const total = this.laps * this.track.lapLength;
     const entries: ResultEntry[] = [...this.karts].sort((a, b) => a.place - b.place).map((k) => {
       let time = k.finishTime, estimated = false;
       if (!k.finished && !k.eliminated) {

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
-/** Local turn radius at i from the circle through points i-k, i, i+k. */
-function radiusAt(p: THREE.Vector3[], i: number, k: number): number {
+/** Local turn radius at i from the circle through points i-k, i, i+k (an open path clamps at its ends). */
+function radiusAt(p: THREE.Vector3[], i: number, k: number, open = false): number {
   const n = p.length;
+  if (open && (i - k < 0 || i + k >= n)) return Infinity;
   const a = p[(i - k + n) % n], b = p[i], c = p[(i + k) % n];
   const ab = a.distanceTo(b), bc = b.distanceTo(c), ca = c.distanceTo(a);
   const area = Math.abs((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)) / 2;
@@ -27,16 +28,32 @@ export function buildLoop(control: [number, number][], samples: number, minRadiu
   return pts;
 }
 
-function relax(input: THREE.Vector3[], minRadius: number): THREE.Vector3[] {
+/**
+ * Sample an open route (a point-to-point stage) evenly and round off corners tighter than minRadius; the two ends
+ * stay where they are.
+ */
+export function buildOpen(control: [number, number][], samples: number, minRadius: number): THREE.Vector3[] {
+  const curve = new THREE.CatmullRomCurve3(control.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+  let pts = curve.getSpacedPoints(samples - 1);
+  for (let pass = 0; pass < 12; pass++) {
+    pts = relax(pts, minRadius * (1 + pass * 0.04), true);
+    const keep = pts.filter((_, i) => i % 3 === 0 || i === pts.length - 1);
+    pts = new THREE.CatmullRomCurve3(keep, false, 'centripetal').getSpacedPoints(samples - 1);
+    if (minLoopRadius(pts, 6, true) >= minRadius) break;
+  }
+  return pts;
+}
+
+function relax(input: THREE.Vector3[], minRadius: number, open = false): THREE.Vector3[] {
   let pts = input;
   const n = pts.length;
   const k = 6;
   for (let iter = 0; iter < 400; iter++) {
     const tight: number[] = [];
-    for (let i = 0; i < n; i++) if (radiusAt(pts, i, k) < minRadius) tight.push(i);
+    for (let i = 0; i < n; i++) if (radiusAt(pts, i, k, open) < minRadius) tight.push(i);
     if (tight.length === 0) break;
     const mark = new Uint8Array(n);
-    for (const i of tight) for (let d = -2 * k; d <= 2 * k; d++) mark[(i + d + n) % n] = 1;
+    for (const i of tight) for (let d = -2 * k; d <= 2 * k; d++) { const j = i + d; if (!open || (j > 0 && j < n - 1)) mark[(j + n) % n] = 1; }
     const next = pts.map((p) => p.clone());
     for (let i = 0; i < n; i++) {
       if (!mark[i]) continue;
@@ -48,8 +65,8 @@ function relax(input: THREE.Vector3[], minRadius: number): THREE.Vector3[] {
   return pts;
 }
 
-export function minLoopRadius(pts: THREE.Vector3[], k = 6): number {
+export function minLoopRadius(pts: THREE.Vector3[], k = 6, open = false): number {
   let r = Infinity;
-  for (let i = 0; i < pts.length; i++) r = Math.min(r, radiusAt(pts, i, k));
+  for (let i = 0; i < pts.length; i++) r = Math.min(r, radiusAt(pts, i, k, open));
   return r;
 }

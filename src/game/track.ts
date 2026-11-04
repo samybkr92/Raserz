@@ -2,7 +2,7 @@
 // Pure geometry (no rendering) so it runs in tests too.
 import * as THREE from 'three';
 import type { TrackDef, Surface, Sector } from '../data/tracks';
-import { buildLoop } from '../path';
+import { buildLoop, buildOpen } from '../path';
 import { REAL_TRACKS, type RealTrack } from '../data/realTracks';
 import { atmosphereFor } from '../data/atmosphere';
 
@@ -77,7 +77,23 @@ export class Track {
   readonly puddles: Puddle[] = [];
   readonly jumpsS: number[] = [];
   length = 0;
+  /** A loop (laps) or an open point-to-point stage from a start to a separate finish. */
+  readonly closed: boolean;
+  /** Number of samples along the centreline (stages scale it with their length). */
+  readonly n: number;
+  /** Start line and finish line along the path (a loop starts and finishes at 0). */
+  startS = 0;
+  finishS = 0;
   private grid = new Map<string, number[]>();
+
+  /** Race distance of one lap (loop) or of the whole stage (start line to finish line). */
+  get lapLength(): number { return this.closed ? this.length : this.finishS - this.startS; }
+
+  /** Neighbour index: wraps on a loop, clamps at the ends of a stage. */
+  ix(i: number): number {
+    const n = this.n;
+    return this.closed ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i));
+  }
 
   constructor(def: TrackDef, reverse = false) {
     this.def = def;
@@ -85,7 +101,21 @@ export class Track {
     this.real = REAL_TRACKS[def.id] ?? null;
     this.sectors = this.real ? this.real.sectors.map((s) => ({ at: s.at, name: s.name })) : def.sectors;
     let loop: THREE.Vector3[];
-    if (this.real) {
+    this.closed = !this.real?.open;
+    let n = SAMPLES;
+    if (this.real && !this.closed) {
+      let len = 0;
+      for (let i = 2; i < this.real.path.length; i += 2) len += Math.hypot(this.real.path[i] - this.real.path[i - 2], this.real.path[i + 1] - this.real.path[i - 1]);
+      n = THREE.MathUtils.clamp(Math.round(len / 2.4), SAMPLES, 12000);
+    }
+    this.n = n;
+    if (this.real && !this.closed) {
+      // A stage: the real route from start to finish, corners tighter than the barriers rounded off.
+      const control: [number, number][] = [];
+      for (let i = 0; i < this.real.path.length; i += 2) control.push([this.real.path[i], this.real.path[i + 1]]);
+      if (reverse) control.reverse();
+      loop = buildOpen(control, n, Math.min(11.2, Math.max(...this.real.half)) + MIN_CORNER_MARGIN);
+    } else if (this.real) {
       // Follow the real street centrelines; only corners tighter than the barriers get rounded off (a tighter one
       // folds the inner kerb and barrier over themselves). The city drops any building the rounded road reaches.
       const control: [number, number][] = [];
@@ -116,40 +146,42 @@ export class Track {
       const minR = Math.max(def.halfWidth, ...def.sectors.map((s) => s.halfWidth ?? 0)) + MIN_CORNER_MARGIN;
       loop = buildLoop(shape(def.radius), SAMPLES, minR);
       // Scale to the calibrated 3-minute race target lap length (~2.12 km = ~60s/lap).
-      const len0 = loop.reduce((n, p, i) => n + p.distanceTo(loop[(i + 1) % SAMPLES]), 0);
+      const len0 = loop.reduce((n, p, i) => n + p.distanceTo(loop[this.ix(i + 1)]), 0);
       loop = buildLoop(shape(def.radius * (TARGET_LENGTH / len0)), SAMPLES, minR);
     }
 
     // Start on the straightest stretch so the grid and gantry sit on a straight.
     const turn = (i: number) => {
-      const a = loop[(i - 6 + SAMPLES) % SAMPLES], b = loop[i], c = loop[(i + 6) % SAMPLES];
+      const a = loop[this.ix(i - 6)], b = loop[i], c = loop[this.ix(i + 6)];
       const v1 = new THREE.Vector3().subVectors(b, a).normalize(), v2 = new THREE.Vector3().subVectors(c, b).normalize();
       return 1 - v1.dot(v2);
     };
     let bestStart = 0, bestScore = Infinity;
-    for (let i = 0; i < SAMPLES; i += 8) {
+    if (this.closed) for (let i = 0; i < this.n; i += 8) {
       let sum = 0;
-      for (let k = -60; k <= 30; k += 3) sum += turn((i + k + SAMPLES) % SAMPLES);
+      for (let k = -60; k <= 30; k += 3) sum += turn(this.ix(i + k));
       if (sum < bestScore) { bestScore = sum; bestStart = i; }
     }
     loop = [...loop.slice(bestStart), ...loop.slice(0, bestStart)];
 
     let acc = 0;
     const up = new THREE.Vector3(0, 1, 0);
-    for (let i = 0; i < SAMPLES; i++) {
+    for (let i = 0; i < this.n; i++) {
       const p = loop[i].clone();
       if (i > 0) acc += p.distanceTo(this.points[i - 1]);
       this.points.push(p);
       this.dist.push(acc);
-      const t = new THREE.Vector3().subVectors(loop[(i + 1) % SAMPLES], loop[(i - 1 + SAMPLES) % SAMPLES]).setY(0).normalize();
+      const t = new THREE.Vector3().subVectors(loop[this.ix(i + 1)], loop[this.ix(i - 1)]).setY(0).normalize();
       this.tangents.push(t);
       this.rights.push(new THREE.Vector3().crossVectors(t, up).normalize());
     }
-    this.length = acc + this.points[SAMPLES - 1].distanceTo(this.points[0]);
+    this.length = this.closed ? acc + this.points[n - 1].distanceTo(this.points[0]) : acc;
+    // A stage: room for the grid behind the start line, and a run-off past the finish.
+    if (!this.closed) { this.startS = Math.min(80, acc * 0.1); this.finishS = Math.max(this.startS + 200, acc - 150); }
 
     this.buildProfile();
     this.buildLine();
-    for (let i = 0; i < SAMPLES; i++) {
+    for (let i = 0; i < this.n; i++) {
       const p = this.points[i];
       const key = this.cellKey(p.x, p.z);
       let arr = this.grid.get(key);
@@ -166,7 +198,7 @@ export class Track {
       const p = this.points[i];
       let best = from, bestD = Infinity;
       for (let k = -span; k <= span; k++) {
-        const j = (((from + k) % n) + n) % n;
+        const j = this.closed ? (((from + k) % n) + n) % n : Math.max(0, Math.min(n - 1, from + k));
         const d = (path[j * 2] - p.x) ** 2 + (path[j * 2 + 1] - p.z) ** 2;
         if (d < bestD) { bestD = d; best = j; }
       }
@@ -174,21 +206,21 @@ export class Track {
     };
     const out: number[] = [];
     let j = near(0, 0, n);
-    for (let i = 0; i < SAMPLES; i++) out.push((j = near(i, j, 12)));
+    for (let i = 0; i < this.n; i++) out.push((j = near(i, j, 12)));
     return out;
   }
 
   private buildProfile(): void {
     const { def, length: L } = this;
     const smoothCircular = (arr: number[], windowMeters: number): number[] => {
-      const w = Math.max(2, Math.round(windowMeters / Math.max(L / SAMPLES, 0.25)));
-      const out = new Array<number>(SAMPLES);
+      const w = Math.max(2, Math.round(windowMeters / Math.max(L / this.n, 0.25)));
+      const out = new Array<number>(this.n);
       let sum = 0;
-      for (let k = -w; k <= w; k++) sum += arr[(k + SAMPLES) % SAMPLES];
+      for (let k = -w; k <= w; k++) sum += arr[this.ix(k)];
       const span = w * 2 + 1;
-      for (let i = 0; i < SAMPLES; i++) {
+      for (let i = 0; i < this.n; i++) {
         out[i] = sum / span;
-        sum += arr[(i + w + 1) % SAMPLES] - arr[(i - w + SAMPLES) % SAMPLES];
+        sum += arr[this.ix(i + w + 1)] - arr[this.ix(i - w)];
       }
       return out;
     };
@@ -200,11 +232,11 @@ export class Track {
       const order = r.sectors.map((s, i) => ({ at: s.at, i })).sort((a, b) => a.at - b.at);
       const rawW: number[] = [];
       const rawY: number[] = [];
-      for (let i = 0; i < SAMPLES; i++) {
+      for (let i = 0; i < this.n; i++) {
         const j = idx[i];
         rawY.push(r.elev[j]);
-        const ta = this.tangents[(i - 4 + SAMPLES) % SAMPLES];
-        const tb = this.tangents[(i + 4) % SAMPLES];
+        const ta = this.tangents[this.ix(i - 4)];
+        const tb = this.tangents[this.ix(i + 4)];
         const turnMag = Math.abs(ta.x * tb.z - ta.z * tb.x);
         const cornerNarrow = Math.min(0.8, turnMag * 3.5);
         rawW.push(THREE.MathUtils.clamp(r.half[j] * 0.96 - cornerNarrow, 7.6, 11.2));
@@ -221,15 +253,15 @@ export class Track {
       const pass2 = smoothCircular(pass1, 34);
       const smoothY = smoothCircular(pass2, 18);
       const baseStartY = smoothY[0];
-      for (let i = 0; i < SAMPLES; i++) {
+      for (let i = 0; i < this.n; i++) {
         const s = this.dist[i];
-        const dStart = Math.min(s, L - s);
+        const dStart = this.closed ? Math.min(s, L - s) : Math.abs(s - this.startS) + START_FLAT * 0.2;
         const blend = THREE.MathUtils.smoothstep(dStart, START_FLAT * 0.35, START_FLAT * 1.45);
         this.points[i].y = baseStartY + (smoothY[i] - baseStartY) * blend;
       }
 
       const smoothW = smoothCircular(rawW, 24);
-      for (let i = 0; i < SAMPLES; i++) this.width.push(smoothW[i]);
+      for (let i = 0; i < this.n; i++) this.width.push(smoothW[i]);
 
       this.jumpsS.push(...def.jumps.map((jf) => (this.reverse ? (1 - jf) : jf) * L));
       this.addJumps();
@@ -245,13 +277,13 @@ export class Track {
     };
     this.jumpsS.push(...def.jumps.map((j) => (this.reverse ? (1 - j) : j) * L));
     const rawW: number[] = [];
-    for (let i = 0; i < SAMPLES; i++) {
+    for (let i = 0; i < this.n; i++) {
       const s = this.dist[i];
       const f = s / L;
       const sec = sectorOf(f);
       this.sectorAt.push(sec.i);
-      const ta = this.tangents[(i - 4 + SAMPLES) % SAMPLES];
-      const tb = this.tangents[(i + 4) % SAMPLES];
+      const ta = this.tangents[this.ix(i - 4)];
+      const tb = this.tangents[this.ix(i + 4)];
       const turnMag = Math.abs(ta.x * tb.z - ta.z * tb.x);
       const baseW = (sec.s.halfWidth ?? def.halfWidth) * 0.85 - Math.min(1.2, turnMag * 6.0);
       rawW.push(THREE.MathUtils.clamp(baseW, 5.2, 7.0));
@@ -266,7 +298,7 @@ export class Track {
     }
     // Smooth width changes over ~24 m.
     const smoothW = smoothCircular(rawW, 24);
-    for (let i = 0; i < SAMPLES; i++) this.width.push(smoothW[i]);
+    for (let i = 0; i < this.n; i++) this.width.push(smoothW[i]);
     this.addJumps();
   }
 
@@ -274,7 +306,7 @@ export class Track {
   private addJumps(): void {
     const L = this.length;
     for (const js of this.jumpsS) {
-      for (let i = 0; i < SAMPLES; i++) {
+      for (let i = 0; i < this.n; i++) {
         let d = this.dist[i] - js;
         if (d < -L / 2) d += L;
         if (d > L / 2) d -= L;
@@ -290,9 +322,9 @@ export class Track {
   }
 
   private buildLine(): void {
-    const n = SAMPLES;
+    const n = this.n;
     for (let i = 0; i < n; i++) {
-      const a = this.tangents[(i - 4 + n) % n], b = this.tangents[(i + 4) % n];
+      const a = this.tangents[this.ix(i - 4)], b = this.tangents[this.ix(i + 4)];
       const ds = this.segLen(i) * 8;
       const cross = a.x * b.z - a.z * b.x; // + = turning left in x/z
       this.curvature.push(-cross / Math.max(ds, 1e-3));
@@ -302,14 +334,14 @@ export class Track {
     const raw: number[] = [];
     for (let i = 0; i < n; i++) {
       let c = 0;
-      for (let k = 0; k < look; k++) c += this.curvature[(i + k) % n];
+      for (let k = 0; k < look; k++) c += this.curvature[this.ix(i + k)];
       c /= look;
       raw.push(THREE.MathUtils.clamp(c * 60, -1, 1) * this.width[i] * 0.62);
     }
     const sm = Math.round(18 / (this.length / n));
     for (let i = 0; i < n; i++) {
       let sum = 0;
-      for (let k = -sm; k <= sm; k++) sum += raw[(i + k + n) % n];
+      for (let k = -sm; k <= sm; k++) sum += raw[this.ix(i + k)];
       this.line.push(sum / (sm * 2 + 1));
     }
     // Safe cornering speed from radius (lateral grip ~30 m/s² race pace), worst case over the next 55 m.
@@ -320,13 +352,13 @@ export class Track {
       for (let k = 0; k < ahead; k++) {
         const d = (k * this.length) / n;
         // Allow late race braking: v² ≤ v_corner² + 2·a·d with a ≈ 24 m/s².
-        v = Math.min(v, Math.sqrt(radiusSpeed[(i + k) % n] ** 2 + 2 * 24 * d));
+        v = Math.min(v, Math.sqrt(radiusSpeed[this.ix(i + k)] ** 2 + 2 * 24 * d));
       }
       this.safeSpeed.push(v);
     }
     for (let i = 0; i < n; i++) {
       let v = Infinity;
-      for (let k = -3; k <= 3; k++) v = Math.min(v, radiusSpeed[(i + k + n) % n]);
+      for (let k = -3; k <= 3; k++) v = Math.min(v, radiusSpeed[this.ix(i + k)]);
       this.cornerSpeed.push(v);
     }
     // Standing water only where it is actually raining (a damp sunset street stays a mirror, not a lake).
@@ -370,7 +402,7 @@ export class Track {
   }
 
   private segLen(i: number): number {
-    return this.points[i].distanceTo(this.points[(i + 1) % SAMPLES]);
+    return this.points[i].distanceTo(this.points[this.ix(i + 1)]);
   }
 
   private cellKey(x: number, z: number): string {
@@ -378,12 +410,13 @@ export class Track {
   }
 
   wrapS(s: number): number {
+    if (!this.closed) return Math.max(0, Math.min(this.length, s));
     return ((s % this.length) + this.length) % this.length;
   }
 
   indexAt(s: number): number {
     const w = this.wrapS(s);
-    let lo = 0, hi = SAMPLES - 1;
+    let lo = 0, hi = this.n - 1;
     while (lo < hi) {
       const mid = (lo + hi + 1) >> 1;
       if (this.dist[mid] <= w) lo = mid; else hi = mid - 1;
@@ -394,8 +427,8 @@ export class Track {
   /** Interpolated center-line position (with elevation) at lap distance s, shifted laterally. */
   sample(s: number, lateral = 0, out = new THREE.Vector3()): THREE.Vector3 {
     const i = this.indexAt(s);
-    const j = (i + 1) % SAMPLES;
-    const s0 = this.dist[i], s1 = j === 0 ? this.length : this.dist[j];
+    const j = this.ix(i + 1);
+    const s0 = this.dist[i], s1 = j === 0 ? this.length : j === i ? s0 + 1 : this.dist[j];
     const f = THREE.MathUtils.clamp((this.wrapS(s) - s0) / Math.max(s1 - s0, 1e-6), 0, 1);
     out.lerpVectors(this.points[i], this.points[j], f);
     return out.addScaledVector(this.rights[i], lateral);
@@ -403,8 +436,8 @@ export class Track {
 
   heightAt(s: number): number {
     const i = this.indexAt(s);
-    const j = (i + 1) % SAMPLES;
-    const s0 = this.dist[i], s1 = j === 0 ? this.length : this.dist[j];
+    const j = this.ix(i + 1);
+    const s0 = this.dist[i], s1 = j === 0 ? this.length : j === i ? s0 + 1 : this.dist[j];
     const f = THREE.MathUtils.clamp((this.wrapS(s) - s0) / Math.max(s1 - s0, 1e-6), 0, 1);
     return this.points[i].y + (this.points[j].y - this.points[i].y) * f;
   }
@@ -425,7 +458,7 @@ export class Track {
       if (d < bestD) { bestD = d; best = i; }
     };
     if (hint >= 0) {
-      for (let k = -50; k <= 50; k++) scan((hint + k + SAMPLES) % SAMPLES);
+      for (let k = -50; k <= 50; k++) scan(this.ix(hint + k));
       // A hint can be stale after a teleport; fall back to the grid if we're far away.
       if (bestD > 60 * 60) best = -1;
     }
@@ -443,7 +476,7 @@ export class Track {
           for (const i of this.grid.get(`${cx + dx},${cz + dz}`) ?? []) scan(i);
         }
       }
-      if (best < 0) for (let i = 0; i < SAMPLES; i++) scan(i);
+      if (best < 0) for (let i = 0; i < this.n; i++) scan(i);
     }
     const p = this.points[best], t = this.tangents[best], r = this.rights[best];
     const along = (x - p.x) * t.x + (z - p.z) * t.z;
@@ -458,6 +491,7 @@ export class Track {
 
   deltaS(a: number, b: number): number {
     let d = b - a;
+    if (!this.closed) return d;
     if (d > this.length / 2) d -= this.length;
     if (d < -this.length / 2) d += this.length;
     return d;

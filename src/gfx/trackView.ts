@@ -2,7 +2,8 @@
 // corner apex chevron boards, space-frame LED start/finish gantry, terrain, water, scenery, landmarks & cities.
 import * as THREE from 'three';
 import type { Track } from '../game/track';
-import { SAMPLES } from '../game/track';
+/** Last ribbon index: a loop runs past the end back to sample 0, a stage stops at its last sample. */
+const END = (t: Track) => (t.closed ? t.n : t.n - 1);
 import type { Scenery, Surface } from '../data/tracks';
 import { stripeTexture, waterNormal, textTexture } from './textures';
 import { pbrSet, SURFACE_SET, type SetKey } from './pbr';
@@ -32,13 +33,13 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
 
   // ---------- road (subdivided across width with rubberized racing groove & slight crown) ----------
   const runs: { surface: Surface; from: number; to: number }[] = [];
-  for (let i = 0; i < SAMPLES; i++) {
+  for (let i = 0; i < track.n; i++) {
     const s = track.surfaces[i];
     if (runs.length && runs[runs.length - 1].surface === s) runs[runs.length - 1].to = i;
     else runs.push({ surface: s, from: i, to: i });
   }
-  if (runs.length > 1 && runs[0].surface === runs[runs.length - 1].surface) {
-    runs[0].from = runs[runs.length - 1].from - SAMPLES;
+  if (track.closed && runs.length > 1 && runs[0].surface === runs[runs.length - 1].surface) {
+    runs[0].from = runs[runs.length - 1].from - track.n;
     runs.pop();
   }
   const redDirt = ['outback', 'marrakech', 'cape'].includes(track.def.id);
@@ -49,7 +50,7 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
     if (tex.map) tex.map.anisotropy = 16;
     if (tex.normalMap) tex.normalMap.anisotropy = 16;
     const isPaved = ['asphalt', 'wet', 'cobble'].includes(run.surface);
-    const geo = roadRibbon(track, run.from, run.to + 1, 0.03, 15, isPaved);
+    const geo = roadRibbon(track, run.from, Math.min(run.to + 1, END(track)), 0.03, 15, isPaved);
     const wet = Math.max(atmo.wet, run.surface === 'wet' ? 0.72 : 0) * (['dirt', 'sand', 'snow'].includes(run.surface) ? 0.4 : 1);
     const mat = new THREE.MeshPhysicalMaterial({
       ...tex,
@@ -86,7 +87,7 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
     const edge = ribbon(
       track,
       0,
-      SAMPLES,
+      END(track),
       (i) => side * (track.width[i] - 0.42) - (painted(i) ? 0.15 : 0),
       (i) => side * (track.width[i] - 0.42) + (painted(i) ? 0.15 : 0),
       0.048,
@@ -104,7 +105,7 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
   dg.fillRect(0, 0, 4, 28);
   const dashTex = new THREE.CanvasTexture(dash);
   dashTex.wrapT = THREE.RepeatWrapping;
-  const center = ribbon(track, 0, SAMPLES, (i) => (painted(i) ? -0.11 : 0), (i) => (painted(i) ? 0.11 : 0), 0.048, 9);
+  const center = ribbon(track, 0, END(track), (i) => (painted(i) ? -0.11 : 0), (i) => (painted(i) ? 0.11 : 0), 0.048, 9);
   const centerLine = new THREE.Mesh(
     center,
     new THREE.MeshStandardMaterial({
@@ -149,7 +150,7 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
     const sh = ribbon(
       track,
       0,
-      SAMPLES,
+      END(track),
       side < 0 ? (i) => -(track.wallAt(i) + 2.2) : outer,
       side < 0 ? outer : (i) => track.wallAt(i) + 2.2,
       0.02,
@@ -296,10 +297,10 @@ function roadRibbon(track: Track, from: number, to: number, lift: number, vScale
   const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
   let row = 0;
   for (let j = from; j <= to; j++) {
-    const i = ((j % SAMPLES) + SAMPLES) % SAMPLES;
+    const N = track.n, i = ((j % N) + N) % N;
     const p = track.points[i], r = track.rights[i];
     const w = track.width[i];
-    const dist = track.dist[i] + (j >= SAMPLES ? track.length : j < 0 ? -track.length : 0);
+    const dist = track.dist[i] + (j >= N ? track.length : j < 0 ? -track.length : 0);
     const v = dist / vScale;
     const curv = Math.min(1, Math.abs(track.curvature[i]) * 85);
     const apexShift = THREE.MathUtils.clamp(-track.curvature[i] * 40, -0.5, 0.5);
@@ -352,9 +353,9 @@ function ribbon(
   const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
   let n = 0;
   for (let j = from; j <= to; j++) {
-    const i = ((j % SAMPLES) + SAMPLES) % SAMPLES;
+    const N = track.n, i = ((j % N) + N) % N;
     const p = track.points[i], r = track.rights[i];
-    const dist = track.dist[i] + (j >= SAMPLES ? track.length : j < 0 ? -track.length : 0);
+    const dist = track.dist[i] + (j >= N ? track.length : j < 0 ? -track.length : 0);
     const v = dist / vScale;
     const l = left(i), rr = right(i);
     pos.push(p.x + r.x * l, p.y + lift, p.z + r.z * l, p.x + r.x * rr, p.y + lift, p.z + r.z * rr);
@@ -389,8 +390,9 @@ function curbGeometry(track: Track, side: number, ca: THREE.Color, cb: THREE.Col
   ];
   const P = profile.length;
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
-  for (let j = 0; j < SAMPLES; j++) {
-    const i0 = j % SAMPLES, i1 = (j + 1) % SAMPLES;
+  const N = track.n;
+  for (let j = 0; j < (track.closed ? N : N - 1); j++) {
+    const i0 = j % N, i1 = (j + 1) % N;
     const c = Math.floor(track.dist[i0] / 2.6) % 2 ? ca : cb;
     const baseIdx = pos.length / 3;
     for (const ii of [i0, i1]) {
@@ -430,17 +432,18 @@ function barrierGeometry(track: Track, side: number): THREE.BufferGeometry {
   ];
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
   const P = profile.length;
-  for (let j = 0; j <= SAMPLES; j++) {
-    const i = j % SAMPLES;
+  const N = track.n, last = END(track);
+  for (let j = 0; j <= last; j++) {
+    const i = j % N;
     const p = track.points[i], r = track.rights[i];
     const base = side * track.wallAt(i);
-    const u = (j === SAMPLES ? track.length : track.dist[i]) / 5.5;
+    const u = (j === N ? track.length : track.dist[i]) / 5.5;
     profile.forEach(([dx, dy], k) => {
       const lat = base + side * -dx;
       pos.push(p.x + r.x * lat, p.y + dy, p.z + r.z * lat);
       uv.push(u, k / (P - 1));
     });
-    if (j < SAMPLES) {
+    if (j < last) {
       for (let k = 0; k < P - 1; k++) {
         const a = j * P + k, b = a + P;
         if (side > 0) idx.push(a, b, a + 1, a + 1, b, b + 1);
@@ -546,12 +549,12 @@ function buildBarrierPostsAndChevrons(track: Track, night: boolean): THREE.Group
 
   // 150 m / 100 m / 50 m braking Distance Boards + Glowing Apex Bollards on major corners
   const cornerPeaks: { idx: number; s: number; sign: number }[] = [];
-  for (let i = 40; i < SAMPLES - 40; i += 10) {
+  for (let i = 40; i < track.n - 40; i += 10) {
     const c = track.curvature[i];
     if (Math.abs(c) < 0.015) continue;
     let isPeak = true;
     for (let d = -28; d <= 28; d += 4) {
-      if (Math.abs(track.curvature[(i + d + SAMPLES) % SAMPLES]) > Math.abs(c)) {
+      if (Math.abs(track.curvature[track.ix(i + d)]) > Math.abs(c)) {
         isPeak = false;
         break;
       }

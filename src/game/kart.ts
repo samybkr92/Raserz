@@ -192,7 +192,8 @@ export class Kart {
     this.speed = 0;
     track.query(p.x, p.z, -1, this.hit);
     this.lastS = this.hit.s;
-    this.raceDist = s < 0 ? s : track.deltaS(0, this.hit.s);
+    // Race distance counts from the start line (a stage's line sits a little way into its path).
+    this.raceDist = track.closed ? (s < 0 ? s : track.deltaS(0, this.hit.s)) : this.hit.s - track.startS;
   }
 
   boost(seconds: number, mul = 1): void {
@@ -246,7 +247,9 @@ export class Kart {
     const zeroG = this.has('zerog');
     const glide = this.has('glide');
     let steer = busted || this.finished && !this.isPlayer ? 0 : c.steer;
-    const throttle = busted ? 0 : c.throttle;
+    // Past the finish of a stage everyone brakes to a stop in the run-off.
+    const runOff = !track.closed && this.finished;
+    const throttle = busted ? 0 : runOff ? (this.speed > 1 ? -0.7 : 0) : c.throttle;
     this.throttleIn = throttle;
     if (this.has('wobble')) steer += Math.sin(raceTime * 9 + this.id) * this.fxv('wobble');
     steer = THREE.MathUtils.clamp(steer, -1, 1);

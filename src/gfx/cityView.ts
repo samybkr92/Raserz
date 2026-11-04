@@ -3,7 +3,6 @@
 // real streets, parks, trees and landmarks — plus Grand Prix dressing along the barriers.
 import * as THREE from 'three';
 import type { Track } from '../game/track';
-import { SAMPLES } from '../game/track';
 import { chunkByCell, instanceProp, loadGLB } from './assets';
 import { waterNormal } from './textures';
 import { makeFacadeMaterial, pickFacadeStyle, facadeStoreys } from './facade';
@@ -344,14 +343,15 @@ function facadeTextures(style: Style, rand: () => number): {
 /** A strip following the barrier line at lateral offset `lat`(i), between heights y0..y1 (UV u = metres / uLen). */
 function wallStrip(track: Track, lat: (i: number) => number, y0: number, y1: number, uLen: number, flip: boolean, flipU = flip): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  for (let j = 0; j <= SAMPLES; j++) {
-    const i = j % SAMPLES;
+  const N = track.n, last = track.closed ? N : N - 1;
+  for (let j = 0; j <= last; j++) {
+    const i = j % N;
     const p = track.points[i], r = track.rights[i];
     const l = lat(i);
-    const u = (j === SAMPLES ? track.length : track.dist[i]) / uLen;
+    const u = (j === N ? track.length : track.dist[i]) / uLen;
     pos.push(p.x + r.x * l, p.y + y0, p.z + r.z * l, p.x + r.x * l, p.y + y1, p.z + r.z * l);
     uv.push(flipU ? -u : u, 0, flipU ? -u : u, 1);
-    if (j < SAMPLES) { const a = j * 2; if (flip) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    if (j < last) { const a = j * 2; if (flip) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

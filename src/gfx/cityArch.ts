@@ -3,7 +3,6 @@
 // and detailed architectural street-front facades + iconic city landmarks.
 import * as THREE from 'three';
 import type { Track } from '../game/track';
-import { SAMPLES } from '../game/track';
 import { textTexture } from './textures';
 
 export interface CityArchSpec {
@@ -506,12 +505,12 @@ function buildBoulevardSidewalks(track: Track, spec: CityArchSpec): THREE.Group 
   const curbB = new THREE.Color(spec.trimColor);
 
   const step = 2; // Every 2nd sample for low vertex count and crisp silhouette
-  const count = Math.floor(SAMPLES / step);
+  const count = Math.floor(track.n / step);
 
   for (const side of [-1, 1]) {
     const startVert = pos.length / 3;
     for (let j = 0; j <= count; j++) {
-      const i = (j * step) % SAMPLES;
+      const i = (j * step) % track.n;
       const p = track.points[i];
       const r = track.rights[i];
       const wall = track.wallAt(i);
