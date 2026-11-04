@@ -400,13 +400,36 @@ export class KartView {
     this.mixers.push(fm);
 
     this.buildBrakeHardware(scale, isKart, driver.colors.accent);
+    const before = new Set(this.body.children);
     this.buildCosmetics(scale, isKart);
+    // Aero kit, decals and exhausts are close-up detail: dropped for distant cars (setLod).
+    for (const c of this.body.children) if (!before.has(c)) this.lodDetail.push(c);
+    if (this.extras.seated) this.lodDetail.push(this.extras.seated);
     // Imported real cars carry their own modelled lamps; the add-on light bars are for the Blender buggies only.
     this.buildCarLighting(isKart);
     this.buildStatusVisuals();
     if (!this.kart.isPlayer) this.makeFadeable();
+    // Shadows come from the body and wheels only: small parts add shadow draw calls nobody sees.
+    this.body.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = false; });
+    model.traverse((o) => { if ((o as THREE.Mesh).isMesh && !this.lodDetail.includes(o)) o.castShadow = true; });
+    this.shadowMeshes = [];
+    model.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.castShadow) this.shadowMeshes.push(o); });
     this.loaded = true;
   }
+
+  /** Close-up detail hidden on distant cars, and the meshes that cast this car's shadow. */
+  private lodDetail: THREE.Object3D[] = [];
+  private shadowMeshes: THREE.Object3D[] = [];
+  private lod = 0;
+
+  /** Level of detail by distance: 0 everything, 1 no small parts or driver, 2 also no shadow. */
+  setLod(level: 0 | 1 | 2): void {
+    if (level === this.lod || !this.loaded) return;
+    for (const o of this.lodDetail) o.visible = level === 0 && (o !== this.extras.seated || !this.parked);
+    for (const o of this.shadowMeshes) o.castShadow = level < 2;
+    this.lod = level;
+  }
+
 
   /** Ventilated steel brake rotors and painted calipers tucked inside each wheel hub. */
   private buildBrakeHardware(scale: number, isKart: boolean, accent: number): void {
@@ -432,11 +455,13 @@ export class KartView {
     for (const w of this.wheels) {
       const side = Math.sign(w.node.position.x) || 1;
       const rotor = new THREE.Mesh(rotorGeo, rotorMat);
+      this.lodDetail.push(rotor);
       rotor.position.x = -side * (0.075 / scale);
       w.node.add(rotor);
       const cal = new THREE.Mesh(caliperGeo, caliperMat);
       cal.position.set(-side * (0.065 / scale), r * 0.35, -r * 0.45);
       cal.userData.caliper = true;
+      this.lodDetail.push(cal);
       w.node.add(cal);
     }
   }
@@ -1012,7 +1037,7 @@ export class KartView {
     } else {
       this.body.rotation.y *= Math.exp(-12 * dt);
       if (this.flyer) this.flyer.visible = false;
-      if (this.extras.seated) this.extras.seated.visible = !this.parked;
+      if (this.extras.seated) this.extras.seated.visible = !this.parked && this.lod === 0;
     }
 
     const shrink = k.has('shrink') ? 0.5 : 1;

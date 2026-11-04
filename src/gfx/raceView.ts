@@ -33,6 +33,8 @@ export class RaceView {
   /** Fires when a kart near the camera hits standing water (audio). */
   onSplash: ((power: number) => void) | null = null;
   private splashT = 0;
+  /** Rival cars far from the camera this frame (skipped by the reflection passes). */
+  readonly farKarts: THREE.Object3D[] = [];
   private reticleMat: THREE.SpriteMaterial | null = null;
 
   constructor(readonly race: Race) {
@@ -117,11 +119,15 @@ export class RaceView {
     this.puddles?.update(this.time);
     this.brakingLine?.update(race.player, race.phase !== 'done');
     this.splashT -= dt;
+    this.farKarts.length = 0;
     for (const v of this.karts) {
       const k = v.kart;
       const ground = race.track.heightAt(k.hit.s);
       const camD = k.isPlayer ? 99 : k.pos.distanceTo(this.camera);
       v.update(dt, ground, THREE.MathUtils.clamp((camD - 1.9) / 1.4, 0, 1));
+      // Distant cars drop their small parts, then their shadows (the player's car keeps everything).
+      v.setLod(k.isPlayer || camD < 55 ? 0 : camD < 140 ? 1 : 2);
+      if (!k.isPlayer && camD > 30) this.farKarts.push(v.root);
       if (k.eliminated) continue;
       // Tyre effects.
       const back = k.pos.clone().addScaledVector(k.forward, -1.4);

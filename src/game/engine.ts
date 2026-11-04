@@ -199,6 +199,8 @@ export class GameEngine {
   private hudFrameListeners = new Set<(dt: number, race: Race, inputMode: InputMode) => void>();
 
   constructor(canvas: HTMLCanvasElement, touchRoot: HTMLElement) {
+    // Ultra used to be everyone's default: unless the player chose it, start from the graphics chip instead.
+    if (!this.profile.settings.qualityChosen) this.profile.settings.quality = 'auto';
     const q = this.profile.settings.quality;
     this.stage = new Stage(canvas, q === 'auto' ? autoQuality() : q);
     // Storm tracks: thunder rolls in after each lightning strike (only while racing).
@@ -468,6 +470,7 @@ export class GameEngine {
 
   setQuality(q: Profile['settings']['quality']): void {
     this.profile.settings.quality = q;
+    this.profile.settings.qualityChosen = q !== 'auto';
     this.stage.setQuality(q === 'auto' ? autoQuality() : (q as Quality));
     this.save();
     if (this.mode === 'menu') {
@@ -956,6 +959,7 @@ export class GameEngine {
     this.view?.dispose();
     this.stage.mirror = null;
     this.stage.probe = null;
+    this.stage.reflectionSkip = [];
     const race = new Race(cfg);
     const view = new RaceView(race);
     try {
@@ -982,6 +986,7 @@ export class GameEngine {
     this.view = view;
     this.stage.mirror = view.mirror;
     this.stage.probe = view.probe;
+    this.stage.reflectionSkip = view.farKarts;
     this.stage.setEnvironment(cfg.track.palette, atmosphereFor(cfg.track.id));
     this.stage.setHaze(true);
     const atmo = atmosphereFor(cfg.track.id);

@@ -815,9 +815,13 @@ export const SettingsScreen: React.FC<MenuProps> = ({ engine }) => {
       <Header engine={engine} eyebrow="Settings" title="Graphics and sound" />
       <section className="rz-col rz-center" style={{ maxWidth: 820, gap: 26 }}>
         <Field label="Graphics quality" aside={<span className="rz-small">Resolution adapts to hold a steady frame rate</span>}>
+          <button type="button" className={`rz-item ${s.quality === 'auto' ? 'on' : ''}`} style={{ marginBottom: 8 }} onClick={() => engine.setQuality('auto')}>
+            <span className="rz-grow rz-h3" style={{ fontSize: 17 }}>Auto (recommended)</span>
+            <span className="rz-small">{s.quality === 'auto' ? `Picked for your graphics chip: ${q}` : 'Match your graphics chip'}</span>
+          </button>
           <div className="rz-tiles" style={{ gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
             {QUALITY_ORDER.map((k) => (
-              <button key={k} type="button" className={`rz-item ${q === k ? 'on' : ''}`} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6, minHeight: 92 }} onClick={() => engine.setQuality(k)}>
+              <button key={k} type="button" className={`rz-item ${s.quality !== 'auto' && q === k ? 'on' : ''}`} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6, minHeight: 92 }} onClick={() => engine.setQuality(k)}>
                 <span className="rz-h3">{k}</span><span className="rz-small">{SPECS[k]}</span>
               </button>
             ))}

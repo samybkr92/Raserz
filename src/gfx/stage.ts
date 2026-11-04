@@ -15,8 +15,23 @@ export type GaragePreset = 'auto' | 'front' | 'side' | 'rear' | 'driver';
 
 export const isTouchDevice = (): boolean => matchMedia('(pointer: coarse)').matches;
 
+/**
+ * Pick a starting quality from the graphics chip: software rendering gets Low, phones/tablets and integrated laptop
+ * chips Medium, Apple M-series and gaming cards High. Ultra (live reflections, 4K shadows) is opt-in in Settings.
+ */
 export function autoQuality(): Quality {
-  return 'ultra';
+  let name = '';
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
+    const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+    name = String((ext && gl?.getParameter(ext.UNMASKED_RENDERER_WEBGL)) ?? gl?.getParameter(gl.RENDERER) ?? '');
+  } catch {
+    name = '';
+  }
+  if (/SwiftShader|llvmpipe|Software|Microsoft Basic Render/i.test(name)) return 'low';
+  if (isTouchDevice()) return /Apple|Adreno \(TM\) (7|8)\d\d|Mali-G7\d/i.test(name) ? 'medium' : 'low';
+  if (/Apple M\d|GeForce|RTX|GTX|Radeon RX|Radeon Pro|Arc A\d/i.test(name)) return 'high';
+  return 'medium';
 }
 
 interface Preset {
@@ -842,6 +857,8 @@ export class Stage {
   }
 
   mirror: WetMirror | null = null;
+  /** Objects left out of the reflection passes this frame (the race view fills it with distant cars). */
+  reflectionSkip: THREE.Object3D[] = [];
   probe: CarProbe | null = null;
 
   // ---------- thunderstorm (Bejaia): lightning flashes, a bolt in the sky, thunder after ----------
@@ -921,9 +938,13 @@ export class Stage {
     this.updateFlare();
     const f = ++this.frameNo;
     if (this.shed >= 4 && f % 2 === 0) this.renderer.shadowMap.needsUpdate = true;
-    if (this.reflections) {
+    if (this.reflections && (this.probe || this.mirror)) {
+      // Distant rivals are left out of the reflection passes (they would barely show, at a full redraw each).
+      const hidden: THREE.Object3D[] = [];
+      for (const o of this.reflectionSkip) if (o.visible) { o.visible = false; hidden.push(o); }
       if (this.shed < 2 || f % 4 === 0) this.probe?.update(this.renderer, this.scene);
       if (this.shed < 1 || f % 3 === 0) this.mirror?.update(this.renderer, this.scene, this.camera);
+      for (const o of hidden) o.visible = true;
     }
     if (this.post) this.post.render(dt);
     else this.renderer.render(this.scene, this.camera);

@@ -55,7 +55,7 @@ export interface Profile {
   campaign: { cleared: Record<number, number>; bosses: number[]; samyBeaten: boolean };
   trophies: Trophies;
   stats: Stats;
-  settings: { quality: 'auto' | 'low' | 'medium' | 'high' | 'ultra'; muted: boolean; name?: string; steer?: 'drag' | 'tilt'; assist?: 'off' | 'braking' | 'full' };
+  settings: { quality: 'auto' | 'low' | 'medium' | 'high' | 'ultra'; muted: boolean; /** The player picked a quality themselves (otherwise it follows the graphics chip). */ qualityChosen?: boolean; name?: string; steer?: 'drag' | 'tilt'; assist?: 'off' | 'braking' | 'full' };
   /** Active tournament snapshot (resumable). */
   tournament: unknown | null;
 }
@@ -83,7 +83,7 @@ export function newProfile(): Profile {
     campaign: { cleared: {}, bosses: [], samyBeaten: false },
     trophies: { badges: [], cups: [], intercontinental: false, worldCup: false, leagues: [], chronoRelic: false },
     stats: { races: 0, wins: 0, podiums: 0, coinsEarned: 0, hits: 0, ultimates: 0, busts: 0, bestLaps: {} },
-    settings: { quality: 'ultra', muted: false },
+    settings: { quality: 'auto', muted: false },
     tournament: null,
   };
 }

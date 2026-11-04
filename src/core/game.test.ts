@@ -117,7 +117,7 @@ describe('Raserz Core Career, Economy & Tournament Logic', () => {
     const { PAINT_COLORS, COSMETICS } = await import('../data/economy');
 
     const p = newProfile();
-    assert.equal(p.settings.quality, 'ultra', 'Default graphics quality must be ultra');
+    assert.equal(p.settings.quality, 'auto', 'New players start on auto quality (picked from their graphics chip)');
     assert.ok(PAINT_COLORS.length >= 12, 'Must provide 12+ paint colors');
     assert.ok(COSMETICS.some((c) => c.id === 'finish-satin'), 'Must include Satin finish');
     assert.ok(COSMETICS.some((c) => c.id === 'finish-carbon'), 'Must include Carbon Weave finish');
