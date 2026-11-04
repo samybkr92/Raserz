@@ -164,7 +164,12 @@ export class RaceView {
     }
     for (const e of race.entities) {
       const m = this.entityMeshes.get(e.id);
-      if (m) updateEntityMesh(m, e, race.track, this.time);
+      if (!m) continue;
+      updateEntityMesh(m, e, race.track, this.time);
+      // Pods, pads and props far down the road are a few pixels: skip their draw calls until they come near.
+      const far = m.position.distanceToSquared(this.camera) > 220 * 220;
+      if (far) { if (m.visible) { m.visible = false; m.userData.farHidden = true; } }
+      else if (m.userData.farHidden) { m.visible = true; m.userData.farHidden = false; }
     }
     this.updateLocks();
     this.effects.update(dt);
