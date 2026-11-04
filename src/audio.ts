@@ -555,6 +555,10 @@ export class Audio {
       case 'deny': this.tone(196, 0.16, { type: 'triangle', gain: 0.12, to: 150 }); this.noise(0.05, { type: 'lowpass', freq: 600, gain: 0.08 }); break;
       // ----- race
       case 'tick': for (let i = 0; i < 3; i++) this.tone(880, 0.12, { type: 'triangle', gain: 0.14, delay: i * 0.6, wet: 0.2 }); this.tone(1760, 0.5, { type: 'triangle', gain: 0.16, delay: 1.8, wet: 0.35 }); break;
+      case 'trick':
+        this.noise(0.45, { type: 'bandpass', freq: 500, freqTo: 2800, q: 1.4, gain: 0.14, attack: 0.04, wet: 0.3 });
+        this.bell(1568, 0.35, 0.06, 0.05);
+        break;
       case 'count': this.tone(660, 0.16, { type: 'triangle', gain: 0.16, wet: 0.25 }); this.tone(1320, 0.1, { gain: 0.04 }); break;
       case 'go': this.tone(1320, 0.6, { type: 'triangle', gain: 0.18, wet: 0.4 }); this.tone(1980, 0.5, { gain: 0.06, wet: 0.4 }); this.noise(0.3, { type: 'highpass', freq: 4000, gain: 0.04, wet: 0.4 }); break;
       case 'clock': this.noise(0.02, { type: 'highpass', freq: 5000, gain: 0.12 }); this.tone(2100, 0.025, { type: 'square', gain: 0.03, lp: 3000 }); break;

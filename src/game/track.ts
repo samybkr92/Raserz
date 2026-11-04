@@ -6,6 +6,9 @@ import { buildLoop, buildOpen } from '../path';
 import { REAL_TRACKS, type RealTrack } from '../data/realTracks';
 import { atmosphereFor } from '../data/atmosphere';
 
+/** A stunt ramp on half the road: a kicker launches straight, a roll ramp is tilted and throws the car into a barrel roll. */
+export interface Ramp { s: number; lat: number; half: number; len: number; h: number; kind: 'kicker' | 'roll'; side: number }
+
 /** Standing water on a wet road: an ellipse len x w metres at lap distance s, lateral offset lat. */
 export interface Puddle { s: number; lat: number; len: number; w: number; deep: number }
 
@@ -75,6 +78,8 @@ export class Track {
   readonly cornerSpeed: number[] = [];
   /** Standing water on wet tracks (aquaplaning in kart physics, mirror pools in the view). */
   readonly puddles: Puddle[] = [];
+  /** Stunt ramps (point-to-point stages). */
+  readonly ramps: Ramp[] = [];
   readonly jumpsS: number[] = [];
   length = 0;
   /** A loop (laps) or an open point-to-point stage from a start to a separate finish. */
@@ -385,6 +390,48 @@ export class Track {
     // Standing water only where it is actually raining (a damp sunset street stays a mirror, not a lake).
     const atmo = atmosphereFor(this.def.id);
     this.buildPuddles(atmo.weather.includes('rain') ? atmo.wet : 0, this.def.id);
+    if (!this.closed) this.buildRamps();
+  }
+
+  /** Stunt ramps on the straightest stretches of a stage, about every 650 m, kickers and roll ramps in turn. */
+  private buildRamps(): void {
+    const step = 650;
+    let k = 0;
+    for (let s0 = this.startS + 320; s0 < this.finishS - 260; s0 += step) {
+      let best = -1, bestC = Infinity;
+      for (let s = s0 - 140; s <= s0 + 140; s += 10) {
+        let c = 0;
+        for (let d = -40; d <= 80; d += 8) c += Math.abs(this.curvature[this.indexAt(s + d)]);
+        if (this.jumpsS.some((j) => Math.abs(j - s) < 90) || this.puddles.some((p) => Math.abs(p.s - s) < 40)) continue;
+        if (c < bestC) { bestC = c; best = s; }
+      }
+      if (best < 0 || bestC > 0.35) continue;
+      const i = this.indexAt(best);
+      const side = k % 2 ? 1 : -1;
+      const kind = k % 3 === 2 ? 'roll' : 'kicker';
+      this.ramps.push({ s: best, lat: side * this.width[i] * 0.45, half: Math.min(2.8, this.width[i] * 0.42), len: 9, h: kind === 'roll' ? 1.5 : 1.7, kind, side });
+      k++;
+    }
+  }
+
+  /** Height a ramp adds to the road at (s, lat) (0 off every ramp). */
+  rampAt(s: number, lat: number): number {
+    for (const r of this.ramps) {
+      const ds = s - r.s;
+      if (ds < 0 || ds > r.len) continue;
+      const dl = (lat - r.lat) / r.half;
+      if (dl < -1 || dl > 1) continue;
+      const rise = r.h * (ds / r.len);
+      // A roll ramp is banked: higher on its outer side, so the car leaves it twisting.
+      return r.kind === 'roll' ? rise * (0.45 + 0.55 * (0.5 + 0.5 * dl * r.side)) : rise;
+    }
+    return 0;
+  }
+
+  /** The ramp under (s, lat), if any. */
+  rampUnder(s: number, lat: number): Ramp | null {
+    for (const r of this.ramps) if (s >= r.s && s <= r.s + r.len && Math.abs(lat - r.lat) <= r.half) return r;
+    return null;
   }
 
   /** Puddles on wet tracks: most gather along the edges, one in three spreads across the racing line. */

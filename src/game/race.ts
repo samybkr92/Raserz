@@ -296,6 +296,13 @@ export class Race {
       if (k.ultTime > 0) updateUltimate(this, k, dt);
       const lapBefore = k.lapOf(this.track.lapLength);
       k.update(dt, c, this.track, this.time);
+      if (k.stunt) {
+        if (k.isPlayer) {
+          this.emit({ type: 'msg', text: k.stunt, color: k.stunt === 'BAD LANDING' ? '#ff3b3b' : '#ffffff' });
+          this.emit({ type: 'sfx', name: k.stunt === 'BAD LANDING' ? 'bump' : k.stunt.startsWith('CLEAN') ? 'boost' : 'trick', kart: k });
+        }
+        k.stunt = null;
+      }
       const lapAfter = k.lapOf(this.track.lapLength);
       if (lapAfter > lapBefore && lapAfter >= 2) this.onLap(k, lapAfter);
       this.kartFx(k);

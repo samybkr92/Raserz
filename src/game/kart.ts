@@ -69,6 +69,16 @@ export class Kart {
   vy = 0;
   airborne = false;
   airTime = 0;
+  /** Air trick in progress: a flat 360 spin or a barrel roll (`t` of `dur` seconds, `dir` = +1 / -1). */
+  trick: { kind: 'spin' | 'roll'; dir: number; t: number; dur: number } | null = null;
+  /** Tricks completed during the current jump. */
+  tricks = 0;
+  /** A stunt call-out for the race to show (consumed each step). */
+  stunt: string | null = null;
+  private prevDrift = false;
+  /** The current jump came off a stunt ramp (long airtime: room for a trick). */
+  rampAir = false;
+  private onRamp: import('./track').Ramp | null = null;
   landImpact = 0;
   onRoad = true;
   surface: Surface = 'asphalt';
@@ -252,6 +262,24 @@ export class Kart {
     const throttle = busted ? 0 : runOff ? (this.speed > 1 ? -0.7 : 0) : c.throttle;
     this.throttleIn = throttle;
     if (this.has('wobble')) steer += Math.sin(raceTime * 9 + this.id) * this.fxv('wobble');
+    // Air tricks: tap drift in the air for a flat 360, with steering for a barrel roll that way.
+    if (this.airborne && !this.has('zerog') && !this.has('glide')) {
+      if (!this.trick && c.drift && !this.prevDrift && this.airTime > 0.12) {
+        const roll = Math.abs(c.steer) > 0.45;
+        this.trick = { kind: roll ? 'roll' : 'spin', dir: Math.sign(c.steer) || 1, t: 0, dur: roll ? 0.9 : 0.8 };
+      }
+      if (this.trick) {
+        this.trick.t += dt;
+        if (this.trick.t >= this.trick.dur) {
+          this.tricks++;
+          this.nitro = Math.min(1, this.nitro + 0.18);
+          this.ult = Math.min(1, this.ult + 0.04);
+          this.stunt = this.trick.kind === 'roll' ? 'BARREL ROLL' : '360 SPIN';
+          this.trick = null;
+        }
+      }
+    }
+    this.prevDrift = c.drift;
     steer = THREE.MathUtils.clamp(steer, -1, 1);
 
     track.query(this.pos.x, this.pos.z, this.hit.index, this.hit);
@@ -393,8 +421,18 @@ export class Kart {
       }
     }
 
-    // Vertical: follow the ground, launch off crests, glide/float effects.
-    const ground = track.heightAt(this.hit.s);
+    // Vertical: follow the ground (and any stunt ramp), launch off crests and ramps, glide/float effects.
+    const ramp = track.ramps.length ? track.rampUnder(this.hit.s, this.hit.lateral) : null;
+    const ground = track.heightAt(this.hit.s) + (ramp ? track.rampAt(this.hit.s, this.hit.lateral) : 0);
+    // Off the lip of a ramp at speed: a big launch (and a roll ramp throws the car into a barrel roll).
+    if (this.onRamp && !ramp && !this.airborne && Math.abs(this.speed) > 12) {
+      this.airborne = true;
+      this.vy = Math.max(this.vy, 0) + 3 + Math.abs(this.speed) * 0.12;
+      this.tricks = 0;
+      this.rampAir = true;
+      if (this.onRamp.kind === 'roll') this.trick = { kind: 'roll', dir: this.onRamp.side, t: 0, dur: 0.9 };
+    }
+    this.onRamp = ramp;
     const hover = glide ? 3 : zeroG ? 4 : 0;
     if (hover > 0) {
       this.pos.y += (ground + hover - this.pos.y) * Math.min(1, 4 * dt);
@@ -410,6 +448,19 @@ export class Kart {
         this.vy = 0;
         this.airborne = false;
         this.airTime = 0;
+        // Landing mid-trick costs speed; landing tricks clean pays out a boost.
+        if (this.trick && this.trick.t < this.trick.dur * 0.82) {
+          this.speed *= 0.55;
+          this.vel.multiplyScalar(0.55);
+          this.landImpact = 1;
+          this.stunt = 'BAD LANDING';
+        } else if (this.tricks > 0) {
+          this.boost(0.7 + this.tricks * 0.25, 1.05 + this.tricks * 0.02);
+          this.stunt = this.tricks > 1 ? `CLEAN LANDING x${this.tricks}` : 'CLEAN LANDING';
+        }
+        this.trick = null;
+        this.tricks = 0;
+        this.rampAir = false;
       }
     } else {
       const predicted = this.pos.y + this.vy * dt - 0.5 * G * dt * dt;

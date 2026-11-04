@@ -153,6 +153,7 @@ export class KartView {
   readonly root = new THREE.Group();
   private readonly tilt = new THREE.Group();
   private readonly body = new THREE.Group();
+  private readonly trickNode = new THREE.Group();
   private wheels: { node: THREE.Object3D; spinNode: THREE.Object3D; front: boolean }[] = [];
   private driverSeat: THREE.Object3D | null = null;
   private flyer: THREE.Object3D | null = null;
@@ -182,7 +183,11 @@ export class KartView {
   constructor(kart: Kart, private readonly world: THREE.Group, private readonly night = false) {
     this.kart = kart;
     this.root.add(this.tilt);
-    this.tilt.add(this.body);
+    // Air tricks turn the car about its middle, not its wheels: a pivot 0.8 m up between the tilt and the body.
+    this.trickNode.position.y = 0.8;
+    this.body.position.y = -0.8;
+    this.tilt.add(this.trickNode);
+    this.trickNode.add(this.body);
     const blob = new THREE.Mesh(
       new THREE.PlaneGeometry(4.3, 5.4),
       new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
@@ -1066,6 +1071,14 @@ export class KartView {
     this.tilt.rotation.y += (targetYaw - this.tilt.rotation.y) * f;
     this.tilt.rotation.z += (roll - this.tilt.rotation.z) * f;
     this.tilt.rotation.x = k.pitch + this.dynPitch + (k.airborne ? Math.min(k.airTime * 0.28, 0.24) : 0);
+    // Barrel roll about the car's length, flat spin about its height (eased in and out).
+    if (k.trick) {
+      const f = Math.min(1, k.trick.t / k.trick.dur);
+      const a = (f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2) * Math.PI * 2 * k.trick.dir;
+      this.trickNode.rotation.set(0, k.trick.kind === 'spin' ? a : 0, k.trick.kind === 'roll' ? a : 0);
+    } else if (this.trickNode.rotation.y !== 0 || this.trickNode.rotation.z !== 0) {
+      this.trickNode.rotation.set(0, 0, 0);
+    }
 
     const squash = 1 - k.landImpact * 0.14;
     this.body.scale.set(1, squash, 1);

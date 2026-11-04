@@ -2,6 +2,7 @@
 // corner apex chevron boards, space-frame LED start/finish gantry, terrain, water, scenery, landmarks & cities.
 import * as THREE from 'three';
 import type { Track } from '../game/track';
+import { buildStreetEdges } from './streetEdge';
 /** Last ribbon index: a loop runs past the end back to sample 0, a stage stops at its last sample. */
 const END = (t: Track) => (t.closed ? t.n : t.n - 1);
 import type { Scenery, Surface } from '../data/tracks';
@@ -139,7 +140,14 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
     roughness: 0.96,
   });
   const ca = new THREE.Color(pal.curbA), cb = new THREE.Color(pal.curbB);
-  for (const side of [-1, 1]) {
+  // Real cities: a street, not a circuit (granite kerb, raised pavement, railing, street trees).
+  const street = !!track.real;
+  if (street) {
+    const edges = buildStreetEdges(track);
+    group.add(edges.group);
+    flat.push(...edges.flat);
+  }
+  for (const side of street ? [] : [-1, 1]) {
     const curb = new THREE.Mesh(curbGeometry(track, side, ca, cb), curbMat);
     curb.receiveShadow = true;
     curb.castShadow = true;
@@ -165,13 +173,13 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
   // ---------- Motorsport TecPro / Armco Barriers + Steel Support Posts + Corner Apex Chevrons ----------
   const stripe = stripeTexture(pal.wall, 0xf8fafc);
   const wallMat = new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.42, metalness: 0.16 });
-  for (const side of [-1, 1]) {
+  for (const side of street ? [] : [-1, 1]) {
     const wall = new THREE.Mesh(barrierGeometry(track, side), wallMat);
     wall.castShadow = true;
     wall.receiveShadow = true;
     group.add(wall);
   }
-  group.add(buildBarrierPostsAndChevrons(track, !!pal.night));
+  if (!street) group.add(buildBarrierPostsAndChevrons(track, !!pal.night));
 
   // ---------- Real City or Procedural Landscape ----------
   const cityMap = track.real ? await loadCityMap(track.def.id) : null;

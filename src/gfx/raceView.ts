@@ -12,6 +12,7 @@ import { makeEntityMesh, updateEntityMesh } from './entityView';
 import { buildPuddles, type PuddleView } from './puddles';
 import { BrakingLine } from './brakingLine';
 import { buildFlags, type FlagsView } from './flags';
+import { buildRamps } from './ramps';
 
 const SURFACE_DUST: Record<string, number> = { dirt: 0xb8915a, sand: 0xe8c890, snow: 0xffffff, wet: 0xc8d8e8, cobble: 0xd8d0c0, asphalt: 0xe8e8f0 };
 
@@ -50,6 +51,8 @@ export class RaceView {
     if (this.puddles) this.group.add(this.puddles.mesh);
     this.brakingLine = new BrakingLine(this.race.track);
     this.group.add(this.brakingLine.mesh);
+    const ramps = buildRamps(this.race.track);
+    if (ramps) this.group.add(ramps);
     // The host country's flags along the route.
     this.flags = buildFlags(this.race.track, this.race.track.def.flag);
     if (this.flags) this.group.add(this.flags.group);

@@ -341,7 +341,7 @@ function facadeTextures(style: Style, rand: () => number): {
 
 
 /** A strip following the barrier line at lateral offset `lat`(i), between heights y0..y1 (UV u = metres / uLen). */
-function wallStrip(track: Track, lat: (i: number) => number, y0: number, y1: number, uLen: number, flip: boolean, flipU = flip): THREE.BufferGeometry {
+function wallStrip(track: Track, lat: (i: number) => number, y0: number, y1: number, uLen: number, flip: boolean, flipU = flip, keep?: (i: number) => boolean): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
   const N = track.n, last = track.closed ? N : N - 1;
   for (let j = 0; j <= last; j++) {
@@ -351,7 +351,7 @@ function wallStrip(track: Track, lat: (i: number) => number, y0: number, y1: num
     const u = (j === N ? track.length : track.dist[i]) / uLen;
     pos.push(p.x + r.x * l, p.y + y0, p.z + r.z * l, p.x + r.x * l, p.y + y1, p.z + r.z * l);
     uv.push(flipU ? -u : u, 0, flipU ? -u : u, 1);
-    if (j < last) { const a = j * 2; if (flip) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    if (j < last && (!keep || keep(i))) { const a = j * 2; if (flip) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -1187,7 +1187,12 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     bg.fillText('R A S E R Z', seg * 1.5, 60);
     const banner = tex(bc);
     const bm = new THREE.MeshStandardMaterial({ map: banner, roughness: 0.55, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: lit > 0 ? 0.35 : 0.05, polygonOffset: true, polygonOffsetFactor: -1 });
-    for (const side of [-1, 1]) group.add(new THREE.Mesh(wallStrip(track, (i) => side * (track.wallAt(i) - 0.15), 0.1, 0.58, 13, side < 0, side > 0), bm));
+    // Sponsor boards only around the start and the finish: the rest of the route is an open street.
+    const nearLine = (i: number) => {
+      const d = track.dist[i];
+      return track.closed ? Math.min(d, track.length - d) < 220 : (d > track.startS - 40 && d < track.startS + 220) || (d > track.finishS - 220 && d < track.finishS + 40);
+    };
+    for (const side of [-1, 1]) group.add(new THREE.Mesh(wallStrip(track, (i) => side * (track.wallAt(i) - 0.15), 0.25, 0.73, 13, side < 0, side > 0, nearLine), bm));
   }
 
   if (style.hillLights && lit > 0) group.add(hillVillages(style.hillLights, dem, seaY, track.def.id));

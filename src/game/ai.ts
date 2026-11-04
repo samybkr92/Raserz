@@ -108,6 +108,11 @@ export class AIDriver {
     if (this.stuck > 0.7) { this.reverse = 1; this.stuck = 0; }
     if (this.reverse > 0) { this.reverse -= dt; c.throttle = -1; c.steer = -Math.sign(c.steer || 1); c.drift = false; }
 
+    // Off a ramp, about half the field throws a trick (the drift tap happens a beat into the air).
+    if (k.airborne && k.rampAir && !k.trick && k.tricks === 0 && this.seed % 2 === 0) {
+      c.drift = k.airTime > 0.18;
+      if (c.drift) c.steer = this.seed % 4 === 0 ? 0 : (this.seed % 3 ? 1 : -1);
+    }
     this.pods(dt, c);
     this.ultimate(dt, c);
     return c;
