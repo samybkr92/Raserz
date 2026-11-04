@@ -148,6 +148,8 @@ export class GameEngine {
   race: Race | null = null;
   /** Rewind buffer for the current race (not online). */
   rewind: Rewind | null = null;
+  /** The menu soundtrack is playing. */
+  private menuMusic = false;
   private photoMode: PhotoMode | null = null;
   /** Learns the player's line on this track for the shadow rival. */
   private shadowRec: ShadowRecorder | null = null;
@@ -394,7 +396,7 @@ export class GameEngine {
   }
 
   back(): void {
-    this.sfx('select');
+    this.sfx('back');
     const prev = this.history.pop() ?? 'main';
     this.openScreen(prev, false);
   }
@@ -1002,7 +1004,11 @@ export class GameEngine {
 
     this.hudEvents = { countdown: null, countdownAt: 0, message: null, toasts: [] };
     this.input.setTouchDriving(true);
-    this.audio.music(true);
+    // The player's own engine, and a darker mix of the soundtrack for night and storm stages.
+    this.audio.setCar(race.player.setup.car.body);
+    const atm = atmosphereFor(race.track.def.id);
+    this.audio.music(true, atm.time === 'night' || atm.storm ? 'night' : 'race');
+    this.menuMusic = false;
 
     const p = race.player;
     this.stage.follow(0, p.pos, p.heading, 0, 0, skipDrone ? 0 : 1, true);
@@ -1490,7 +1496,7 @@ export class GameEngine {
         case 'countdown':
           this.hudEvents.countdown = ev.n;
           this.hudEvents.countdownAt = performance.now();
-          this.audio.blip(ev.n > 0 ? 440 : 880, ev.n > 0 ? 0.18 : 0.45, 'square', 0.25);
+          this.audio.sfx(ev.n > 0 ? 'count' : 'go');
           if (ev.n === 0) this.input.rumble(0.55, 0.8, 180);
           break;
         case 'bust':
@@ -1520,6 +1526,8 @@ export class GameEngine {
 
   private frame(): void {
     if (this.destroyed) return;
+    // Menus get their own, calmer soundtrack (it starts once audio is unlocked by the first tap or key).
+    if (this.mode === 'menu' && !this.menuMusic) { this.menuMusic = true; this.audio.music(true, 'menu'); }
 
     const now = performance.now();
     const dt = Math.min((now - this.last) / 1000, 0.12);
@@ -1606,12 +1614,26 @@ export class GameEngine {
         }
       }
 
+      const engineOn = this.mode === 'race' && !race.timeStop;
       this.audio.engine(
         THREE.MathUtils.clamp(p.speed / 46, 0, 1),
         p.boostTime > 0,
         p.drifting,
-        this.mode === 'race' && !race.timeStop,
+        engineOn,
+        race.phase === 'countdown' ? Math.max(0, c.throttle) : Math.max(0, p.throttleIn),
       );
+      // The nearest rival's engine, swelling as it closes in and passes.
+      let near: typeof p | null = null, nd = Infinity;
+      for (const k of race.karts) {
+        if (k === p || k.eliminated) continue;
+        const d = k.pos.distanceTo(p.pos);
+        if (d < nd) { nd = d; near = k; }
+      }
+      if (engineOn && near && nd < 60) {
+        const to = near.pos.clone().sub(p.pos).normalize();
+        const closing = -(near.vel.clone().sub(p.vel).dot(to));
+        this.audio.rival(near.setup.car.body, THREE.MathUtils.clamp(near.speed / 46, 0, 1), nd, closing);
+      } else this.audio.rival(null, 0, 99, 0);
 
       const frozen = !!race.timeStop && race.timeStop.by !== p;
       document.body.classList.toggle('timestop', frozen);

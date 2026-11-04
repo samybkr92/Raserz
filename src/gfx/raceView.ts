@@ -11,6 +11,7 @@ import { Effects } from './effects';
 import { makeEntityMesh, updateEntityMesh } from './entityView';
 import { buildPuddles, type PuddleView } from './puddles';
 import { BrakingLine } from './brakingLine';
+import { buildFlags, type FlagsView } from './flags';
 
 const SURFACE_DUST: Record<string, number> = { dirt: 0xb8915a, sand: 0xe8c890, snow: 0xffffff, wet: 0xc8d8e8, cobble: 0xd8d0c0, asphalt: 0xe8e8f0 };
 
@@ -28,6 +29,7 @@ export class RaceView {
   mirror: WetMirror | null = null;
   private reticles: THREE.Sprite[] = [];
   private puddles: PuddleView | null = null;
+  private flags: FlagsView | null = null;
   /** Braking-line assist ahead of the player (mode set from the player's settings). */
   brakingLine: BrakingLine | null = null;
   /** Fires when a kart near the camera hits standing water (audio). */
@@ -48,6 +50,9 @@ export class RaceView {
     if (this.puddles) this.group.add(this.puddles.mesh);
     this.brakingLine = new BrakingLine(this.race.track);
     this.group.add(this.brakingLine.mesh);
+    // The host country's flags along the route.
+    this.flags = buildFlags(this.race.track, this.race.track.def.flag);
+    if (this.flags) this.group.add(this.flags.group);
     for (const k of this.race.karts) {
       const v = new KartView(k, this.group, !!this.race.track.def.palette.night);
       this.karts.push(v);
@@ -117,6 +122,7 @@ export class RaceView {
     this.trackView?.update(dt, this.time, this.camera);
     if (this.mirror) this.mirror.planeY = race.track.heightAt(race.player.hit.s) + 0.03;
     this.puddles?.update(this.time);
+    this.flags?.update(this.time);
     this.brakingLine?.update(race.player, race.phase !== 'done');
     this.splashT -= dt;
     this.farKarts.length = 0;

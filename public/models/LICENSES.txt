@@ -12,3 +12,6 @@ credited in paddock/LICENSE.txt. Fetch it with tools/fetch_makehuman.sh.
 
 Tree impostors (hero/impostor_*.webp, baked by tools/blender/impostor.py) — Poly Haven models, CC0 1.0:
 jacaranda_tree, tree_small_02, island_tree_02 (https://polyhaven.com).
+
+Country flags: flag-icons by Panayiotis Lipiridis (MIT, https://github.com/lipis/flag-icons); flag designs are public domain.
+All game audio (engines, music, effects) is synthesised in code (src/audio.ts): no recordings.
