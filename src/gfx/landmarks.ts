@@ -693,7 +693,7 @@ export function cityLandmark(name: string, rand: Rand): { obj: THREE.Object3D; c
     case 'great-pyramid': return { obj: fit(pyramid(100), 139), clear: 140 };
     case 'sphinx': return { obj: sphinx(), clear: 40 };
     case 'cap-carbon': return { obj: capLighthouse(), clear: 0 };
-    case 'yemma-gouraya': return { obj: fit(castle(), 16), clear: 0 };
+    case 'yemma-gouraya': return { obj: gourayaFort(), clear: 0 };
     case 'port-bejaia': return { obj: portCranes(4), clear: 0 };
     case 'empire-state': return { obj: empireState(), clear: 40 };
     case 'casino': return { obj: casino(), clear: 30 };
@@ -713,6 +713,43 @@ export function cityLandmark(name: string, rand: Rand): { obj: THREE.Object3D; c
 }
 
 /** Cap Carbon (Bejaia): white stone lighthouse with its keeper's house, lamp lit day and night. */
+/** A soft additive glow card that faces the camera (floodlights, beacons), unaffected by fog. */
+function halo(color: number, size: number, opacity = 1): THREE.Sprite {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }));
+  sp.scale.setScalar(size);
+  return sp;
+}
+
+let haloTex: THREE.CanvasTexture | null = null;
+function haloTexture(): THREE.CanvasTexture {
+  if (haloTex) return haloTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d')!;
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  haloTex = new THREE.CanvasTexture(c);
+  return haloTex;
+}
+
+/** Yemma Gouraya: the old fort on the summit above Bejaia, floodlit in the storm, a red beacon blinking over it. */
+function gourayaFort(): THREE.Group {
+  const g = fit(castle(), 38);
+  const flood = halo(0xffd9a0, 80, 0.42);
+  flood.position.y = 18;
+  g.add(flood);
+  const beacon = new THREE.Group();
+  beacon.userData.blink = 1.6;
+  const red = halo(0xff2a1a, 34);
+  red.position.y = 52;
+  beacon.add(red);
+  beacon.add(mesh(new THREE.SphereGeometry(0.9, 8, 6), mat(0xff3020, { emissive: 0xff2a1a, ei: 6 }), 0, 52, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.25, 0.35, 16, 6), mat(0x2a2c30, { metal: 0.6, rough: 0.5 }), 0, 44, 0));
+  g.add(beacon);
+  return g;
+}
+
 function capLighthouse(): THREE.Group {
   const g = new THREE.Group();
   const stone = mat(0xf2efe8, { rough: 0.85 });
@@ -728,14 +765,18 @@ function capLighthouse(): THREE.Group {
   beam.userData.spinY = 0.7;
   const fadeTex = beamTexture();
   for (const dir of [1, -1]) {
-    const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 26, 700, 20, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xfff0d0, map: fadeTex, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    // Long enough to sweep the bay and the town below the cape through the rain.
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 60, 1600, 24, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfff0d0, map: fadeTex, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     cone.rotation.z = (dir * Math.PI) / 2;
-    cone.position.x = dir * 351;
+    cone.position.x = dir * 801;
     cone.rotation.y = 0;
     beam.add(cone);
   }
   g.add(beam);
+  const lamp = halo(0xfff2d0, 60, 0.9);
+  lamp.position.y = 22;
+  g.add(lamp);
   return g;
 }
 

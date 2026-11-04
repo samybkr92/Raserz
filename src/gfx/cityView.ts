@@ -52,6 +52,8 @@ interface Style {
   sea: number;
   shutters?: string;
   dome?: number;
+  /** Night only: this many hamlets of warm window lights scattered up the hillsides behind the town. */
+  hillLights?: number;
   trees: 'palm' | 'broad' | 'pine' | 'tropical' | 'cypress' | 'acacia' | 'none';
   /** Distant city boxes beyond the real buildings (0 for small towns). */
   sprawl: number;
@@ -102,8 +104,9 @@ const STYLES: Record<string, Style> = {
     land: 0x6a8a48, sea: 0x1f7aa8, shutters: '#3a7a4a', trees: 'palm', sprawl: 2500, sprawlH: [8, 22] }),
   pharaohs: S({ gp: 'GIZA', flag: ['#ce1126', '#ffffff', '#000000'], facades: [0xc8a878, 0xb89868, 0xd8c098, 0x9c7c58, 0xb06a48], roofs: [0xb8a080, 0xa08868], ground: '#c8ae84',
     land: 0xd2b480, sea: 0x3a7fa0, dome: 0xe8dcc8, trees: 'palm', sprawl: 5000, sprawlH: [6, 20] }),
-  bejaia: S({ gp: 'BEJAIA', flag: ['#1f8a4c', '#ffffff', '#d21f2b'], facades: [0xf6f2e8, 0xefe8d8, 0xe8e2d4, 0xf2f2ee, 0xe6dccc], roofs: [0xb8603e, 0xa85436, 0xd8d2c6],
-    ground: '#b8b2a6', land: 0x5a7a48, sea: 0x2a5a78, shutters: '#2a5fa8', dome: 0xf6f4ee, trees: 'broad', sprawl: 3500, sprawlH: [8, 20] }),
+  // Colonial old town gone grey with sea salt and rain; the mountain villages above it light the dark.
+  bejaia: S({ gp: 'BEJAIA', flag: ['#1f8a4c', '#ffffff', '#d21f2b'], facades: [0xcfcabd, 0xbdb7aa, 0xc6c2b8, 0xaea99f, 0xd6d0c2], roofs: [0x8a4a34, 0x7a4230, 0x6a6460],
+    ground: '#8a867e', land: 0x3a4a34, sea: 0x14303e, shutters: '#24486e', dome: 0xd8d4ca, trees: 'broad', sprawl: 3500, sprawlH: [8, 20], hillLights: 18 }),
   'new-york': S({ gp: 'NYC', flag: ['#b22234', '#ffffff', '#3c3b6e'], facades: [0x9a5a44, 0x8a4e3c, 0xc8c0b0, 0xb8b4ac, 0xa8a49c, 0xd8d0c0], roofs: [0x5a5e64, 0x6a6e74],
     ground: '#8a8a88', land: 0x5a7a48, sea: 0x2a4a60, trees: 'broad', sprawl: 8000, sprawlH: [30, 160] }),
   monaco: S({ gp: 'MONACO', flag: ['#ce1126', '#ffffff'], facades: [0xf2dcc0, 0xf0d0b8, 0xe8c8a0, 0xf6e8d4, 0xeed8c8], roofs: [0xc0603e, 0xb05a3a],
@@ -899,6 +902,15 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     if (!m.lm) continue;
     const hero = HERO[m.name] ? await loadGLB(HERO[m.name]).then((g) => g.scene.clone(true)).catch(() => null) : null;
     const o = hero ?? m.lm.obj;
+    // Summit landmarks (a fort on a peak) sit on the true top of the hill near their mapped point.
+    if (m.name === 'yemma-gouraya') {
+      let bx = m.x, bz = m.z, bh = dem(m.x, m.z);
+      for (let dx = -1500; dx <= 1500; dx += 60) for (let dz = -1500; dz <= 1500; dz += 60) {
+        const h = dem(m.x + dx, m.z + dz);
+        if (h > bh) { bh = h; bx = m.x + dx; bz = m.z + dz; }
+      }
+      m.x = bx; m.z = bz;
+    }
     o.position.set(m.x, dem(m.x, m.z) - 0.5, m.z);
     // Line the model up with the real footprint it replaces (principal axis of the largest building on the plot).
     if (m.lm.clear > 0) {
@@ -929,16 +941,20 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       // Floodlit monuments at dusk; distant ones stay crisp through the haze, like a skyline icon.
       if (lit > 0 || far) {
         const mm = (me.material as THREE.MeshStandardMaterial).clone();
-        if (lit > 0) { mm.emissive = mm.color.clone().multiplyScalar(0.35); mm.emissiveIntensity = lit; }
+        // Only lit materials take a glow (a basic-material light beam has no emissive uniform: setting one crashes the renderer).
+        if (lit > 0 && 'emissiveIntensity' in mm && !mm.transparent) { mm.emissive = mm.color.clone().multiplyScalar(0.35); mm.emissiveIntensity = lit; }
         if (far) mm.fog = false;
         me.material = mm;
       }
     });
     group.add(o);
     const spin: THREE.Object3D[] = [], spinY: THREE.Object3D[] = [];
-    o.traverse((c) => { if (c.userData.spin) spin.push(c); if (c.userData.spinY) spinY.push(c); });
+    const blink: THREE.Object3D[] = [];
+    o.traverse((c) => { if (c.userData.spin) spin.push(c); if (c.userData.spinY) spinY.push(c); if (c.userData.blink) blink.push(c); });
     if (spin.length) tick.push((_, t) => { for (const s of spin) s.rotation.z = t * s.userData.spin; });
     if (spinY.length) tick.push((_, t) => { for (const s of spinY) s.rotation.y = t * s.userData.spinY; });
+    // Aviation beacons: on for the first third of each period.
+    if (blink.length) tick.push((_, t) => { for (const b of blink) b.visible = (t % b.userData.blink) < b.userData.blink * 0.34; });
   }
   const port = marks.find((m) => m.name === 'port-cranes');
   if (port) {
@@ -1132,7 +1148,9 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
   // ---------- ornate street lamps along both sides of the circuit ----------
   {
     const spots: THREE.Matrix4[] = [];
-    for (let s = 0; s < track.length; s += 23) {
+    // In a storm half the posts are gone dark (a sparser row, dimmer heads): pools of light with black between them.
+    const stormy = !!atmo.storm;
+    for (let s = 0; s < track.length; s += stormy ? 41 : 23) {
       for (const side of [-1, 1]) {
         const i = track.indexAt(s);
         const p = track.sample(s, side * (track.wallAt(i) + 1.3));
@@ -1147,7 +1165,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       lamps.commit();
       for (const me of lamps.meshes) {
         const mm = me.material as THREE.MeshStandardMaterial;
-        if (mm.emissive && mm.emissive.getHex() !== 0) { const c = mm.clone(); c.emissiveIntensity = lit > 0 ? 2.2 : 0.2; me.material = c; }
+        if (mm.emissive && mm.emissive.getHex() !== 0) { const c = mm.clone(); c.emissiveIntensity = lit > 0 ? (stormy ? 1.25 : 2.2) : 0.2; me.material = c; }
       }
       group.add(lamps.group);
     }
@@ -1172,6 +1190,8 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     for (const side of [-1, 1]) group.add(new THREE.Mesh(wallStrip(track, (i) => side * (track.wallAt(i) - 0.15), 0.1, 0.58, 13, side < 0, side > 0), bm));
   }
 
+  if (style.hillLights && lit > 0) group.add(hillVillages(style.hillLights, dem, seaY, track.def.id));
+
   return {
     group,
     heightAt,
@@ -1180,4 +1200,49 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       for (const f of tick) f(dt, time);
     },
   };
+}
+
+/**
+ * Hamlets clinging to the hillsides: clusters of warm window lights on the real slopes (60-520 m up), drawn as one
+ * cloud of points that stays bright through the rain haze.
+ */
+function hillVillages(count: number, dem: (x: number, z: number) => number, seaY: number, id: string): THREE.Points {
+  let seed = 11;
+  for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const pos: number[] = [], col: number[] = [];
+  const warm = [new THREE.Color(0xffb35c), new THREE.Color(0xffd08a), new THREE.Color(0xe8f0ff)];
+  let made = 0;
+  for (let tries = 0; tries < 4000 && made < count; tries++) {
+    const a = rnd() * Math.PI * 2, r = 700 + rnd() * 4200;
+    // dem() is the world height; seaY the world height of the sea surface.
+    const cx = Math.sin(a) * r, cz = Math.cos(a) * r, ch = dem(cx, cz) - seaY;
+    if (ch < 60 || ch > 520) continue;
+    made++;
+    const n = 18 + Math.floor(rnd() * 40);
+    for (let i = 0; i < n; i++) {
+      const x = cx + (rnd() - 0.5) * 260, z = cz + (rnd() - 0.5) * 260;
+      const y = dem(x, z);
+      if (y - seaY < 40) continue;
+      pos.push(x, y + 3 + rnd() * 6, z);
+      const c = warm[rnd() < 0.82 ? (rnd() < 0.6 ? 0 : 1) : 2].clone().multiplyScalar(0.55 + rnd() * 0.6);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const dot = document.createElement('canvas');
+  dot.width = dot.height = 32;
+  const g = dot.getContext('2d')!;
+  const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+  const mat = new THREE.PointsMaterial({
+    size: 7, sizeAttenuation: true, vertexColors: true, map: new THREE.CanvasTexture(dot), transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  return pts;
 }

@@ -141,6 +141,7 @@ export class Stage {
         night: { value: 0 },
         time: { value: 0 },
         cloudsOn: { value: 0 },
+        storm: { value: 0 },
         painted: { value: 0 },
         mid: { value: new THREE.Color() },
         cloudLit: { value: new THREE.Color(0xfff4ea) },
@@ -150,7 +151,7 @@ export class Stage {
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `
         uniform vec3 top, horizon, sunColor, sunDir, mid, cloudLit, cloudShade;
-        uniform float night, time, cloudsOn, painted, flash;
+        uniform float night, time, cloudsOn, painted, flash, storm;
         varying vec3 vDir;
 
         float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
@@ -186,8 +187,22 @@ export class Stage {
             c = mix(c, top, smoothstep(0.08, 0.52, h));
           }
 
+          float cmask = 0.0;
+          // Thunderstorm: one low, heavy deck over the whole sky, its base glowing with the town's lights at the horizon.
+          if (storm > 0.5 && d.y > -0.02) {
+            vec2 sdrift = vec2(time * 0.012, time * 0.006);
+            vec2 suv = d.xz / (d.y + 0.08) * 0.9 + sdrift;
+            float sb = fbm(suv * vec2(0.8, 1.3) + 3.1);
+            float sd = n2(suv * 2.7 - sdrift * 2.0 + 9.3);
+            float body = smoothstep(0.18, 0.62, sb * 0.8 + sd * 0.3);
+            cmask = mix(0.82, 1.0, body);
+            vec3 belly = mix(vec3(0.016, 0.019, 0.026), vec3(0.055, 0.062, 0.078), body);
+            float townGlow = (1.0 - smoothstep(0.0, 0.22, d.y)) * (0.6 + 0.4 * sb);
+            belly += vec3(0.16, 0.085, 0.04) * townGlow * 0.55;
+            c = mix(c, belly, cmask);
+          }
           // Smooth volumetric FBM cloud decks
-          if (cloudsOn > 0.5 && d.y > 0.02) {
+          if (storm < 0.5 && cloudsOn > 0.5 && d.y > 0.02) {
             vec2 drift = vec2(time * 0.0035, time * 0.0018);
             vec2 uv = d.xz / (d.y + 0.14) * 1.35 + drift;
             float base = fbm(uv * vec2(0.95, 1.85) + vec2(2.4, 1.1));
@@ -226,12 +241,12 @@ export class Stage {
             float st1 = step(0.9972, hash(cell1));
             float st2 = step(0.9984, hash(cell2)) * 0.55;
             float twinkle = 0.75 + 0.25 * sin(time * 2.4 + hash(cell1) * 40.0);
-            float skyVis = smoothstep(0.06, 0.35, d.y);
+            float skyVis = smoothstep(0.06, 0.35, d.y) * (1.0 - storm);
             c += vec3(0.92, 0.96, 1.0) * (st1 * twinkle + st2) * skyVis * 1.15;
           }
 
           // Lightning: the storm deck lit from inside.
-          c += vec3(0.55, 0.62, 0.82) * flash * smoothstep(-0.05, 0.35, d.y) * (0.45 + 0.55 * n2(d.xz / (d.y + 0.2) * 2.0 + time * 0.01));
+          c += vec3(0.55, 0.62, 0.82) * flash * smoothstep(-0.05, 0.35, d.y) * (0.45 + 0.55 * n2(d.xz / (d.y + 0.2) * 2.0 + time * 0.01)) * (1.0 + cmask * 1.6);
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
@@ -314,7 +329,7 @@ export class Stage {
     this.sun.shadow.mapSize.set(pr.shadow, pr.shadow);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
-    this.renderer.toneMappingExposure = this.baseExposure * pr.exposureMul;
+    this.renderer.toneMappingExposure = this.baseExposure * pr.exposureMul * (this.storm ? 0.8 : 1);
     this.scene.environmentIntensity = pr.envMul;
     this.basePr = FORCE_PR || targetPr;
     this.dynScale = 1;
@@ -453,6 +468,9 @@ export class Stage {
     this.hemi.intensity = !a ? (p.hemi ?? 1.35) : (p.night ? 1.15 : 0.48) * (a.storm ? 0.45 : 1);
     this.hemiBase = this.hemi.intensity;
     this.storm = !!a?.storm;
+    this.skyMat.uniforms.storm.value = this.storm ? 1 : 0;
+    // Storm nights sit a stop darker: the lamps and the lightning do the lighting.
+    this.renderer.toneMappingExposure = this.baseExposure * preset.exposureMul * (this.storm ? 0.8 : 1);
     this.stormT = 3;
     this.flashes = [];
     this.skyMat.uniforms.flash.value = 0;
@@ -841,7 +859,7 @@ export class Stage {
     if (!this.storm) return;
     this.stormT -= dt;
     if (this.stormT <= 0) {
-      this.stormT = 5 + Math.random() * 9;
+      this.stormT = 3.5 + Math.random() * 6.5;
       this.flashClock = 0;
       const n = 1 + Math.floor(Math.random() * 3);
       this.flashes = [];

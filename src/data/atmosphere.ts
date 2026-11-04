@@ -163,10 +163,10 @@ export const ATMOS: Record<string, Atmosphere> = {
   },
   // Story finale: a storm breaking over the Gulf of Bejaia, sun rays through the clouds, soaked road.
   bejaia: {
-    time: 'night', sky: 'streetnight', wet: 1, weather: ['rain', 'spray', 'mist'], lights: ['lamps'], neon: [0xffd8a8, 0xbfd8ff], fogFar: 950, storm: true, fog: 0x141a22,
+    time: 'night', sky: 'streetnight', wet: 1, weather: ['rain', 'spray', 'mist'], lights: ['lamps'], neon: [0xff9d55, 0xcfe6dc], fogFar: 2600, storm: true, fog: 0x161c26,
     procSky: true, skyTop: 0x05070c, skyMid: 0x141a24, skyHorizon: 0x2a3240,
     vibe: 'Bejaia, the final test: a night storm off the sea, lightning over Yemma Gouraya, the Cap Carbon beam sweeping the rain, the old town shuttered tight.',
-    road: 'Storm-flooded asphalt, every lightning strike mirrored in it.', grade: G(0.82, 1.22, -0.12, 0.45, 0.55),
+    road: 'Storm-flooded asphalt, every lightning strike mirrored in it.', grade: G(0.6, 1.32, -0.22, 0.66, 0.38),
   },
   'new-york': {
     time: 'night', sky: 'citynight', wet: 1, weather: ['rain'], lights: ['neon', 'lamps'], neon: [0xff2a8a, 0x2ab4ff, 0xffd84a, 0xff4a3a], fogFar: 900,
@@ -259,8 +259,8 @@ export function applyAtmosphere(id: string, p: Palette): void {
   p.skyHorizon = a.skyHorizon ?? t.skyHorizon;
   p.fog = a.fog ?? t.fog;
   p.sun = t.sun;
-  p.sunIntensity = t.sunIntensity * (a.storm ? 0.4 : 1);
-  p.ambient = a.storm ? 0x3a4660 : t.ambient;
+  p.sunIntensity = t.sunIntensity * (a.storm ? 0.22 : 1);
+  p.ambient = a.storm ? 0x1c2232 : t.ambient;
   p.hemi = t.hemi * (a.storm ? 0.45 : 1);
   p.exposure = t.exposure;
   p.night = !!t.night;

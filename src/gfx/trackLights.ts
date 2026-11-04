@@ -7,7 +7,7 @@ import type { Atmosphere } from '../data/atmosphere';
 
 export interface TrackLights { group: THREE.Group; update(dt: number, time: number, cam: THREE.Vector3): void }
 
-interface Source { pos: THREE.Vector3; color: THREE.Color; power: number }
+interface Source { pos: THREE.Vector3; color: THREE.Color; power: number; flicker?: boolean }
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -142,15 +142,20 @@ export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | '
     const posts: THREE.Matrix4[] = [], heads: THREE.Matrix4[] = [], headCol: THREE.Color[] = [];
     const color = neon[0];
     const step = 46 * dense;
+    // A storm knocks the street lighting about: one lamp in three is dead, one in four stutters.
+    const storm = !!a.storm;
     for (let s = 0, k = 0; s < L; s += step, k++) {
       const { t, r, wall } = frame(s);
       const sideSign = k % 2 ? 1 : -1;
       const base = track.sample(s, sideSign * (wall + 1.4));
+      const dead = storm && k % 3 === 2;
       posts.push(M(base.clone().add(new THREE.Vector3(0, 4, 0)), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)));
       const arm = base.clone().addScaledVector(r, -sideSign * 2.2).add(new THREE.Vector3(0, 8, 0));
       heads.push(M(arm, yawQ(t), new THREE.Vector3(1, 1, 1)));
-      headCol.push(color.clone().multiplyScalar(2.2));
-      shine(s, sideSign * (wall - 1.5), 7.6, color, 1, 6.5);
+      headCol.push(color.clone().multiplyScalar(dead ? 0.04 : 2.2));
+      if (dead) continue;
+      shine(s, sideSign * (wall - 1.5), 7.6, color, storm ? 0.75 : 1, 6.5);
+      if (storm && k % 4 === 1) sources[sources.length - 1].flicker = true;
     }
     // Real cities place their own (ornate) lamp models; the glow pools and reflections stay.
     if (lampPosts) {
@@ -377,15 +382,22 @@ export function buildTrackLights(track: Track, a: Atmosphere, quality: 'low' | '
             bestD1 = d; best1 = i;
           }
         }
+        // A failing lamp: mostly on, with stutters and short black-outs.
+        const flick = (src: Source, i: number) => {
+          if (!src.flicker) return 1;
+          const n = Math.sin(time * 13.7 + i * 7.1) + Math.sin(time * 29.3 + i * 3.3) + Math.sin(time * 3.1 + i);
+          return n > 1.9 ? 0.03 : n > 1.2 ? 0.4 : 1;
+        };
         const s0 = sources[best0];
         lights[0].position.copy(s0.pos);
         lights[0].color.copy(s0.color);
-        lights[0].intensity = 22 * s0.power;
+        const lp = a.storm ? 0.55 : 1;
+        lights[0].intensity = 22 * lp * s0.power * flick(s0, best0);
         if (lights.length > 1) {
           const s1 = sources[best1];
           lights[1].position.copy(s1.pos);
           lights[1].color.copy(s1.color);
-          lights[1].intensity = 18 * s1.power;
+          lights[1].intensity = 18 * lp * s1.power * flick(s1, best1);
         }
       }
       if (flames.length) (flames[0].material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(time * 23) * 0.08 + Math.sin(time * 37) * 0.07;
