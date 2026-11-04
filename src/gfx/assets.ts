@@ -140,6 +140,15 @@ export function loadGLB(path: string): Promise<GLTF> {
           const mats = Array.isArray(m.material) ? m.material : [m.material];
           const next = mats.map((mat) => {
             const sm = mat as THREE.MeshStandardMaterial;
+            // Refracting glass (KHR_materials_transmission) makes three.js redraw the whole scene into a transmission
+            // buffer every frame: plain see-through glass looks the same at race speed for a fraction of the cost.
+            const pm = mat as THREE.MeshPhysicalMaterial;
+            if (pm.isMeshPhysicalMaterial && pm.transmission > 0) {
+              pm.transmission = 0;
+              pm.transparent = true;
+              pm.opacity = Math.min(pm.opacity, 0.42);
+              pm.depthWrite = false;
+            }
             if (sm.map) {
               sm.map.colorSpace = THREE.SRGBColorSpace;
               sm.map.anisotropy = 8;

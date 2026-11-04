@@ -3,6 +3,10 @@
 import * as THREE from 'three';
 import { loadGLB, cloneScene, recolorBody, racerPath, paintRacer } from './assets';
 import { cosmeticById } from '../data/economy';
+import { mergeInto } from './mergeParts';
+
+/** Shared dark trim (tyres, grilles, carbon, chrome at a distance) for the low-detail rival stand-ins. */
+const TRIM = new THREE.MeshStandardMaterial({ color: 0x1b1d22, metalness: 0.45, roughness: 0.5 });
 import { outfitColours } from './outfit';
 import type { Kart } from '../game/kart';
 
@@ -414,7 +418,45 @@ export class KartView {
     model.traverse((o) => { if ((o as THREE.Mesh).isMesh && !this.lodDetail.includes(o)) o.castShadow = true; });
     this.shadowMeshes = [];
     model.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.castShadow) this.shadowMeshes.push(o); });
+    this.modelRoot = model;
+    if (!this.kart.isPlayer) this.buildProxy(model);
     this.loaded = true;
+  }
+
+  private modelRoot: THREE.Object3D | null = null;
+  /** Rivals seen from more than ~20 m: the whole model as four merged meshes (paint, glass, lamps, trim). */
+  private proxy: THREE.Group | null = null;
+
+  private buildProxy(model: THREE.Object3D): void {
+    const sets: Record<'paint' | 'glass' | 'lamp' | 'trim', { meshes: THREE.Mesh[]; mat: THREE.Material | null }> = {
+      paint: { meshes: [], mat: null }, glass: { meshes: [], mat: null }, lamp: { meshes: [], mat: null }, trim: { meshes: [], mat: TRIM },
+    };
+    const skip = new Set(this.lodDetail);
+    const walk = (o: THREE.Object3D) => {
+      if (!o.visible || skip.has(o) || o === this.driverSeat) return;
+      const m = o as THREE.Mesh;
+      if (m.isMesh && !(m as THREE.SkinnedMesh).isSkinnedMesh && !Array.isArray(m.material)) {
+        const mat = m.material as THREE.MeshStandardMaterial;
+        const kind = this.bodyMats.includes(mat as THREE.MeshPhysicalMaterial) ? 'paint'
+          : mat.transparent ? 'glass'
+          : mat.emissive && mat.emissive.getHex() !== 0 && (mat.emissiveIntensity ?? 0) > 0 ? 'lamp' : 'trim';
+        sets[kind].meshes.push(m);
+        sets[kind].mat ??= mat;
+      }
+      for (const c of o.children) walk(c);
+    };
+    walk(model);
+    const g = new THREE.Group();
+    for (const set of Object.values(sets)) {
+      const geo = set.mat ? mergeInto(this.body, set.meshes) : null;
+      if (!geo || !set.mat) continue;
+      const mesh = new THREE.Mesh(geo, set.mat);
+      mesh.castShadow = set.mat === TRIM || set.mat === sets.paint.mat;
+      g.add(mesh);
+    }
+    g.visible = false;
+    this.body.add(g);
+    this.proxy = g;
   }
 
   /** Close-up detail hidden on distant cars, and the meshes that cast this car's shadow. */
@@ -427,6 +469,11 @@ export class KartView {
     if (level === this.lod || !this.loaded) return;
     for (const o of this.lodDetail) o.visible = level === 0 && (o !== this.extras.seated || !this.parked);
     for (const o of this.shadowMeshes) o.castShadow = level < 2;
+    if (this.proxy && this.modelRoot) {
+      this.proxy.visible = level > 0;
+      this.modelRoot.visible = level === 0;
+      for (const m of this.proxy.children) m.castShadow = level < 2 && (m as THREE.Mesh).material === TRIM;
+    }
     this.lod = level;
   }
 

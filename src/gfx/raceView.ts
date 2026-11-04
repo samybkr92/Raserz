@@ -125,8 +125,9 @@ export class RaceView {
       const ground = race.track.heightAt(k.hit.s);
       const camD = k.isPlayer ? 99 : k.pos.distanceTo(this.camera);
       v.update(dt, ground, THREE.MathUtils.clamp((camD - 1.9) / 1.4, 0, 1));
-      // Distant cars drop their small parts, then their shadows (the player's car keeps everything).
-      v.setLod(k.isPlayer || camD < 55 ? 0 : camD < 140 ? 1 : 2);
+      // Rivals beyond ~20 m swap to a merged stand-in (a few draw calls instead of ~130), beyond 140 m without a
+      // shadow; the player's car keeps everything.
+      v.setLod(k.isPlayer || camD < 22 ? 0 : camD < 140 ? 1 : 2);
       if (!k.isPlayer && camD > 30) this.farKarts.push(v.root);
       if (k.eliminated) continue;
       // Tyre effects.
