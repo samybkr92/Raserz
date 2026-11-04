@@ -241,7 +241,23 @@ export class Track {
     };
     const out: number[] = [];
     let j = near(0, 0, n);
-    for (let i = 0; i < this.n; i++) out.push((j = near(i, j, 12)));
+    for (let i = 0; i < this.n; i++) {
+      j = near(i, j, 12);
+      // Lost the path (the smoothed line cut across a hairpin, so the nearest baked point stayed behind): find it
+      // again further along, or the rest of a stage would read its elevation from the wrong place.
+      const p = this.points[i];
+      const off = (path[j * 2] - p.x) ** 2 + (path[j * 2 + 1] - p.z) ** 2;
+      if (off > 25 * 25) {
+        let best = j, bestD = off;
+        for (let k = 1; k <= 600; k++) {
+          const jj = this.closed ? (j + k) % n : Math.min(n - 1, j + k);
+          const d = (path[jj * 2] - p.x) ** 2 + (path[jj * 2 + 1] - p.z) ** 2;
+          if (d < bestD) { bestD = d; best = jj; }
+        }
+        j = best;
+      }
+      out.push(j);
+    }
     return out;
   }
 
@@ -286,7 +302,23 @@ export class Track {
       // 3-pass wide circular Gaussian-like smoothing eliminates all nearest-neighbor stair-step artifacts
       const pass1 = smoothCircular(rawY, 56);
       const pass2 = smoothCircular(pass1, 34);
-      const smoothY = smoothCircular(pass2, 18);
+      let smoothY = smoothCircular(pass2, 18);
+      // Where the smoothed line cuts across a hairpin the same drop comes over less road: re-smooth just those
+      // stretches (and 40 m either side) until nothing is steeper than a real street (~30 %).
+      for (let pass = 0; pass < 12; pass++) {
+        const steep = new Array<number>(this.n).fill(0);
+        let any = false;
+        for (let i = 0; i < this.n - 1; i++) {
+          const ds = Math.max(this.dist[i + 1] - this.dist[i], 0.05);
+          if (Math.abs(smoothY[i + 1] - smoothY[i]) / ds > 0.3) { steep[i] = 1; any = true; }
+        }
+        if (!any) break;
+        const reach = Math.round(40 / Math.max(L / this.n, 0.25));
+        const mask = new Array<number>(this.n).fill(0);
+        for (let i = 0; i < this.n; i++) if (steep[i]) for (let k = -reach; k <= reach; k++) mask[this.ix(i + k)] = 1;
+        const wide = smoothCircular(smoothY, 50);
+        smoothY = smoothY.map((y, i) => (mask[i] ? wide[i] : y));
+      }
       const baseStartY = smoothY[0];
       for (let i = 0; i < this.n; i++) {
         const s = this.dist[i];

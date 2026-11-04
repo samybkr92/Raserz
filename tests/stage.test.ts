@@ -70,6 +70,8 @@ describe('point-to-point stage', () => {
     const want: Record<string, string[]> = {
       algiers: ['Bouzaréah', "Notre-Dame d'Afrique", 'Bab El Oued', 'Kasbah', 'Front de Mer', 'Telemly', 'Maqam Echahid', "Jardin d'Essai", 'Les Sablettes', 'Djamaa El Djazair'],
       bejaia: ['Yemma Gouraya', 'Tala Merkha', 'Ighil Ouazzoug', 'Iryahen', 'Ihaddaden', 'Old Town', 'Brise de Mer'],
+      rio: ['São Conrado', 'Avenida Niemeyer', 'Leblon', 'Lagoa', 'Ipanema', 'Arpoador', 'Copacabana', 'Leme', 'Botafogo', 'Pão de Açúcar'],
+      autobahn: ['Fröttmaning Arena', 'Schwabing', 'Siegestor', 'Odeonsplatz', 'Isartor', 'Maximilianstraße', 'Friedensengel', 'Deutsches Museum', 'Stachus', 'Königsplatz', 'Olympiapark'],
     };
     for (const [id, sights] of Object.entries(want)) {
       const t = new Track(trackById(id));

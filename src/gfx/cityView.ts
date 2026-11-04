@@ -549,6 +549,20 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
   const waterBox = waterRings.map((r) => { let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (const [x, z] of r) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, z); d = Math.max(d, z); } return [a, b, c, d]; });
   const inRiver = (x: number, z: number) => waterRings.some((r, k) => { const bb = waterBox[k]; return x >= bb[0] && x <= bb[1] && z >= bb[2] && z <= bb[3] && pointInPoly(x, z, r); });
   const inWater = (x: number, z: number) => (hasSea && dem(x, z) <= seaY + 0.2) || inRiver(x, z);
+  // Parks and woods, indexed on a 100 m grid (a stage's city fill keeps out of them; its ground and trees show them).
+  const greenRings = map.areas.filter(([k]) => k === 'park' || k === 'forest').map(([, r]) => r);
+  const greenGrid = new Map<string, number[]>();
+  greenRings.forEach((r, k) => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [x, z] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    if ((x1 - x0) * (z1 - z0) > 4e7) return;
+    for (let gx = Math.floor(x0 / 100); gx <= Math.floor(x1 / 100); gx++) for (let gz = Math.floor(z0 / 100); gz <= Math.floor(z1 / 100); gz++) {
+      const key = `${gx},${gz}`;
+      if (!greenGrid.has(key)) greenGrid.set(key, []);
+      greenGrid.get(key)!.push(k);
+    }
+  });
+  const inGreen = (x: number, z: number) => (greenGrid.get(`${Math.floor(x / 100)},${Math.floor(z / 100)}`) ?? []).some((k) => pointInPoly(x, z, greenRings[k]));
 
   // ---------- inner terrain (street level) ----------
   const N = quality === 'high' ? 300 : quality === 'medium' ? 240 : 160;
@@ -569,7 +583,8 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     const bank = new THREE.Color(desert ? 0xb58a62 : 0x6f9a4a), white = new THREE.Color(1, 1, 1), c = new THREE.Color();
     const col = new Float32Array(nrm.count * 3);
     for (let i = 0; i < nrm.count; i++) {
-      c.copy(white).lerp(bank, THREE.MathUtils.smoothstep(nrm.getY(i), 0.93, 0.75) * 0.9);
+      // (three's smoothstep needs min < max: steepness is 1 - smoothstep(normal.y, 0.75, 0.93).)
+      c.copy(white).lerp(bank, (1 - THREE.MathUtils.smoothstep(nrm.getY(i), 0.75, 0.93)) * 0.9);
       col.set([c.r, c.g, c.b], i * 3);
     }
     tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -581,14 +596,21 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
   // ---------- along a stage: the route corridor (the textured ground square only covers its middle) ----------
   // Cells of 100 m within 220 m of the route, holding the lowest road height nearby: the far terrain sinks under them
   // and a ground strip following the road (built below) covers them, so no coarse hillside pokes up through a cutting.
-  const RGC = 100;
-  const routeCells = new Map<string, number>();
+  // Two grids: 100 m cells within 220 m of the route sink a few metres (the coarse terrain then stays under the
+  // strip), and 20 m cells within 60 m of the road sink below the road itself (where the ground blends into it).
+  const RGC = 100, FGC = 20;
+  const routeCells = new Set<string>();
+  const roadCells = new Map<string, number>();
   if (!track.closed) {
     for (let i = 0; i < track.n; i += 4) {
       const p = track.points[i];
-      for (let dx = -220; dx <= 220; dx += RGC) for (let dz = -220; dz <= 220; dz += RGC) {
-        const k = `${Math.floor((p.x + dx) / RGC)},${Math.floor((p.z + dz) / RGC)}`;
-        routeCells.set(k, Math.min(routeCells.get(k) ?? Infinity, p.y));
+      for (let dx = -220; dx <= 220; dx += RGC) for (let dz = -220; dz <= 220; dz += RGC) routeCells.add(`${Math.floor((p.x + dx) / RGC)},${Math.floor((p.z + dz) / RGC)}`);
+    }
+    for (let i = 0; i < track.n; i += 2) {
+      const p = track.points[i], r = track.wallAt(i) + 60;
+      for (let dx = -r; dx <= r; dx += FGC) for (let dz = -r; dz <= r; dz += FGC) {
+        const k = `${Math.floor((p.x + dx) / FGC)},${Math.floor((p.z + dz) / FGC)}`;
+        roadCells.set(k, Math.min(roadCells.get(k) ?? Infinity, p.y));
       }
     }
   }
@@ -608,9 +630,9 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
         const x = Math.sign(u) * Math.pow(Math.abs(u), warp) * E / 2;
         let y = h[j * NN + i] / 10;
         if (Math.max(Math.abs(x), Math.abs(z)) < R - 4) y -= 14;
-        else {
-          const low = routeCells.get(`${Math.floor(x / RGC)},${Math.floor(z / RGC)}`);
-          if (low !== undefined) y = Math.min(y - 4, low - 2);
+        else if (routeCells.has(`${Math.floor(x / RGC)},${Math.floor(z / RGC)}`)) {
+          const low = roadCells.get(`${Math.floor(x / FGC)},${Math.floor(z / FGC)}`);
+          y = low !== undefined ? Math.min(y - 4, low - 2) : y - 4;
         }
         pos.push(x, y, z);
         uvs.push(x / 14, z / 14);
@@ -630,6 +652,7 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     fg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     fg.setIndex(idx);
     fg.computeVertexNormals();
+    scrubSlopes(fg, style.land);
     const far = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, map: detail }));
     far.receiveShadow = true;
     group.add(far);
@@ -638,7 +661,7 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
   // The stage's ground strip: from the pavement's outer edge out to 420 m each side, on the real (blended) terrain.
   if (!track.closed) {
     const OFF = [2.2, 6, 14, 26, 42, 62, 90, 130, 180, 240, 320, 420];
-    const cityC = new THREE.Color(style.ground), landC = new THREE.Color(style.land), sandC = new THREE.Color(0xe6d4a8);
+    const cityC = new THREE.Color(style.ground), landC = new THREE.Color(style.land), sandC = new THREE.Color(0xe6d4a8), parkC = new THREE.Color(0x5f8a3e);
     const pos: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [];
     const step = 5;
     let rows = 0;
@@ -651,12 +674,15 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
         for (let k = 0; k < W; k++) {
           const o = side * (wall + OFF[k]);
           const x = p.x + r.x * o, z = p.z + r.z * o;
-          const y = heightAt(x, z) - (inner ? 30 : 0.05);
+          let y = heightAt(x, z) - (inner ? 30 : 0.05);
+          // Over the sea the ground stops at the waterline (no slab sloping down to the sea floor).
+          if (hasSea && y < seaY - 0.8) y = seaY - 0.8;
           pos.push(x, y, z);
           uv.push(x / 14, z / 14);
           const abs = y + map.base;
           const c = cityC.clone().lerp(landC, THREE.MathUtils.smoothstep(OFF[k], 60, 420) * 0.55);
           if (hasSea && abs < 2.5) c.lerp(sandC, 0.6);
+          else if (inGreen(x, z)) c.lerp(parkC, 0.75);
           col.push(c.r, c.g, c.b);
         }
       }
@@ -664,6 +690,9 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
         const a = (rows - 1) * W * 2, b = rows * W * 2;
         for (let sd = 0; sd < 2; sd++) for (let k = 0; k + 1 < W; k++) {
           const a0 = a + sd * W + k, b0 = b + sd * W + k;
+          // Quads entirely under the sea are left out.
+          const wet = (v: number) => pos[v * 3 + 1] <= seaY - 0.79;
+          if (hasSea && wet(a0) && wet(a0 + 1) && wet(b0) && wet(b0 + 1)) continue;
           // Winding up on both sides (rights point to +lateral).
           if (sd === 1) idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); else idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0);
         }
@@ -676,6 +705,7 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     sg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     sg.setIndex(idx);
     sg.computeVertexNormals();
+    scrubSlopes(sg, style.land);
     const strip = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, map: detail, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
     strip.receiveShadow = true;
     group.add(strip);
@@ -757,6 +787,8 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
     tmp.setHSL(hsl.h, Math.min(1, hsl.s * 1.15), Math.min(0.84, hsl.l * 0.90) + (((hash >>> 8) % 100) / 100 * 0.06 - 0.03));
     let perim = 0;
     const rc = new THREE.Color(tall ? 0x525a64 : style.roofs[(hash >>> 4) % style.roofs.length]).multiplyScalar(0.88);
+    // Low houses and apartment blocks in pitched-roof towns get a real hipped roof instead of a flat terrace.
+    const pitched = !tall && h <= 18 && ring.length <= 10 && ((hash >>> 12) % 1000) / 1000 < (PITCH[track.def.id] ?? 0) && nearlyConvex(ring);
     const parapetH = tall ? 0.95 : 0.62;
     for (let i = 0; i < ring.length; i++) {
       const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
@@ -776,15 +808,16 @@ export async function buildCity(track: Track, map: CityMap, atmo: Atmosphere, qu
 
       // 3D Roof parapet coping wall around perimeter
       const pShade = wallShade * 0.82;
-      roofs.pos.push(
+      if (!pitched) roofs.pos.push(
         ax, top, az, bx, top, bz, bx, top + parapetH, bz,
         ax, top, az, bx, top + parapetH, bz, ax, top + parapetH, az,
       );
-      for (let n = 0; n < 6; n++) roofs.col.push(rc.r * pShade, rc.g * pShade, rc.b * pShade);
+      if (!pitched) for (let n = 0; n < 6; n++) roofs.col.push(rc.r * pShade, rc.g * pShade, rc.b * pShade);
     }
+    if (pitched) hipRoof(ring, top, 0.55, rc, roofs);
     // Flat roof terrace slab
     const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
-    const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+    const tris = pitched ? [] : THREE.ShapeUtils.triangulateShape(contour, []);
     for (const [a, b, c] of tris) {
       const A = ring[a], B = ring[b], C = ring[c];
       const ny = (B[1] - A[1]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[1] - A[1]);
@@ -934,8 +967,10 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       const p = track.points[i], r = track.wallAt(i) + 30;
       for (let dx = -r; dx <= r; dx += RC) for (let dz = -r; dz <= r; dz += RC) nearRoad.add(`${Math.floor((p.x + dx) / RC)},${Math.floor((p.z + dz) / RC)}`);
     }
-    const want = Math.round(sprawlN * Math.min(4, track.length / 6000));
+    // Scaled by the length of the stage (a 25 km run crosses most of a city).
+    const want = Math.round(sprawlN * Math.min(6, track.length / 4000));
     const mats: (THREE.Matrix4 & { i: number })[] = [], cols: THREE.Color[] = [];
+    const roofMats: (THREE.Matrix4 & { i: number })[] = [], roofCols: THREE.Color[] = [];
     for (let t = 0; t < want * 10 && mats.length < want; t++) {
       const s = rand() * track.length, side = rand() < 0.5 ? -1 : 1;
       // Half of it packed along the route (what the driver sees), the rest a long tail up to 2.6 km for the skyline.
@@ -945,7 +980,8 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       const p = track.sample(s, side * (track.wallAt(si) + off));
       if (nearRoad.has(`${Math.floor(p.x / RC)},${Math.floor(p.z / RC)}`)) continue;
       const y = dem(p.x, p.z);
-      if (y + map.base < 1.5 || inWater(p.x, p.z) || taken(p.x, p.z)) continue;
+      // Low coastal flats (a seafront district a metre or two up) are built on too; only the water itself is not.
+      if (y + map.base < 0.4 || inWater(p.x, p.z) || taken(p.x, p.z) || inGreen(p.x, p.z)) continue;
       if (Math.abs(dem(p.x + 12, p.z) - dem(p.x - 12, p.z)) > 16 || Math.abs(dem(p.x, p.z + 12) - dem(p.x, p.z - 12)) > 16) continue;
       occ.add(`${Math.floor(p.x / OCC)},${Math.floor(p.z / OCC)}`);
       // Stand on the ground as drawn (blended into the road near it), not the raw terrain.
@@ -957,12 +993,19 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       const m = new THREE.Matrix4().compose(new THREE.Vector3(p.x, gy - 1.5, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(w, hh + 1.5 + (y - gy), d));
       mats.push(Object.assign(m, { i: mats.length }));
       cols.push(new THREE.Color(style.facades[Math.floor(rand() * style.facades.length)]));
+      // Tiled and slate towns: a hipped roof on the low blocks too.
+      if (hh < 18 && rand() < (PITCH[track.def.id] ?? 0)) {
+        const rise = Math.min(6, Math.min(w, d) * 0.28);
+        const rm = new THREE.Matrix4().compose(new THREE.Vector3(p.x, y + hh, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(w * 1.04, rise, d * 1.04));
+        roofMats.push(Object.assign(rm, { i: roofMats.length }));
+        roofCols.push(new THREE.Color(style.roofs[Math.floor(rand() * style.roofs.length)]).multiplyScalar(0.85));
+      }
     }
     const g = new THREE.BoxGeometry(1, 1, 1);
     g.translate(0, 0.5, 0);
     const uv = g.getAttribute('uv') as THREE.BufferAttribute;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.45, uv.getY(i) * 0.45);
-    const sm = new THREE.MeshStandardMaterial({ map: sprawlTex.map, emissiveMap: sprawlTex.lit, emissive: warm, emissiveIntensity: lit, roughness: 0.85 });
+    const sm = blockMaterial(sprawlTex, warm, lit * 0.45, style.roofs[0]);
     for (const part of chunkByCell(mats, 400)) {
       const inst = new THREE.InstancedMesh(g, sm, part.length);
       part.forEach((m, j) => { inst.setMatrixAt(j, m); inst.setColorAt(j, cols[m.i]); });
@@ -971,6 +1014,18 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       group.add(inst);
       const c = inst.boundingSphere!.center;
       culled.push({ o: inst, x: c.x, z: c.z });
+    }
+    if (roofMats.length) {
+      const rg = hipRoofUnit(), rmat = new THREE.MeshStandardMaterial({ roughness: 0.82 });
+      for (const part of chunkByCell(roofMats, 400)) {
+        const inst = new THREE.InstancedMesh(rg, rmat, part.length);
+        part.forEach((m, j) => { inst.setMatrixAt(j, m); inst.setColorAt(j, roofCols[m.i]); });
+        inst.receiveShadow = true;
+        inst.computeBoundingSphere();
+        group.add(inst);
+        const c = inst.boundingSphere!.center;
+        culled.push({ o: inst, x: c.x, z: c.z });
+      }
     }
   } else if (sprawlN > 0) {
     const mats: THREE.Matrix4[] = [], cols: THREE.Color[] = [];
@@ -991,7 +1046,7 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
     g.translate(0, 0.5, 0);
     const uv = g.getAttribute('uv') as THREE.BufferAttribute;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.45, uv.getY(i) * 0.45);
-    const sm = new THREE.MeshStandardMaterial({ map: sprawlTex.map, emissiveMap: sprawlTex.lit, emissive: warm, emissiveIntensity: lit, roughness: 0.85 });
+    const sm = blockMaterial(sprawlTex, warm, lit, style.roofs[0]);
     const inst = new THREE.InstancedMesh(g, sm, mats.length);
     mats.forEach((m, i) => { inst.setMatrixAt(i, m); inst.setColorAt(i, cols[i]); });
     inst.receiveShadow = true;
@@ -1028,7 +1083,10 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
           const x0 = ax + (bx - ax) * f0, z0 = az + (bz - az) * f0, x1 = ax + (bx - ax) * f1, z1 = az + (bz - az) * f1;
           const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
           if (!offRace(mx, mz) || inWater(mx, mz)) continue;
-          const y0 = heightAt(x0, z0) + 0.12, y1 = heightAt(x1, z1) + 0.12;
+          // Close to the race road the ground is exact; further out the coarser ground mesh can bulge over a street,
+          // so it rides a little higher there (invisible at that distance).
+          const lift = nearRoad.has(`${Math.floor(mx / RC)},${Math.floor(mz / RC)}`) ? 0.12 : 0.7;
+          const y0 = heightAt(x0, z0) + lift, y1 = heightAt(x1, z1) + lift;
           const key = `${Math.floor(mx / 400)},${Math.floor(mz / 400)}`;
           let b = sc.get(key);
           if (!b) sc.set(key, (b = { x: (Math.floor(mx / 400) + 0.5) * 400, z: (Math.floor(mz / 400) + 0.5) * 400, pos: [], col: [] }));
@@ -1151,8 +1209,10 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       if (lit > 0 || far) {
         const mm = (me.material as THREE.MeshStandardMaterial).clone();
         // Only lit materials take a glow (a basic-material light beam has no emissive uniform: setting one crashes the renderer).
-        if (lit > 0 && 'emissiveIntensity' in mm && !mm.transparent) { mm.emissive = mm.color.clone().multiplyScalar(0.35); mm.emissiveIntensity = lit; }
+        if (lit > 0 && 'emissiveIntensity' in mm && !mm.transparent && !me.userData.ownGlow) { mm.emissive = mm.color.clone().multiplyScalar(0.35); mm.emissiveIntensity = lit; }
         if (far) mm.fog = false;
+        // A lit-from-inside shell (the cushion arena) glows on its own map at dusk.
+        if (lit > 0 && me.userData.ownGlow && 'emissiveIntensity' in mm) mm.emissiveIntensity = 0.25 + lit * 0.9;
         me.material = mm;
       }
     });
@@ -1334,6 +1394,18 @@ vec4 atlasTex( sampler2D t, vec2 uv ) {
       if (Math.max(Math.abs(x), Math.abs(z)) > R - 10 || !pointInPoly(x, z, ring) || blocked(x, z, 0) || !clearOfTrack(x, z, 2) || fillHit(x, z)) continue;
       plant(x, z); trees++;
     }
+    // A stage: parks and woods along the rest of the route get their trees too (within sight of the road).
+    if (!track.closed && greenRings.length) {
+      const cap = Math.round(1600 * q);
+      let n = 0;
+      for (let t = 0; t < cap * 8 && n < cap; t++) {
+        const s0 = rand() * track.length, side = rand() < 0.5 ? -1 : 1;
+        const si = track.indexAt(s0);
+        const p = track.sample(s0, side * (track.wallAt(si) + 8 + rand() * 160));
+        if (Math.max(Math.abs(p.x), Math.abs(p.z)) < R - 10 || !inGreen(p.x, p.z) || inWater(p.x, p.z) || !clearOfTrack(p.x, p.z, 4)) continue;
+        plant(p.x, p.z); n++;
+      }
+    }
   }
   // Promenade: natural boulevard tree spacing well clear of the circuit barriers.
   if (style.trees !== 'none') {
@@ -1486,4 +1558,125 @@ function detailTexture(): THREE.CanvasTexture {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
   return t;
+}
+
+/** Steep ground is not bare city soil: slopes turn to the place's scrub and maquis (its land colour), darker on cliffs. */
+function scrubSlopes(g: THREE.BufferGeometry, land: number): void {
+  const nrm = g.getAttribute('normal') as THREE.BufferAttribute, col = g.getAttribute('color') as THREE.BufferAttribute;
+  const scrub = new THREE.Color(land).multiplyScalar(0.82), c = new THREE.Color();
+  for (let i = 0; i < nrm.count; i++) {
+    const steep = 1 - THREE.MathUtils.smoothstep(nrm.getY(i), 0.72, 0.93);
+    if (steep <= 0) continue;
+    c.setRGB(col.getX(i), col.getY(i), col.getZ(i)).lerp(scrub, steep * 0.85);
+    col.setXYZ(i, c.r, c.g, c.b);
+  }
+  col.needsUpdate = true;
+}
+
+/** City-fill blocks: the facade texture mapped in world metres (one bay per 3.2 m, whatever the block's size), so a
+ *  large block gets more windows rather than bigger ones, and flat roofs in the city's roof colour (not windows). */
+function blockMaterial(tex: { map: THREE.Texture; lit: THREE.Texture }, warm: THREE.Color, lit: number, roof: number): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ map: tex.map, emissiveMap: tex.lit, emissive: warm, emissiveIntensity: lit, roughness: 0.85 });
+  const roofCol = new THREE.Color(roof);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uRoof = { value: roofCol };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBlockN;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+        {
+          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vec3 wn = normalize(mat3(modelMatrix * instanceMatrix) * normal);
+          vBlockN = wn;
+          vec2 t = normalize(vec2(wn.z, -wn.x) + vec2(1e-5));
+          vec2 wuv = abs(wn.y) > 0.5 ? wp.xz / 25.6 : vec2(dot(wp.xz, t), wp.y) / 25.6;
+          #ifdef USE_MAP
+            vMapUv = wuv;
+          #endif
+          #ifdef USE_EMISSIVEMAP
+            vEmissiveMapUv = wuv;
+          #endif
+        }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBlockN;\nuniform vec3 uRoof;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        if (vBlockN.y > 0.5) diffuseColor.rgb = uRoof;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (vBlockN.y > 0.5) totalEmissiveRadiance = vec3(0.0);`);
+  };
+  m.customProgramCacheKey = () => 'city-block';
+  return m;
+}
+
+/** Share of low-rise buildings with pitched roofs, by place (tiled and slate towns; flat-roofed cities none). */
+const PITCH: Record<string, number> = {
+  autobahn: 0.85, london: 0.6, bergen: 0.95, colosseum: 0.75, 'costa-brava': 0.6, istanbul: 0.55, rocky: 0.95, queenstown: 0.9,
+  riviera: 0.25, cape: 0.35, 'buenos-aires': 0.15, bejaia: 0.5, algiers: 0.08, tokyo: 0.35, seoul: 0.3, shanghai: 0.15,
+  simien: 0.4, steppe: 0.2, fiesta: 0.2, rio: 0.25, monaco: 0.4, mumbai: 0.15, singapore: 0.1, 'new-york': 0.05, jungle: 0.5, outback: 0.6,
+};
+
+/** True when a footprint is close to convex (its area is most of its hull's): simple hip roofs fit it. */
+function nearlyConvex(ring: XZ[]): boolean {
+  const area = (r: XZ[]) => { let a = 0; for (let i = 0; i < r.length; i++) { const [ax, az] = r[i], [bx, bz] = r[(i + 1) % r.length]; a += ax * bz - bx * az; } return Math.abs(a) / 2; };
+  const pts = [...ring].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const cross = (o: XZ, a: XZ, b: XZ) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: XZ[] = [], hi: XZ[] = [];
+  for (const p of pts) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of [...pts].reverse()) { while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+  const hull = lo.slice(0, -1).concat(hi.slice(0, -1));
+  const ha = area(hull);
+  return ha > 1 && area(ring) / ha > 0.86;
+}
+
+/** A hipped roof over a footprint: a ridge along its long axis (a point for a square plan), every eave edge sloping up
+ *  to it at `pitch` (rise over run). Triangles go into the roof buffer, facing up. */
+function hipRoof(ring: XZ[], top: number, pitch: number, col: THREE.Color, out: { pos: number[]; col: number[] }): void {
+  let cx = 0, cz = 0;
+  for (const [x, z] of ring) { cx += x; cz += z; }
+  cx /= ring.length; cz /= ring.length;
+  let sxx = 0, szz = 0, sxz = 0;
+  for (const [x, z] of ring) { sxx += (x - cx) ** 2; szz += (z - cz) ** 2; sxz += (x - cx) * (z - cz); }
+  const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz);
+  const ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux;
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [x, z] of ring) {
+    const u = (x - cx) * ux + (z - cz) * uz, v = (x - cx) * vx + (z - cz) * vz;
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  const hw = (v1 - v0) / 2, vc = (v0 + v1) / 2;
+  const r0 = Math.min(u0 + hw, (u0 + u1) / 2), r1 = Math.max(u1 - hw, (u0 + u1) / 2);
+  const rise = Math.min(6, hw * pitch), ry = top + rise;
+  const ridge = (x: number, z: number): [number, number] => {
+    const u = THREE.MathUtils.clamp((x - cx) * ux + (z - cz) * uz, r0, r1);
+    return [cx + ux * u + vx * vc, cz + uz * u + vz * vc];
+  };
+  const tri = (a: number[], b: number[], c: number[], k: number) => {
+    // Face up: flip if the normal points down.
+    const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    const order = ny > 0 ? [a, b, c] : [a, c, b];
+    for (const p of order) { out.pos.push(p[0], p[1], p[2]); out.col.push(col.r * k, col.g * k, col.b * k); }
+  };
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
+    const [rax, raz] = ridge(ax, az), [rbx, rbz] = ridge(bx, bz);
+    // A little eave overhang and a slightly varied tile shade per slope.
+    const k = 0.92 + ((i * 37) % 7) * 0.02;
+    const A = [ax, top, az], B = [bx, top, bz], RA = [rax, ry, raz], RB = [rbx, ry, rbz];
+    tri(A, B, RB, k);
+    if (Math.hypot(rax - rbx, raz - rbz) > 0.05) tri(A, RB, RA, k);
+  }
+}
+
+/** A unit hipped roof over the square [-0.5, 0.5]² from y 0 to 1: a short ridge along x, four slopes. */
+function hipRoofUnit(): THREE.BufferGeometry {
+  const r = 0.18;
+  const v = [
+    [-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5], [-r, 1, 0], [r, 1, 0],
+  ];
+  const f = [[0, 5, 1], [0, 4, 5], [1, 5, 2], [2, 5, 4], [2, 4, 3], [3, 4, 0]];
+  const pos: number[] = [];
+  for (const [a, b, c] of f) for (const k of [a, b, c]) pos.push(...v[k]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
 }

@@ -55,7 +55,8 @@ export const STREETS: Record<string, StreetStyle> = {
   outback: S('slab-light', [], 20),
   steppe: S('slab-dark', [], 20),
   simien: S('stone', [], 20),
-  autobahn: S('slab-dark', [], 20),
+  // Munich: granite slabs and setts, limes and chestnuts on the boulevards.
+  autobahn: S('granite', ['broadleaf', 'small-broadleaf'], 16, 0x9a9c9e),
 };
 
 export const streetStyle = (id: string): StreetStyle => STREETS[id] ?? S('slab-dark', ['broadleaf'], 16);

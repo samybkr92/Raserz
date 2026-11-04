@@ -10,7 +10,7 @@ const DT = 1 / 60;
 
 function setup() {
   const entrants = ['teko', 'rook'].map((id, i) => ({ ...aiSetup(id, 500, 0.5), isPlayer: i === 0, skill: 1 }));
-  const race = new Race({ track: trackById('autobahn'), reverse: false, laps: 2, format: 'standard', entrants, pods: false });
+  const race = new Race({ track: trackById('riyadh'), reverse: false, laps: 2, format: 'standard', entrants, pods: false });
   // Rivals hold still until placed (the bonuses only start a few seconds into the race).
   for (const ai of race.ais) ai.think = () => noControls();
   for (let t = 0; t < 7; t += DT) race.update(DT, noControls());

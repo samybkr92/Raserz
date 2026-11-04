@@ -15,7 +15,7 @@ const DT = 1 / 60;
 function setup(playerId = 'teko', others = ['rook', 'mila', 'ox']) {
   const ids = [playerId, ...others];
   const entrants = ids.map((id, i) => ({ ...aiSetup(id, 500, 0.5), isPlayer: i === 0, skill: 1 }));
-  const race = new Race({ track: trackById('autobahn'), reverse: false, laps: 2, format: 'standard', entrants, pods: true });
+  const race = new Race({ track: trackById('riyadh'), reverse: false, laps: 2, format: 'standard', entrants, pods: true });
   for (let t = 0; t < 4; t += DT) race.update(DT, noControls());
   const [p, ahead, behind, side] = race.karts.slice().sort((a, b) => Number(b.isPlayer) - Number(a.isPlayer));
   // Put everyone on a straight away from the start line, all moving.

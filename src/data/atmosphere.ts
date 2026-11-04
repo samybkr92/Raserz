@@ -127,9 +127,9 @@ export const ATMOS: Record<string, Atmosphere> = {
     road: 'Dusty asphalt with heat ripple camera post-processing.', grade: G(1.28, 1.1, 0.08, 0.24, 0.45),
   },
   autobahn: {
-    time: 'dusk', sky: 'dusk', wet: 0.8, weather: ['rain', 'spray'], lights: ['tunnel', 'lamps'], neon: [0xdde8ff, 0xffc070], fogFar: 900, procSky: true,
-    vibe: 'Moody dark clouds, high-speed overhead tunnel lighting, wet forest backdrop.',
-    road: 'High-speed highway tarmac with wet water spray behind tires.', grade: G(1.15, 1.18, -0.06, 0.4, 0.5), skyTop: 0x0e1430, skyHorizon: 0x5a4a78,
+    time: 'dusk', sky: 'dusk', wet: 0.8, weather: ['spray'], lights: ['lamps'], neon: [0xdde8ff, 0xffc070], fogFar: 2200, procSky: true,
+    vibe: 'Munich at dusk after the rain: the cushion arena glowing at Fröttmaning, Leopoldstraße under the Siegestor, the palaces of Ludwigstraße, the Isar bridges and the Olympic tower.',
+    road: 'Wet city asphalt and granite setts mirroring the street lamps.', grade: G(1.15, 1.18, -0.06, 0.4, 0.5), skyTop: 0x0e1430, skyHorizon: 0x5a4a78,
   },
   london: {
     time: 'night', sky: 'streetnight', wet: 1, weather: ['rain', 'mist'], lights: ['lamps'], neon: [0xffc070, 0xfff0c0], fogFar: 620,
@@ -211,9 +211,9 @@ export const ATMOS: Record<string, Atmosphere> = {
     road: 'Cobblestone plaza with bright magenta and orange light bounces.', grade: G(1.35, 1.1, 0.08, 0.34, 0.55), skyHorizon: 0x3e1e5a,
   },
   rio: {
-    time: 'midday', sky: 'clear', wet: 0, weather: ['confetti'], lights: [], neon: [0xffffff], fogFar: 1600, flare: true,
-    vibe: 'Saturated sunshine, colorful hillside houses, vibrant carnival confetti FX.',
-    road: 'Sun-baked asphalt roads with bright ambient bounce lighting.', grade: G(1.35, 1.08, 0.05, 0.2, 0.45),
+    time: 'midday', sky: 'clear', wet: 0, weather: ['confetti'], lights: [], neon: [0xffffff], fogFar: 2600, flare: true,
+    vibe: 'Rio in carnival sunshine: the Niemeyer cliff road over the surf, Leblon and Ipanema under the Two Brothers, the Lagoa below Corcovado, the long curve of Copacabana and the Sugarloaf over Botafogo bay.',
+    road: 'Warm sunlit asphalt beside the black-and-white wave pavement.', grade: G(1.35, 1.08, 0.05, 0.2, 0.45),
   },
   jungle: {
     time: 'morning', sky: 'sunrise', wet: 0.6, weather: ['mist'], lights: [], neon: [0xfff0c8], fogFar: 700, godRays: true,

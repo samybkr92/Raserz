@@ -66,7 +66,7 @@ describe('race engine', () => {
   }, 120000);
 
   it('chronometer: gates add time and a clean run beats the clock', () => {
-    const { race } = runRace({ track: 'autobahn', format: 'chrono', drivers: ['ox'], cls: 500 });
+    const { race } = runRace({ track: 'riyadh', format: 'chrono', drivers: ['ox'], cls: 500 });
     const out = race.outcome!;
     expect(out.success).toBe(true);
     expect(out.chronoLeft!).toBeGreaterThan(0);

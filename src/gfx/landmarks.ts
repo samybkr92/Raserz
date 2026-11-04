@@ -789,11 +789,101 @@ function latticeTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/** The Fröttmaning football arena outside Munich: an elliptical ring of inflated diamond cushions (258 x 227 m,
+ *  50 m high) that glows from inside at night. A generic model: no names, sponsors or club colours. */
+function cushionArena(): THREE.Group {
+  const g = new THREE.Group();
+  // Profile (radius as a share of the half-axes, height in metres): out from the base, bulging, rolling over the top.
+  const prof = [[0.84, 0], [0.9, 6], [0.96, 15], [1.0, 26], [0.99, 36], [0.95, 45], [0.88, 50], [0.78, 52.5], [0.66, 53]];
+  const pts = prof.map(([r, y]) => new THREE.Vector2(r, y));
+  const geo = new THREE.LatheGeometry(pts, 96);
+  geo.scale(129, 1, 113.5);
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 72, uv.getY(i) * 7);
+  const tex = cushionTexture();
+  const skin = new THREE.MeshStandardMaterial({ color: 0xf2f4f6, map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.18, roughness: 0.35, metalness: 0.05, side: THREE.DoubleSide });
+  const shell = mesh(geo, skin);
+  shell.userData.ownGlow = true;
+  g.add(shell);
+  // The bowl inside the opening, dark, and the plinth the shell stands on.
+  g.add(mesh(new THREE.CylinderGeometry(84, 70, 30, 48, 1, true).scale(1, 1, 0.88), mat(0x2a2d33, { rough: 0.9 }), 0, 38, 0));
+  g.add(mesh(new THREE.CylinderGeometry(120, 124, 3, 64).scale(1, 1, 0.88), mat(0xb8b6b0, { rough: 0.9 }), 0, 1.5, 0));
+  return g;
+}
+
+/** Diamond cushions: bright panels with soft seams, each a slightly different white. */
+function cushionTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#9aa0a8';
+  x.fillRect(0, 0, 128, 128);
+  const dia = (cx: number, cy: number, v: number) => {
+    const grd = x.createRadialGradient(cx, cy, 2, cx, cy, 34);
+    grd.addColorStop(0, `rgb(${v},${v},${v + 4})`);
+    grd.addColorStop(1, `rgb(${v - 40},${v - 38},${v - 34})`);
+    x.fillStyle = grd;
+    x.beginPath(); x.moveTo(cx, cy - 30); x.lineTo(cx + 30, cy); x.lineTo(cx, cy + 30); x.lineTo(cx - 30, cy); x.closePath(); x.fill();
+  };
+  dia(64, 64, 246); dia(0, 0, 238); dia(128, 0, 240); dia(0, 128, 236); dia(128, 128, 242);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** The Frauenkirche: two 99 m brick towers capped by green copper onion domes, Munich's skyline signature. */
+function frauenkirche(): THREE.Group {
+  const g = new THREE.Group();
+  const brick = mat(0x9a5a44, { rough: 0.9 });
+  const copper = mat(0x5f9a86, { rough: 0.55, metal: 0.35 });
+  g.add(mesh(new THREE.BoxGeometry(40, 37, 108), brick, 0, 18.5, 30));
+  g.add(mesh(new THREE.BoxGeometry(41, 2, 109), mat(0x6e3e30, { rough: 0.9 }), 0, 37, 30));
+  // Steep roof over the nave.
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 23, 32, 4, 1), mat(0x7a4a3a, { rough: 0.85 }));
+  roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 2.6); roof.position.set(0, 53, 30);
+  g.add(roof);
+  for (const x of [-12, 12]) {
+    g.add(mesh(new THREE.BoxGeometry(17, 70, 17), brick, x, 35, -30));
+    g.add(mesh(new THREE.CylinderGeometry(8.6, 9.6, 12, 8), brick, x, 76, -30));
+    const dome = mesh(new THREE.SphereGeometry(9, 20, 14), copper, x, 88, -30);
+    dome.scale.set(1, 1.15, 1);
+    g.add(dome);
+    g.add(mesh(new THREE.ConeGeometry(3.4, 9, 12), copper, x, 97.5, -30));
+    g.add(mesh(new THREE.CylinderGeometry(0.25, 0.25, 4, 6), mat(0xd8c07a, { metal: 0.8, rough: 0.3 }), x, 103, -30));
+  }
+  return g;
+}
+
+/** The Friedensengel: a gilded angel on a Corinthian column above the terraces on the Isar's east bank. */
+function friedensengel(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = mat(0xd8d2c4, { rough: 0.8 });
+  const gold = mat(0xe0b54a, { rough: 0.25, metal: 0.9 });
+  g.add(mesh(new THREE.BoxGeometry(18, 4, 18), stone, 0, 2, 0));
+  g.add(mesh(new THREE.BoxGeometry(10, 9, 10), stone, 0, 8.5, 0));
+  g.add(mesh(new THREE.CylinderGeometry(1.7, 2, 22, 16), stone, 0, 24, 0));
+  g.add(mesh(new THREE.BoxGeometry(4.6, 1.6, 4.6), stone, 0, 35.8, 0));
+  // The angel: a slim gilded figure with raised wings.
+  g.add(mesh(new THREE.CylinderGeometry(0.5, 0.9, 4.6, 10), gold, 0, 39, 0));
+  g.add(mesh(new THREE.SphereGeometry(0.55, 10, 8), gold, 0, 41.8, 0));
+  for (const sx of [-1, 1]) {
+    const wing = mesh(new THREE.BoxGeometry(0.25, 3.6, 1.6), gold, sx * 1.2, 41, -0.3);
+    wing.rotation.z = sx * -0.5;
+    g.add(wing);
+  }
+  return g;
+}
+
 export function cityLandmark(name: string, rand: Rand): { obj: THREE.Object3D; clear: number } | null {
   void rand;
   switch (name) {
     case 'maqam-echahid': return { obj: fit(maqamEchahid(), 92), clear: 45 };
     case 'notre-dame-afrique': return { obj: notreDameAfrique(), clear: 40 };
+    case 'cushion-arena': return { obj: cushionArena(), clear: 140 };
+    case 'frauenkirche': return { obj: frauenkirche(), clear: 60 };
+    case 'friedensengel': return { obj: friedensengel(), clear: 0 };
     case 'djamaa-el-djazair': return { obj: djamaaElDjazair(), clear: 0 };
     case 'ketchaoua': { const g = new THREE.Group(); for (const x of [-14, 14]) { const m = minaret(30, 0xf6f2ea, 0x2f8a5a); m.position.x = x; g.add(m); } return { obj: g, clear: 0 }; }
     case 'tokyo-tower': return { obj: fit(tower(80, 0xff4a2b, 5), 333), clear: 55 };

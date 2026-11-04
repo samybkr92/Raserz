@@ -12,7 +12,7 @@ const SPEED_ULTS = new Set(['airtime-surge', 'hyper-draft', 'spectral-chain', 'w
 const TRAIL_ULTS = new Set(['phosphor-trail', 'bramble-trap', 'sandstorm-shield']);
 
 /** How a boss races a long point-to-point stage: extra upgrade levels, the band it keeps to the player, its pace edge. */
-export const STAGE_BOSS = { levels: 1, floor: 1.0, cap: 1.06, pace: 1.035, paceMax: 1.08, stopLeg: 6000 };
+export const STAGE_BOSS = { levels: 1, floor: 1.0, cap: 1.06, pace: 1.035, paceMax: 1.08, stopLeg: 6000, duelSpeed: 1 };
 
 /** Metres between two ultimates on a stage: Samy's Time Stop (a 5 s freeze of the whole field) recharges over a longer
  *  leg than the others, or ten minutes of stage would hand him a freeze every kilometre or two. */

@@ -103,7 +103,7 @@ export const TRACKS: TrackDef[] = [
       shoulder: 0xe0a46b, road: 0x6b4a3a, line: 0xf8fafc, curbA: 0xc8442b, curbB: 0xf8fafc, wall: 0xc8442b, water: 0x2fa3c8, ambient: 0xffd9a8 }),
   },
   {
-    id: 'autobahn', name: 'Autobahn Speed Circuit', country: 'Germany', flag: 'DE', continent: 'europe', city: 'Bavaria',
+    id: 'autobahn', name: 'Munich Arena Run', country: 'Germany', flag: 'DE', continent: 'europe', city: 'Munich',
     radius: 330, lobes: [[2, 0.25, 0.0], [3, 0.05, 1.0]], hills: { amp: 6, count: 2, phase: 0.2 }, jumps: [], halfWidth: 10.5, surface: 'asphalt',
     sectors: [{ at: 0, name: 'Bahn Straight' }, { at: 0.5, name: 'Black Forest' }],
     scenery: 'pines', landmarks: ['castle', 'windmills', 'gantry-signs'], water: false,
@@ -167,7 +167,7 @@ export const TRACKS: TrackDef[] = [
       shoulder: 0xd99a5a, road: 0x5a4060, line: 0x06b6d4, curbA: 0xff3fa4, curbB: 0x38bdf8, wall: 0x9b2fff, water: 0x3f6fd0, ambient: 0xffb08a }),
   },
   {
-    id: 'rio', name: 'Rio Favela & Carnival', country: 'Brazil', flag: 'BR', continent: 'americas', city: 'Rio de Janeiro',
+    id: 'rio', name: 'Rio Beaches Run', country: 'Brazil', flag: 'BR', continent: 'americas', city: 'Rio de Janeiro',
     radius: 285, lobes: [[2, 0.2, 2.0], [5, 0.07, 0.9]], hills: { amp: 13, count: 2, phase: 1.4 }, jumps: [0.33, 0.7], halfWidth: 9, surface: 'asphalt',
     sectors: [{ at: 0, name: 'Copacabana' }, { at: 0.4, name: 'Favela Climb', halfWidth: 7.5 }, { at: 0.75, name: 'Sambadrome' }],
     scenery: 'palms', landmarks: ['sugarloaf', 'favela-houses', 'carnival-floats'], water: true,

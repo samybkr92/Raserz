@@ -137,7 +137,9 @@ describe('Raserz Core Career, Economy & Tournament Logic', () => {
       const last = tr.closed ? tr.points.length : tr.points.length - 1;
       for (let i = 0; i < last; i++) {
         const a = tr.points[i], next = tr.points[(i + 1) % tr.points.length];
-        const grade = Math.abs(next.y - a.y) / Math.max(Math.hypot(next.x - a.x, next.z - a.z), 1e-3);
+        const run = Math.hypot(next.x - a.x, next.z - a.z);
+        if (run < 0.05) continue; // a stage's last samples sit on its end point
+        const grade = Math.abs(next.y - a.y) / run;
         if (grade > maxGrade) maxGrade = grade;
       }
       assert.ok(maxGrade < 0.35, `Track ${def.id} has a stair-step elevation spike (${(maxGrade * 100).toFixed(0)} % between adjacent samples)`);

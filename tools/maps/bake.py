@@ -59,8 +59,19 @@ CITIES: dict[str, dict] = {
     'rocky': dict(center=(51.1770, -115.5700), terrain=14000, landmarks=[('cascade-mountain', 51.2210, -115.5590)]),
     'london': dict(center=(51.5010, -0.1230), river=True, landmarks=[('big-ben', 51.5007, -0.1246), ('london-eye', 51.5033, -0.1196)]),
     'marrakech': dict(center=(31.6250, -7.9915), terrain=9000, landmarks=[('koutoubia', 31.6237, -7.9937), ('jemaa-el-fnaa', 31.6258, -7.9892)]),
-    # Munich's grand boulevards (Ludwigstraße/Leopoldstraße) through the Siegestor; Olympic Tower on the skyline.
-    'autobahn': dict(center=(48.1560, 11.5815), prefer=['Ludwigstraße', 'Leopoldstraße'], landmarks=[('siegestor', 48.1525, 11.5822), ('olympic-tower', 48.1744, 11.5536)]),
+    # Munich stage: from the cushion arena at Fröttmaning down Leopoldstraße through the Siegestor, round the old town by
+    # the Isartor, Maximilianstraße and the Isar embankments to the Friedensengel, over the river by the Deutsches Museum,
+    # past Stachus and Königsplatz to the Olympiapark.
+    'autobahn': dict(center=(48.1560, 11.5815), terrain=14000,
+                     route=[(48.2188, 11.6236), (48.1960, 11.6130), (48.1617, 11.5862), (48.1524, 11.5821), (48.1428, 11.5763),
+                            (48.1351, 11.5820), (48.1364, 11.5944), (48.1413, 11.5970), (48.1455, 11.5653), (48.1744, 11.5537)],
+                     area=(48.170, 11.585, 7500),
+                     sights=[('Fröttmaning Arena', 48.2188, 11.6236), ('Freimann', 48.1960, 11.6130), ('Schwabing', 48.1617, 11.5862),
+                             ('Siegestor', 48.1524, 11.5821), ('Odeonsplatz', 48.1428, 11.5763), ('Isartor', 48.1351, 11.5820),
+                             ('Maximilianstraße', 48.1364, 11.5944), ('Friedensengel', 48.1413, 11.5970), ('Deutsches Museum', 48.1310, 11.5860),
+                             ('Stachus', 48.1398, 11.5646), ('Königsplatz', 48.1455, 11.5653), ('Olympiapark', 48.1744, 11.5537)],
+                     landmarks=[('cushion-arena', 48.2188, 11.6236), ('siegestor', 48.1525, 11.5822), ('frauenkirche', 48.1386, 11.5736),
+                                ('friedensengel', 48.1413, 11.5970), ('olympic-tower', 48.1744, 11.5536)]),
     'jungle': dict(center=(10.4690, -84.6450), terrain=16000, landmarks=[('arenal-volcano', 10.4626, -84.7032)]),
     'outback': dict(center=(-17.9560, 122.2330), coast=True, terrain=9000, landmarks=[('cable-beach', -17.9330, 122.2100)]),
     'cape': dict(center=(-33.9060, 18.4190), coast=True, terrain=12000, landmarks=[('table-mountain', -33.9628, 18.4098), ('lions-head', -33.9356, 18.3888)]),
@@ -68,7 +79,18 @@ CITIES: dict[str, dict] = {
     'riyadh': dict(center=(24.7120, 46.6740), landmarks=[('kingdom-centre', 24.7114, 46.6744), ('al-faisaliah', 24.6904, 46.6853)]),
     'simien': dict(center=(12.6075, 37.4690), terrain=14000, landmarks=[('fasil-ghebbi', 12.6077, 37.4692)]),
     'fiesta': dict(center=(17.0615, -96.7255), terrain=9000, landmarks=[('zocalo', 17.0606, -96.7253), ('santo-domingo', 17.0657, -96.7232)]),
-    'rio': dict(center=(-22.9700, -43.1830), coast=True, terrain=12000, landmarks=[('sugarloaf', -22.9486, -43.1566), ('corcovado', -22.9519, -43.2105)]),
+    # Rio stage: São Conrado and the Niemeyer cliff road over the sea, Leblon, round the Lagoa under Corcovado, Ipanema,
+    # Arpoador, the length of Copacabana's Avenida Atlântica, Leme, the Botafogo seafront and Praia Vermelha under the Sugarloaf.
+    'rio': dict(center=(-22.9700, -43.1830), coast=True, terrain=14000,
+                route=[(-22.9975, -43.2560), (-22.9921, -43.2338), (-22.9860, -43.2243), (-22.9700, -43.2140), (-22.9590, -43.2060),
+                       (-22.9730, -43.1960), (-22.9855, -43.2050), (-22.9875, -43.1925), (-22.9757, -43.1866), (-22.9644, -43.1698),
+                       (-22.9480, -43.1820), (-22.9552, -43.1647)],
+                area=(-22.975, -43.205, 6500),
+                sights=[('São Conrado', -22.9975, -43.2560), ('Avenida Niemeyer', -22.9921, -43.2338), ('Leblon', -22.9860, -43.2243),
+                        ('Lagoa', -22.9590, -43.2060), ('Ipanema', -22.9855, -43.2050), ('Arpoador', -22.9875, -43.1925),
+                        ('Copacabana', -22.9757, -43.1866), ('Leme', -22.9644, -43.1698), ('Botafogo', -22.9480, -43.1820),
+                        ('Pão de Açúcar', -22.9552, -43.1647)],
+                landmarks=[('corcovado', -22.9519, -43.2105)]),
     # Shanghai, Lujiazui: the ring road at the feet of the Oriental Pearl, Jin Mao, World Financial Center and
     # Shanghai Tower, the Huangpu and the Bund across the water (replaces the Great Wall for China).
     'shanghai': dict(center=(31.2375, 121.5010), river=True, search=(31.2370, 121.5020), minlen=1500,
@@ -843,10 +865,27 @@ def bake(tid: str, preview_dir: Path | None) -> dict:
                 elif kind == 'pier' and shp.geom_type == 'LineString':
                     areas.append(['pier', [P(c) for c in shp.buffer(4, cap_style=2).exterior.coords]])
 
+    # A stage keeps land use only where it shows: the textured middle of the map, parks and woods along the route,
+    # and all water (sea, rivers and lakes decide where the city may stand).
+    if stage:
+        from shapely.geometry import box as _box
+        mid = _box(-2900, -2900, 2900, 2900)
+
+        def shows(a) -> bool:
+            k, ring = a
+            if k == 'water' or len(ring) < 3:
+                return True
+            poly = Polygon(ring)
+            if not poly.is_valid:
+                return True
+            return poly.intersects(mid) or (k in ('park', 'forest') and loop_line.distance(poly) < 700)
+        areas = [a for a in areas if shows(a)]
+
     # ---------------- terrain (real elevation) on a grid denser near the circuit
+    # (a stage crosses the whole map: a finer, nearly even grid, ~35 m, so coastal flats and hillsides survive)
     E = cfg.get('terrain', 7000)
-    N = 161
-    warp = 1.8
+    N = 361 if stage else 161
+    warp = 1.2 if stage else 1.8
     zt = 13 if E > 6000 else 14
     dem2 = Dem(zt) if zt != 14 else dem
     heights = []
@@ -857,6 +896,8 @@ def bake(tid: str, preview_dir: Path | None) -> dict:
             u = (i / (N - 1)) * 2 - 1
             x = math.copysign(abs(u) ** warp, u) * E / 2
             h = (dem if max(abs(x), abs(z)) < 1500 else dem2).at(*proj.ll(x, z))
+            # Junk depths along some shores (thousands of metres): the sea floor here never needs to be deeper than 60 m.
+            h = max(h, -60.0)
             heights.append(int(round((h - base) * 10)))
 
     landmarks = []
