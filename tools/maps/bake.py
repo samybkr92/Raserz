@@ -74,7 +74,11 @@ CITIES: dict[str, dict] = {
     'santorini': dict(center=(36.4170, 25.4320), coast=True, terrain=10000, landmarks=[('fira-caldera', 36.4166, 25.4300)]),
     'costa-brava': dict(center=(41.6995, 2.8450), coast=True, terrain=9000, landmarks=[('lloret-beach', 41.6985, 2.8460)]),
     # Béjaïa: the port boulevard under Yemma Gouraya, Cap Carbon's lighthouse out on the point (the final race).
+    # Stage: from the Cap Carbon lighthouse down the Cap Carbon road, through the old town to the Place du 1er Novembre
+    # balcony, along the port boulevard, finish at Brise de Mer (dead-end side roads would make the route double back).
     'bejaia': dict(center=(36.7525, 5.0840), coast=True, terrain=14000,
+                   route=[(36.7760, 5.1040), (36.7524, 5.0854), (36.7478, 5.0895), (36.7571, 5.0937)],
+                   area=(36.761585714285715, 5.093071428571428, 2567.8),
                    landmarks=[('cap-carbon', 36.7769, 5.1047), ('yemma-gouraya', 36.7631, 5.0756), ('port-bejaia', 36.7465, 5.0920)]),
     # Monte-Carlo: the loop search centres on the casino quarter (Monaco's old town is too tight for a full lap).
     'monaco': dict(center=(43.7384, 7.4246), coast=True, terrain=9000, search=(43.7405, 7.4270), minlen=1600,
@@ -347,18 +351,53 @@ def turn_profile(pts: np.ndarray, win: float = 18.0) -> np.ndarray:
     return out
 
 
-def resample(pts: np.ndarray, step: float) -> np.ndarray:
-    seg = np.linalg.norm(np.roll(pts, -1, 0) - pts, axis=1)
+def resample(pts: np.ndarray, step: float, closed: bool = True) -> np.ndarray:
+    nxt = np.roll(pts, -1, 0) if closed else np.vstack([pts[1:], pts[-1:]])
+    seg = np.linalg.norm(nxt - pts, axis=1)
     cum = np.concatenate([[0], np.cumsum(seg)])
     L = cum[-1]
     m = max(8, int(L / step))
     out = []
-    for k in range(m):
+    # A loop's last sample joins back to the first; an open route keeps both of its ends.
+    for k in range(m if closed else m + 1):
         s = k * L / m
         j = min(np.searchsorted(cum, s, side='right') - 1, len(pts) - 1)
         f = (s - cum[j]) / max(seg[j], 1e-6)
-        out.append(pts[j] + (pts[(j + 1) % len(pts)] - pts[j]) * f)
+        out.append(pts[j] + (nxt[j] - pts[j]) * min(f, 1.0))
     return np.array(out)
+
+
+def via_route(g: nx.Graph, route: list, proj: Proj) -> list:
+    """A point-to-point stage: real roads from the first waypoint to the last, through the others in order,
+    avoiding streets it already used (it falls back to reusing one only if there is no other way)."""
+    xy = {n: g.nodes[n]['xy'] for n in g.nodes}
+    nodes = list(xy)
+    arr = np.array([xy[n] for n in nodes])
+    way = []
+    for lat, lon in route:
+        x, z = proj.xz(lat, lon)
+        way.append(nodes[int(np.argmin(((arr - (x, z)) ** 2).sum(1)))])
+    path: list = [way[0]]
+    used: set = {way[0]}
+    drawn: list[LineString] = []
+    for a, b in zip(way, way[1:]):
+        def w(u, v, e, a=a, b=b):
+            if (u in used and u != a) or (v in used and v != a):
+                return None
+            # Streets running right beside an earlier leg would put its barriers across this road: avoid them.
+            gm = e['geom']
+            mid = Point(*gm[len(gm) // 2])
+            near = u != a and v != a and any(line.distance(mid) < 38 for line in drawn)
+            return e['cost'] * (30 if near else 1)
+        try:
+            leg = nx.shortest_path(g, a, b, weight=w)
+        except nx.NetworkXNoPath:
+            leg = nx.shortest_path(g, a, b, weight='cost')
+        path.extend(leg[1:])
+        used.update(leg)
+        if len(leg) > 1:
+            drawn.append(LineString(path_xy(g, leg)))
+    return path
 
 
 def score_loop(g: nx.Graph, cyc: list, cfg: dict, coast, landmarks_xy: list[tuple[float, float]], strict: bool = True) -> tuple[float, dict] | None:
@@ -577,33 +616,47 @@ def area_kind(t: dict) -> str | None:
 
 def bake(tid: str, preview_dir: Path | None) -> dict:
     cfg = CITIES[tid]
-    lat, lon = cfg['center']
+    stage = 'route' in cfg
+    if stage and 'area' in cfg:
+        lat, lon = cfg['area'][0], cfg['area'][1]
+    elif stage:
+        # A stage: the map covers the whole route (start, sights, finish), centred on it.
+        lat = sum(a for a, _ in cfg['route']) / len(cfg['route'])
+        lon = sum(b for _, b in cfg['route']) / len(cfg['route'])
+    else:
+        lat, lon = cfg['center']
     proj = Proj(lat, lon)
-    print(f'[{tid}] {lat},{lon}')
-    R = 1150
+    print(f'[{tid}] {lat},{lon}{" stage" if stage else ""}')
+    R = (cfg['area'][2] if 'area' in cfg else max(math.hypot(*proj.xz(a, b)) for a, b in cfg['route']) + 700) if stage else 1150
     segs = ovt('theme=transportation/type=segment', llbox(proj, R), 'class, road_flags, connectors, road_surface, names', f'{tid}-segments', "AND subtype = 'road'")
     g = road_graph(segs, proj, cfg.get('prefer', []))
     print(f'    graph {g.number_of_nodes()} nodes, {g.number_of_edges()} edges')
     dem = Dem(14)
     coast = (proj, dem) if cfg.get('coast') else None
     lm_xy = [proj.xz(a, b) for (_, a, b) in cfg['landmarks']]
-    cyc, info = find_loop(g, cfg, coast, lm_xy, proj)
-    edges = list(zip(cyc, cyc[1:] + cyc[:1]))
-    raw = cycle_xy(g, cyc)
+    if stage:
+        cyc = via_route(g, cfg['route'], proj)
+        info = {'route': len(cfg['route'])}
+        edges = list(zip(cyc, cyc[1:]))
+        raw = path_xy(g, cyc)
+    else:
+        cyc, info = find_loop(g, cfg, coast, lm_xy, proj)
+        edges = list(zip(cyc, cyc[1:] + cyc[:1]))
+        raw = cycle_xy(g, cyc)
     # Recentre on the circuit.
     cx, cz = raw.mean(0)
     clat, clon = proj.ll(cx, cz)
     proj = Proj(clat, clon)
     pts = raw - [cx, cz]
     # Per-node attributes along the loop.
-    rs = resample(pts, 5.0)
+    rs = resample(pts, 5.0, closed=not stage)
     seg_attr = []
     acc = [0.0]
     for a, b in edges:
         acc.append(acc[-1] + LineString(edge_xy(g, a, b)).length)
         seg_attr.append(g[a][b])
     total = acc[-1]
-    rs_seg = np.linalg.norm(np.roll(rs, -1, 0) - rs, axis=1)
+    rs_seg = np.linalg.norm((np.roll(rs, -1, 0) if not stage else np.vstack([rs[1:], rs[-1:]])) - rs, axis=1)
     rs_cum = np.concatenate([[0], np.cumsum(rs_seg)])[:-1] * (total / max(rs_seg.sum(), 1e-6))
     half, surf, names = [], [], []
     for s in rs_cum:
@@ -617,7 +670,8 @@ def bake(tid: str, preview_dir: Path | None) -> dict:
     elev = np.array([dem.at(*proj.ll(x, z)) for x, z in rs])
     k = 9
     for _ in range(3):
-        elev = np.convolve(np.concatenate([elev[-k:], elev, elev[:k]]), np.ones(2 * k + 1) / (2 * k + 1), mode='same')[k:-k]
+        pad = (np.full(k, elev[0]), np.full(k, elev[-1])) if stage else (elev[-k:], elev[:k])
+        elev = np.convolve(np.concatenate([pad[0], elev, pad[1]]), np.ones(2 * k + 1) / (2 * k + 1), mode='same')[k:-k]
     base = float(min(elev.min(), 0.0)) if cfg.get('coast') else float(elev.min())
     # Sectors: the three longest named streets on the circuit.
     runs: list[list] = []
@@ -639,7 +693,9 @@ def bake(tid: str, preview_dir: Path | None) -> dict:
     land = ovt('theme=base/type=land', far_bb, 'subtype, class', f'{tid}-land')
     water = ovt('theme=base/type=water', far_bb, 'subtype, class', f'{tid}-water')
     infra = ovt('theme=base/type=infrastructure', far_bb, 'subtype, class, height', f'{tid}-infra')
-    loop_line = LineString(np.vstack([rs, rs[:1]]))
+    loop_line = LineString(rs if stage else np.vstack([rs, rs[:1]]))
+    # A stage keeps the city it runs through: a corridor either side of the route, not the whole square around it.
+    corridor = 420 if stage else 1e9
     buildings, other_roads, areas, trees, walls = [], [], [], [], []
     from shapely import wkt as _wkt
 
@@ -665,7 +721,8 @@ def bake(tid: str, preview_dir: Path | None) -> dict:
             poly = local(gm)
             if poly is None or poly.geom_type != 'Polygon' or not poly.is_valid or poly.area < 12:
                 continue
-            if loop_line.distance(poly) < clear:
+            dline = loop_line.distance(poly)
+            if dline < clear or dline > corridor:
                 continue
             h = row.get('height')
             if h is None and row.get('num_floors'):
@@ -687,7 +744,7 @@ def bake(tid: str, preview_dir: Path | None) -> dict:
         w = {'motorway': 11, 'trunk': 9, 'primary': 8, 'secondary': 7, 'tertiary': 6, 'pedestrian': 5}.get(row.get('class') or '', 4)
         for gm in shapes(row):
             ln = local(gm)
-            if ln is not None and ln.geom_type == 'LineString':
+            if ln is not None and ln.geom_type == 'LineString' and loop_line.distance(ln) < corridor:
                 other_roads.append([w, [P(c) for c in ln.coords]])
     AREA = {'park': 'park', 'grass': 'park', 'garden': 'park', 'pitch': 'park', 'golf_course': 'park', 'cemetery': 'park', 'meadow': 'park',
             'recreation_ground': 'park', 'village_green': 'park', 'stadium': 'park', 'grassland': 'park',
@@ -762,6 +819,8 @@ def bake(tid: str, preview_dir: Path | None) -> dict:
         'elev': [round(float(h - base), 1) for h in elev],
         'half': half, 'surface': surf, 'sectors': sectors,
     }
+    if stage:
+        track['open'] = True
     print(f'    {len(buildings)} buildings, {len(other_roads)} roads, {len(areas)} areas, {len(trees)} trees, lap {out["loop"]["length"]} m')
     if preview_dir:
         draw_preview(preview_dir / f'{tid}.png', rs, buildings, other_roads, areas, landmarks, heights, N, E, warp)
@@ -854,7 +913,8 @@ def write_tracks(tracks: dict[str, dict]) -> None:
         '// and AWS Terrain Tiles. Coordinates in metres: x east, z south; elevation above the local base.\n'
         'export interface RealTrack {\n'
         '  center: [number, number];\n  path: number[];\n  elev: number[];\n  half: number[];\n'
-        "  surface: ('asphalt' | 'cobble' | 'dirt')[];\n  sectors: { at: number; name: string }[];\n}\n"
+        "  surface: ('asphalt' | 'cobble' | 'dirt')[];\n  sectors: { at: number; name: string }[];\n"
+        '  /** A point-to-point stage (start and finish at the two ends of the path) instead of a loop. */\n  open?: boolean;\n}\n'
         f'export const REAL_TRACKS: Record<string, RealTrack> = /*DATA*/{body}/*END*/ as Record<string, RealTrack>;\n')
 
 

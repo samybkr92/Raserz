@@ -188,6 +188,27 @@ export class Track {
       if (!arr) this.grid.set(key, (arr = []));
       arr.push(i);
     }
+    this.buildWallCaps();
+  }
+
+  /** Per-sample barrier offset limit: half the gap to any other part of the route running alongside (switchbacks). */
+  private wallCap: number[] = [];
+
+  private buildWallCaps(): void {
+    const reach = 40;
+    for (let i = 0; i < this.n; i++) {
+      const p = this.points[i];
+      let gap = Infinity;
+      const cx = Math.floor(p.x / 30), cz = Math.floor(p.z / 30);
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        for (const j of this.grid.get(`${cx + dx},${cz + dz}`) ?? []) {
+          if (Math.abs(this.deltaS(this.dist[i], this.dist[j])) < 150) continue;
+          const d = Math.hypot(this.points[j].x - p.x, this.points[j].z - p.z);
+          if (d < gap) gap = d;
+        }
+      }
+      this.wallCap.push(gap < reach * 2 ? gap / 2 - 0.4 : Infinity);
+    }
   }
 
   /** For each lap sample, the nearest sample of the real street path (windowed walk so close stretches never swap). */
@@ -447,7 +468,8 @@ export class Track {
   }
 
   wallAt(i: number): number {
-    return this.width[i] + RUNOFF;
+    // Where another part of the route runs alongside, the barrier stops halfway across the gap.
+    return Math.max(this.width[i] + 0.3, Math.min(this.width[i] + RUNOFF, this.wallCap[i] ?? Infinity));
   }
 
   query(x: number, z: number, hint = -1, out: Hit = newHit()): Hit {

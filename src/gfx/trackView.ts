@@ -205,6 +205,8 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
 
   // ---------- Space-Frame Start/Finish Race Gantry + Grid ----------
   group.add(buildGantry(track));
+  // A stage finishes somewhere else: a second, chequered gantry at the finish line.
+  if (!track.closed) group.add(buildGantry(track, track.finishS, false));
 
   // ---------- Jump Ramp Markings ----------
   for (const js of track.jumpsS) group.add(rampMarks(track, js));
@@ -721,12 +723,14 @@ async function buildTerrain(track: Track): Promise<Terrain> {
 }
 
 /** Architectural Space-Frame Motorsport Start/Finish Gantry with 5-Pod F1 Race Lights & Digital Fascia. */
-function buildGantry(track: Track): THREE.Group {
+/** Start/finish gantry at lap distance `at` (a loop's line is at 0; a stage has one at its start and one at its finish). */
+function buildGantry(track: Track, at = track.startS, grid = true): THREE.Group {
   const g = new THREE.Group();
-  const p = track.points[0], t = track.tangents[0];
+  const i0 = track.indexAt(at);
+  const p = track.sample(at), t = track.tangents[i0];
   g.position.copy(p);
   g.rotation.y = Math.atan2(t.x, t.z);
-  const W = track.width[0];
+  const W = track.width[i0];
 
   // Crisp checkered finish line
   const checker = document.createElement('canvas');
@@ -753,7 +757,7 @@ function buildGantry(track: Track): THREE.Group {
 
   // F1-style U-bracket starting grid boxes
   const gridMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < (grid ? 8 : 0); i++) {
     const row = Math.floor(i / 2), col = i % 2;
     const gx = col ? -3.8 : 3.8;
     const gz = -10 - row * 8 - col * 3 + 2;

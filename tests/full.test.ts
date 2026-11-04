@@ -61,7 +61,8 @@ describe('all tracks × all formats', () => {
         const r = sim(def.id, 'chrono', cls, ['teko']);
         expect(r.race.done).toBe(true);
         expect(r.race.outcome!.success, `${def.id} chrono ${cls} HP beatable (left ${r.race.chronoLeft.toFixed(1)})`).toBe(true);
-        expect(r.race.outcome!.chronoLeft!).toBeLessThan(25); // not trivially easy either
+        // Not trivially easy either (the spare time scales with the length of a long stage).
+        expect(r.race.outcome!.chronoLeft!).toBeLessThan(25 * Math.max(1, r.race.track.lapLength / 2400));
       }
     }, 300000);
   }
