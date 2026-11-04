@@ -27,7 +27,8 @@ function sim(track: string, format: Format, cls: PowerClass, drivers: string[], 
   const race = new Race({ track: trackById(track), reverse, laps, format, entrants, pods: true });
   const pilot = new AIDriver(race.player, race, 11);
   let t = 0, stuck = 0, maxStuck = 0, nan = false, out = 0;
-  while (!race.done && t < 420) {
+  // A point-to-point stage runs up to ~10 minutes in the slowest class.
+  while (!race.done && t < (race.track.closed ? 420 : 1500)) {
     race.update(1 / 60, race.phase === 'countdown' ? { ...noControls(), throttle: 1 } : pilot.think(1 / 60));
     race.events = [];
     t += 1 / 60;

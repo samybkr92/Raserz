@@ -41,7 +41,12 @@ export class AIDriver {
     const gap = player.raceDist - k.raceDist;
     const boss = race.cfg.format === 'boss';
     const diff = boss ? 1 : 1 + (race.cfg.difficulty ?? 0) * 0.03;
-    k.data.band = THREE.MathUtils.clamp(1 + gap * (boss ? 0.0003 : 0.0009), boss ? 0.95 : 0.92, boss ? 1.02 : 1.1) * diff;
+    // On a long point-to-point stage a small pace edge piles up over 20+ km: the boss may close in harder there.
+    // and never eases off when it leads (a long stage would hand the win back to a chaser).
+    const bossCap = t.closed ? 1.02 : 1.06, bossFloor = t.closed ? 0.95 : 1.0;
+    k.data.band = THREE.MathUtils.clamp(1 + gap * (boss ? 0.0003 : 0.0009), boss ? bossFloor : 0.92, boss ? bossCap : 1.1) * diff;
+    // A boss on a stage carries a little more straight-line pace (3.5 %), more while it chases (never past 8 %).
+    k.data.paceMul = boss && !t.closed ? THREE.MathUtils.clamp(1.035 + gap * 0.0005, 1.035, 1.08) : 1;
 
     // Look ahead along the racing line, with individual multi-lane spacing and active overtaking.
     const look = 11 + Math.max(k.speed, 0) * 0.44;

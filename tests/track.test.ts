@@ -18,7 +18,9 @@ describe('tracks', () => {
         // their barriers stop halfway between two parts of the route that run side by side).
         const step = t.length / N;
         let minGap = Infinity;
-        for (let i = 0; i < N; i += 4) for (let j = i + 4; j < N; j += 4) {
+        // Long stages are checked every few metres rather than every sample (an all-pairs scan of ~10k samples is slow).
+        const st = t.closed ? 4 : Math.max(4, Math.round(N / 1200));
+        for (let i = 0; i < N; i += st) for (let j = i + st; j < N; j += st) {
           const ds = (t.closed ? Math.min(j - i, N - (j - i)) : j - i) * step;
           if (ds < maxWall * 5) continue;
           const a = t.points[i], b = t.points[j];

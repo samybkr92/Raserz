@@ -15,7 +15,8 @@ function runRace(opts: { track: string; format: Format; drivers: string[]; cls?:
   const stats = { pods: 0, ults: 0, busts: 0, nan: false, stuckMax: 0, ultBy: new Set<string>(), offWall: 0, airtime: 0 };
   const still = new Map<number, number>();
   let t = 0;
-  while (!race.done && t < (opts.maxTime ?? 400)) {
+  // A point-to-point stage is a whole route (up to ~10 min), not a short lap.
+  while (!race.done && t < (race.track.closed ? (opts.maxTime ?? 400) : 1500)) {
     const c = race.phase === 'countdown' ? { ...noControls(), throttle: 1 } : pilot.think(dt);
     race.update(dt, c);
     for (const ev of race.events) {

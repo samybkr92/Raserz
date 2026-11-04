@@ -97,7 +97,12 @@ export class Race {
       const [p] = order.splice(pi, 1);
       order.splice(Math.min(n - 1, Math.floor(n * 0.6)), 0, p);
     }
-    order.forEach((setup, i) => {
+    order.forEach((setup0, i) => {
+      // A boss on a long point-to-point stage brings its best car: one more upgrade level on every stat (it would
+      // otherwise lose the corners of 20+ km to a fully upgraded player every time).
+      const setup = cfg.format === 'boss' && !this.track.closed && !setup0.isPlayer
+        ? { ...setup0, levels: Object.fromEntries(Object.entries(setup0.levels).map(([k2, v]) => [k2, Math.min(5, v + 1)])) as typeof setup0.levels }
+        : setup0;
       const k = new Kart(i, setup);
       const row = Math.floor(i / 2), col = i % 2;
       k.placeAt(this.track, this.track.startS - 12 - row * 9.5 - col * 3.5, col ? 2.8 : -2.8);

@@ -74,11 +74,12 @@ CITIES: dict[str, dict] = {
     'santorini': dict(center=(36.4170, 25.4320), coast=True, terrain=10000, landmarks=[('fira-caldera', 36.4166, 25.4300)]),
     'costa-brava': dict(center=(41.6995, 2.8450), coast=True, terrain=9000, landmarks=[('lloret-beach', 41.6985, 2.8460)]),
     # Béjaïa: the port boulevard under Yemma Gouraya, Cap Carbon's lighthouse out on the point (the final race).
-    # Stage: from the Cap Carbon lighthouse down the Cap Carbon road, through the old town to the Place du 1er Novembre
-    # balcony, along the port boulevard, finish at Brise de Mer (dead-end side roads would make the route double back).
+    # Stage (~24 km: about 10 min at 250 HP, 7 at 1000 HP): from the Yemma Gouraya fort down the mountain through the
+    # hillside villages to Tala Merkha, round the southern hills of Ighil Ouazzoug, Iryahen and Ihaddaden above the
+    # gulf, into the old town and along the seafront to the finish at Brise de Mer.
     'bejaia': dict(center=(36.7525, 5.0840), coast=True, terrain=14000,
-                   route=[(36.7760, 5.1040), (36.7524, 5.0854), (36.7478, 5.0895), (36.7571, 5.0937)],
-                   area=(36.761585714285715, 5.093071428571428, 2567.8),
+                   route=[(36.7631, 5.0756), (36.7549, 5.0408), (36.7319, 5.0518), (36.7215, 5.0678), (36.7432, 5.0550), (36.7524, 5.0854), (36.7571, 5.0937)],
+                   area=(36.775, 5.022, 8000),
                    landmarks=[('cap-carbon', 36.7769, 5.1047), ('yemma-gouraya', 36.7631, 5.0756), ('port-bejaia', 36.7465, 5.0920)]),
     # Monte-Carlo: the loop search centres on the casino quarter (Monaco's old town is too tight for a full lap).
     'monaco': dict(center=(43.7384, 7.4246), coast=True, terrain=9000, search=(43.7405, 7.4270), minlen=1600,
@@ -367,16 +368,47 @@ def resample(pts: np.ndarray, step: float, closed: bool = True) -> np.ndarray:
     return np.array(out)
 
 
+def despur(p: np.ndarray, reach: float = 32.0, min_arc: float = 140.0) -> np.ndarray:
+    """Cut out-and-back spurs: where the route comes back within `reach` of itself after more than `min_arc` metres
+    along a thin excursion (its way out and way back run side by side), jump straight across."""
+    while True:
+        seg = np.linalg.norm(np.diff(p, axis=0), axis=1)
+        cum = np.concatenate([[0], np.cumsum(seg)])
+        cut = None
+        for i in range(0, len(p), 2):
+            d = np.linalg.norm(p - p[i], axis=1)
+            js = np.where((d < reach) & (cum - cum[i] > min_arc))[0]
+            for j in js[::-1]:
+                mid = np.arange(i, j + 1)
+                mirror = p[i + j - mid]
+                if np.mean(np.linalg.norm(p[mid] - mirror, axis=1)) < reach * 1.4:
+                    cut = (i, j)
+                    break
+            if cut:
+                break
+        if not cut:
+            return p
+        p = np.vstack([p[:cut[0] + 1], p[cut[1]:]])
+
+
 def via_route(g: nx.Graph, route: list, proj: Proj) -> list:
     """A point-to-point stage: real roads from the first waypoint to the last, through the others in order,
     avoiding streets it already used (it falls back to reusing one only if there is no other way)."""
     xy = {n: g.nodes[n]['xy'] for n in g.nodes}
     nodes = list(xy)
     arr = np.array([xy[n] for n in nodes])
+    # Waypoints snap to a through-junction near them (a cul-de-sac would turn the route round on itself);
+    # the start and finish may sit at a dead end.
+    junction = np.array([g.degree(n) >= 3 for n in nodes])
     way = []
-    for lat, lon in route:
+    for k, (lat, lon) in enumerate(route):
         x, z = proj.xz(lat, lon)
-        way.append(nodes[int(np.argmin(((arr - (x, z)) ** 2).sum(1)))])
+        d = ((arr - (x, z)) ** 2).sum(1)
+        if 0 < k < len(route) - 1:
+            dj = np.where(junction, d, np.inf)
+            if np.isfinite(dj.min()) and dj.min() < (np.sqrt(d.min()) + 250) ** 2:
+                d = dj
+        way.append(nodes[int(np.argmin(d))])
     path: list = [way[0]]
     used: set = {way[0]}
     drawn: list[LineString] = []
@@ -388,7 +420,9 @@ def via_route(g: nx.Graph, route: list, proj: Proj) -> list:
             gm = e['geom']
             mid = Point(*gm[len(gm) // 2])
             near = u != a and v != a and any(line.distance(mid) < 38 for line in drawn)
-            return e['cost'] * (30 if near else 1)
+            # A race road cannot cross itself: streets that cut across an earlier leg are all but forbidden.
+            cross = u != a and v != a and len(gm) > 1 and any(line.crosses(LineString(gm)) for line in drawn)
+            return e['cost'] * (400 if cross else 30 if near else 1)
         try:
             leg = nx.shortest_path(g, a, b, weight=w)
         except nx.NetworkXNoPath:
@@ -638,7 +672,7 @@ def bake(tid: str, preview_dir: Path | None) -> dict:
         cyc = via_route(g, cfg['route'], proj)
         info = {'route': len(cfg['route'])}
         edges = list(zip(cyc, cyc[1:]))
-        raw = path_xy(g, cyc)
+        raw = despur(resample(path_xy(g, cyc), 4.0, closed=False))
     else:
         cyc, info = find_loop(g, cfg, coast, lm_xy, proj)
         edges = list(zip(cyc, cyc[1:] + cyc[:1]))

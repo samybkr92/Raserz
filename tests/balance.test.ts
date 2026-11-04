@@ -25,7 +25,7 @@ function seedRandom(n: number): void {
 function run(track: string, format: Format, entrants: ReturnType<typeof playerSetup>[], seed: number, reverse = false, difficulty = 0) {
   const race = new Race({ track: trackById(track), reverse, laps: 2, format, pods: true, entrants, difficulty });
   const pilot = new AIDriver(race.player, race, seed);
-  for (let t = 0; t < 420 && !race.done; t += 1 / 60) { race.update(1 / 60, race.phase === 'countdown' ? { ...noControls(), throttle: 1 } : pilot.think(1 / 60)); race.events = []; }
+  for (let t = 0; t < (race.track.closed ? 420 : 1500) && !race.done; t += 1 / 60) { race.update(1 / 60, race.phase === 'countdown' ? { ...noControls(), throttle: 1 } : pilot.think(1 / 60)); race.events = []; }
   return race.outcome!;
 }
 

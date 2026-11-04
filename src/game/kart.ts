@@ -182,7 +182,8 @@ export class Kart {
 
   /** Max speed after class, boosts, surface and status effects. */
   get maxSpeed(): number {
-    let m = this.topSpeed * SURFACE[this.surface].speed;
+    // `paceMul`: a boss chasing on a long stage may find a few per cent more (set by its driver, 1 otherwise).
+    let m = this.topSpeed * SURFACE[this.surface].speed * (this.data.paceMul ?? 1);
     if (!this.onRoad && !this.has('glide') && !this.has('wallghost')) m *= 0.6;
     if (this.boostTime > 0) m *= Math.min(1.24, 1.16 * this.boostMul);
     if (this.has('shrink')) m *= 0.7;
@@ -430,7 +431,8 @@ export class Kart {
       this.vy = Math.max(this.vy, 0) + 3 + Math.abs(this.speed) * 0.12;
       this.tricks = 0;
       this.rampAir = true;
-      if (this.onRamp.kind === 'roll') this.trick = { kind: 'roll', dir: this.onRamp.side, t: 0, dur: 0.9 };
+      // The ramp's own roll is timed to land: it fits inside the airtime this launch gives.
+      if (this.onRamp.kind === 'roll') this.trick = { kind: 'roll', dir: this.onRamp.side, t: 0, dur: THREE.MathUtils.clamp((2 * this.vy / G) * 0.78, 0.4, 0.9) };
     }
     this.onRamp = ramp;
     const hover = glide ? 3 : zeroG ? 4 : 0;
