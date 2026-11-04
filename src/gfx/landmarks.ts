@@ -733,12 +733,9 @@ function haloTexture(): THREE.CanvasTexture {
   return haloTex;
 }
 
-/** Yemma Gouraya: the old fort on the summit above Bejaia, floodlit in the storm, a red beacon blinking over it. */
+/** Yemma Gouraya: the old fort on the summit above Bejaia (lit by the city glow), a red beacon blinking over it. */
 function gourayaFort(): THREE.Group {
   const g = fit(castle(), 38);
-  const flood = halo(0xffd9a0, 80, 0.42);
-  flood.position.y = 18;
-  g.add(flood);
   const beacon = new THREE.Group();
   beacon.userData.blink = 1.6;
   const red = halo(0xff2a1a, 34);
