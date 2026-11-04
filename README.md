@@ -57,8 +57,10 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
   and 6 min in a 1000 HP one (a stage is one run; the HUD names the sight you are passing).
   Algiers (23.7 km): Bouzaréah and its observatory high over the bay, Notre-Dame d'Afrique, the Bab El Oued
   seafront, the Kasbah, the Front de Mer arcades, the Telemly hill road, Maqam Echahid, the Jardin d'Essai,
-  the Sablettes, and the finish at Djamaa El Djazair. Bejaia (23.5 km): Yemma Gouraya, the hill villages
-  (Tala Merkha, Ighil Ouazzoug, Iryahen, Ihaddaden), the old town and Brise de Mer. Munich (25.8 km): the
+  the Sablettes, and the finish at Djamaa El Djazair. Bejaia (23 km, at sunset): Yemma Gouraya, the Route de
+  Boulimat above the sea, the hill villages (Tala Merkha, Ighil Ouazzoug, Iryahen), the bay at Sidi Ali Lebhar, the
+  length of the port, Rue de la Liberté and Boulevard Amirouche through the French town, the Place du 1er Novembre
+  balcony and Brise de Mer. Munich (25.8 km): the
   cushion arena at Fröttmaning, Leopoldstraße and the Siegestor, Odeonsplatz, the Isartor, Maximilianstraße,
   the Friedensengel, the Isar by the Deutsches Museum, Stachus, Königsplatz and the Olympiapark. Rio (26 km):
   São Conrado and the Niemeyer cliff road, Leblon, the Lagoa under Corcovado, Ipanema, Arpoador, the whole of

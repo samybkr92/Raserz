@@ -232,11 +232,11 @@ export const TRACKS: TrackDef[] = [
   },
   {
     id: 'bejaia', name: 'Bejaia Final Test', country: 'Algeria', flag: 'DZ', continent: 'africa', city: 'Bejaia',
-    radius: 290, lobes: [[3, 0.2, 0.7], [2, 0.1, 2.0]], hills: { amp: 14, count: 2, phase: 0.6 }, jumps: [], halfWidth: 9, surface: 'wet',
+    radius: 290, lobes: [[3, 0.2, 0.7], [2, 0.1, 2.0]], hills: { amp: 14, count: 2, phase: 0.6 }, jumps: [], halfWidth: 9, surface: 'asphalt',
     sectors: [{ at: 0, name: 'Port of Bejaia' }, { at: 0.5, name: 'Gouraya Cliffs' }],
     scenery: 'mediterranean', landmarks: ['lighthouse', 'port-cranes'], water: true,
-    palette: P({ skyTop: 0x05070c, skyHorizon: 0x2a3240, fog: 0x1a2028, sun: 0x9fb0d0, sunIntensity: 0.9, ground: 0x2c3628, ground2: 0x3a3e38,
-      shoulder: 0x4a4e52, road: 0x2a2e34, line: 0xe8eaee, curbA: 0xb81c26, curbB: 0xd8dadc, wall: 0x3a3e44, water: 0x0e1a24, ambient: 0x4a5878, night: true }),
+    palette: P({ skyTop: 0x22305e, skyHorizon: 0xffb860, fog: 0xf0a868, sun: 0xffa458, sunIntensity: 2.8, ground: 0x8fae5a, ground2: 0xd9c79a,
+      shoulder: 0xe6d3a3, road: 0x4b5263, line: 0xffffff, curbA: 0x1f9e4a, curbB: 0xffffff, wall: 0xd21f2b, water: 0x1f8fc0, ambient: 0xffcc9c }),
   },
   {
     id: 'new-york', name: 'New York Grand Prix', country: 'USA', flag: 'US', continent: 'americas', city: 'New York',

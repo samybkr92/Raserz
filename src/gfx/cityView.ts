@@ -104,8 +104,9 @@ const STYLES: Record<string, Style> = {
   pharaohs: S({ gp: 'GIZA', flag: ['#ce1126', '#ffffff', '#000000'], facades: [0xc8a878, 0xb89868, 0xd8c098, 0x9c7c58, 0xb06a48], roofs: [0xb8a080, 0xa08868], ground: '#c8ae84',
     land: 0xd2b480, sea: 0x3a7fa0, dome: 0xe8dcc8, trees: 'palm', sprawl: 5000, sprawlH: [6, 20] }),
   // Colonial old town gone grey with sea salt and rain; the mountain villages above it light the dark.
-  bejaia: S({ gp: 'BEJAIA', flag: ['#1f8a4c', '#ffffff', '#d21f2b'], facades: [0xcfcabd, 0xbdb7aa, 0xc6c2b8, 0xaea99f, 0xd6d0c2], roofs: [0x8a4a34, 0x7a4230, 0x6a6460],
-    ground: '#8a867e', land: 0x3a4a34, sea: 0x14303e, shutters: '#24486e', dome: 0xd8d4ca, trees: 'broad', sprawl: 3500, sprawlH: [8, 20], hillLights: 18 }),
+  // Sunset Bejaia: French-era cream and ochre fronts with blue shutters, terracotta roofs, olive hills over a blue gulf.
+  bejaia: S({ gp: 'BEJAIA', flag: ['#1f8a4c', '#ffffff', '#d21f2b'], facades: [0xeadfc8, 0xdccbab, 0xf2e9d6, 0xcfb894, 0xe4d4b8, 0xf6f1e6], roofs: [0xa8553a, 0x9a4a32, 0xb4613f, 0x8c4632],
+    ground: '#9c907c', land: 0x6f8a4a, sea: 0x1f6f9a, shutters: '#2f6b8a', dome: 0xf2eee4, trees: 'broad', sprawl: 3500, sprawlH: [8, 20], hillLights: 18 }),
   'new-york': S({ gp: 'NYC', flag: ['#b22234', '#ffffff', '#3c3b6e'], facades: [0x9a5a44, 0x8a4e3c, 0xc8c0b0, 0xb8b4ac, 0xa8a49c, 0xd8d0c0], roofs: [0x5a5e64, 0x6a6e74],
     ground: '#8a8a88', land: 0x5a7a48, sea: 0x2a4a60, trees: 'broad', sprawl: 8000, sprawlH: [30, 160] }),
   monaco: S({ gp: 'MONACO', flag: ['#ce1126', '#ffffff'], facades: [0xf2dcc0, 0xf0d0b8, 0xe8c8a0, 0xf6e8d4, 0xeed8c8], roofs: [0xc0603e, 0xb05a3a],

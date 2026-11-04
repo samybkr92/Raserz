@@ -161,12 +161,13 @@ export const ATMOS: Record<string, Atmosphere> = {
     vibe: 'Bright winter sun reflecting off snow peaks, pine forest backdrop, icy fog.',
     road: 'Glacial blue ice patches & snow-covered asphalt with lens flares.', grade: G(1.15, 1.08, -0.06, 0.24, 0.55),
   },
-  // Story finale: a storm breaking over the Gulf of Bejaia, sun rays through the clouds, soaked road.
+  // Story finale at sunset: the sun going down behind the Gouraya ridge, the Gulf of Bejaia gold, the port and the
+  // French town warm in the last light.
   bejaia: {
-    time: 'night', sky: 'streetnight', wet: 1, weather: ['rain', 'spray', 'mist'], lights: ['lamps'], neon: [0xff9d55, 0xcfe6dc], fogFar: 2600, storm: true, fog: 0x161c26,
-    procSky: true, skyTop: 0x05070c, skyMid: 0x141a24, skyHorizon: 0x2a3240,
-    vibe: 'Bejaia, the final test: a night storm off the sea, lightning over Yemma Gouraya, the Cap Carbon beam sweeping the rain, the old town shuttered tight.',
-    road: 'Storm-flooded asphalt, every lightning strike mirrored in it.', grade: G(0.6, 1.32, -0.22, 0.66, 0.38),
+    time: 'sunset', sky: 'sunset', wet: 0.25, weather: ['spray'], lights: ['lamps'], neon: [0xffb070, 0xffe2b0], fogFar: 2800, flare: true, sunAz: 2.0,
+    procSky: true, skyTop: 0x22305e, skyMid: 0xf29a5c, skyHorizon: 0xffb860,
+    vibe: 'Bejaia at sunset, the final test: Yemma Gouraya above the gulf, the Route de Boulimat over the sea, the hill villages, the bay and the port in the last light, the French town and the Place du 1er Novembre balcony, Brise de Mer.',
+    road: 'Warm dry asphalt catching the low sun, sea spray on the coast road.', grade: G(1.18, 1.12, 0.16, 0.26, 0.5),
   },
   'new-york': {
     time: 'night', sky: 'citynight', wet: 1, weather: ['rain'], lights: ['neon', 'lamps'], neon: [0xff2a8a, 0x2ab4ff, 0xffd84a, 0xff4a3a], fogFar: 900,

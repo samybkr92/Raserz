@@ -7,7 +7,7 @@ const SPEC: Record<string, string> = {
   algiers: 'sunset', marrakech: 'sunset', riyadh: 'night', dubai: 'midday', pharaohs: 'sunset', cape: 'golden', simien: 'sunrise',
   tokyo: 'night', shanghai: 'night', steppe: 'afternoon', outback: 'midday', autobahn: 'dusk', london: 'night', riviera: 'sunset',
   colosseum: 'midday', santorini: 'golden', 'costa-brava': 'sunset', rocky: 'snowday', fiesta: 'night',
-  rio: 'midday', jungle: 'morning', bejaia: 'night', 'new-york': 'night', monaco: 'golden', bergen: 'morning', istanbul: 'sunset',
+  rio: 'midday', jungle: 'morning', bejaia: 'sunset', 'new-york': 'night', monaco: 'golden', bergen: 'morning', istanbul: 'sunset',
   mumbai: 'golden', seoul: 'dusk', singapore: 'night', 'buenos-aires': 'afternoon', queenstown: 'morning',
 };
 
@@ -26,7 +26,7 @@ describe('atmosphere matrix', () => {
     expect(atmosphereFor('rocky').weather).toContain('snow');
     expect(atmosphereFor('rio').weather).toContain('confetti');
     expect(atmosphereFor('pharaohs').weather).toContain('sand');
-    for (const id of ['algiers', 'tokyo', 'london', 'autobahn', 'bejaia', 'new-york']) expect(atmosphereFor(id).wet, id).toBeGreaterThanOrEqual(0.8);
+    for (const id of ['algiers', 'tokyo', 'london', 'autobahn', 'new-york']) expect(atmosphereFor(id).wet, id).toBeGreaterThanOrEqual(0.8);
     expect(atmosphereFor('new-york').weather).toContain('rain');
     for (const id of ['dubai', 'outback']) expect(atmosphereFor(id).heatHaze, id).toBe(true);
   });

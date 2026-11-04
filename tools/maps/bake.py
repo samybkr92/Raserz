@@ -109,12 +109,18 @@ CITIES: dict[str, dict] = {
     # Stage (~24 km: about 10 min at 250 HP, 7 at 1000 HP): from the Yemma Gouraya fort down the mountain through the
     # hillside villages to Tala Merkha, round the southern hills of Ighil Ouazzoug, Iryahen and Ihaddaden above the
     # gulf, into the old town and along the seafront to the finish at Brise de Mer.
+    # Bejaia stage at sunset: down from Yemma Gouraya by the Route de Boulimat above the sea, through the hill villages
+    # (Tala Merkha, Ighil Ouazzoug, Iryahen), along the bay at Sidi Ali Lebhar and the whole length of the port, up Rue de
+    # la Liberté and Boulevard Amirouche through the French town to the Place du 1er Novembre balcony and Brise de Mer.
     'bejaia': dict(center=(36.7525, 5.0840), coast=True, terrain=14000,
-                   route=[(36.7631, 5.0756), (36.7549, 5.0408), (36.7319, 5.0518), (36.7215, 5.0678), (36.7432, 5.0550), (36.7524, 5.0854), (36.7571, 5.0937)],
+                   route=[(36.7631, 5.0756), (36.7549, 5.0408), (36.7319, 5.0518), (36.7215, 5.0678), (36.7197, 5.0691),
+                          (36.7470, 5.0830), (36.7516, 5.0676), (36.7537, 5.0821), (36.7524, 5.0854), (36.7571, 5.0937)],
                    area=(36.775, 5.022, 8000),
-                   sights=[('Yemma Gouraya', 36.7631, 5.0756), ('Tala Merkha', 36.7549, 5.0408), ('Ighil Ouazzoug', 36.7319, 5.0518),
-                           ('Iryahen', 36.7215, 5.0678), ('Ihaddaden', 36.7432, 5.0550), ('Old Town', 36.7524, 5.0854), ('Brise de Mer', 36.7571, 5.0937)],
-                   landmarks=[('cap-carbon', 36.7769, 5.1047), ('yemma-gouraya', 36.7631, 5.0756), ('port-bejaia', 36.7465, 5.0920)]),
+                   sights=[('Yemma Gouraya', 36.7631, 5.0756), ('Route de Boulimat', 36.7592, 5.0549), ('Tala Merkha', 36.7537, 5.0430),
+                           ('Ighil Ouazzoug', 36.7319, 5.0518), ('Iryahen', 36.7215, 5.0678), ('Sidi Ali Lebhar', 36.7262, 5.0693),
+                           ('Port of Bejaia', 36.7378, 5.0757), ('Rue de la Liberté', 36.7524, 5.0708), ('Boulevard Amirouche', 36.7534, 5.0823),
+                           ('Place du 1er Novembre', 36.7524, 5.0854), ('Brise de Mer', 36.7571, 5.0937)],
+                   landmarks=[('cap-carbon', 36.7769, 5.1047), ('yemma-gouraya', 36.7631, 5.0756), ('port-cranes', 36.7430, 5.0860)]),
     # Monte-Carlo: the loop search centres on the casino quarter (Monaco's old town is too tight for a full lap).
     'monaco': dict(center=(43.7384, 7.4246), coast=True, terrain=9000, search=(43.7405, 7.4270), minlen=1600,
                    landmarks=[('casino', 43.7396, 7.4277), ('port-hercule', 43.7350, 7.4240)]),

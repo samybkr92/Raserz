@@ -32,6 +32,9 @@ const CITY_STYLES: Record<string, [FacadeStyle, number][]> = {
   steppe: [[FACADE.MODERN, 0.7], [FACADE.MED, 0.3]],
   colosseum: [[FACADE.MED, 0.7], [FACADE.HAUSSMANN, 0.3]],
   istanbul: [[FACADE.MED, 0.7], [FACADE.HAUSSMANN, 0.3]],
+  // French-era Algeria: Haussmann-style stone blocks with wrought-iron balconies among the white stucco.
+  bejaia: [[FACADE.HAUSSMANN, 0.5], [FACADE.MED, 0.5]],
+  algiers: [[FACADE.HAUSSMANN, 0.5], [FACADE.MED, 0.5]],
 };
 
 export function pickFacadeStyle(city: string, seed: number, tall: boolean): FacadeStyle {
