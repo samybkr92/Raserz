@@ -5,10 +5,18 @@ import { podById } from '../data/powerups';
 import type { Kart, Controls } from './kart';
 import type { Race } from './race';
 import { shadowAt, type ShadowLine } from './shadow';
+import { STAGE_LEG } from './track';
 
 const ATTACK_ULTS = new Set(['quantum-shrink', 'tectonic-slam', 'bass-drop', 'plunder-aura', 'tesla-tether', 'zero-g', 'solar-flare', 'echo-blast']);
 const SPEED_ULTS = new Set(['airtime-surge', 'hyper-draft', 'spectral-chain', 'wind-cutter', 'hydro-surge']);
 const TRAIL_ULTS = new Set(['phosphor-trail', 'bramble-trap', 'sandstorm-shield']);
+
+/** How a boss races a long point-to-point stage: extra upgrade levels, the band it keeps to the player, its pace edge. */
+export const STAGE_BOSS = { levels: 1, floor: 1.0, cap: 1.06, pace: 1.035, paceMax: 1.08, stopLeg: 6000 };
+
+/** Metres between two ultimates on a stage: Samy's Time Stop (a 5 s freeze of the whole field) recharges over a longer
+ *  leg than the others, or ten minutes of stage would hand him a freeze every kilometre or two. */
+export const ultLeg = (k: Kart): number => (k.driver.ultimate === 'time-stop' ? STAGE_BOSS.stopLeg : STAGE_LEG);
 
 export class AIDriver {
   readonly kart: Kart;
@@ -43,10 +51,11 @@ export class AIDriver {
     const diff = boss ? 1 : 1 + (race.cfg.difficulty ?? 0) * 0.03;
     // On a long point-to-point stage a small pace edge piles up over 20+ km: the boss may close in harder there.
     // and never eases off when it leads (a long stage would hand the win back to a chaser).
-    const bossCap = t.closed ? 1.02 : 1.06, bossFloor = t.closed ? 0.95 : 1.0;
+    const S = STAGE_BOSS;
+    const bossCap = t.closed ? 1.02 : S.cap, bossFloor = t.closed ? 0.95 : S.floor;
     k.data.band = THREE.MathUtils.clamp(1 + gap * (boss ? 0.0003 : 0.0009), boss ? bossFloor : 0.92, boss ? bossCap : 1.1) * diff;
-    // A boss on a stage carries a little more straight-line pace (3.5 %), more while it chases (never past 8 %).
-    k.data.paceMul = boss && !t.closed ? THREE.MathUtils.clamp(1.035 + gap * 0.0005, 1.035, 1.08) : 1;
+    // A boss on a stage carries a little more straight-line pace, more while it chases (up to a limit).
+    k.data.paceMul = boss && !t.closed ? THREE.MathUtils.clamp(S.pace + gap * 0.0005, S.pace, S.paceMax) : 1;
 
     // Look ahead along the racing line, with individual multi-lane spacing and active overtaking.
     const look = 11 + Math.max(k.speed, 0) * 0.44;
@@ -146,7 +155,7 @@ export class AIDriver {
 
   private ultimate(dt: number, c: Controls): void {
     const k = this.kart, race = this.race;
-    const lap = Math.max(1, k.lapOf(race.track.length));
+    const lap = Math.max(1, race.track.legOf(k.raceDist, ultLeg(k)));
     if (k.ult < 1 || k.ultLapUsed === lap || k.ultTime > 0 || k.ultWindup > 0) return;
     if (k.driver.ultimate === 'time-stop') { c.ult = this.samyDecision(); return; }
     this.ultDelay += dt;
@@ -158,8 +167,8 @@ export class AIDriver {
     else if (SPEED_ULTS.has(id)) go = id === 'spectral-chain' ? !!ahead : Math.abs(k.steerVis) < 0.35;
     else if (TRAIL_ULTS.has(id)) go = race.active.some((o) => o !== k && k.raceDist - o.raceDist > 0 && k.raceDist - o.raceDist < 35);
     else go = race.entities.some((e) => !e.dead && e.target === k) || near > 1;
-    // Don't hoard: use it before the lap ends.
-    const lapFrac = (k.raceDist / race.track.length) % 1;
+    // Don't hoard: use it before the lap (a stage's leg) ends.
+    const lapFrac = race.track.legFrac(k.raceDist);
     if (go && this.ultDelay > 1 + (this.seed % 3) || lapFrac > 0.85 && this.ultDelay > 1) { c.ult = true; this.ultDelay = 0; }
   }
 
@@ -170,8 +179,9 @@ export class AIDriver {
     // 1. Defensive intercept: a homing projectile aimed at Samy within 30 m.
     const incoming = race.entities.some((e) => !e.dead && e.target === k && ['seeker', 'hackdrone', 'mud', 'web', 'frost'].includes(e.kind) && e.pos.distanceTo(k.pos) < 30);
     if (incoming) return true;
-    const finalLap = k.lapOf(t.length) >= race.laps;
-    const lapFrac = ((k.raceDist % t.length) + t.length) % t.length / t.length;
+    // On a stage the one run is the "final lap": its end game is the last fifth, the rest is fought like any lap.
+    const lapFrac = t.closed ? ((k.raceDist % t.length) + t.length) % t.length / t.length : Math.min(1, Math.max(0, k.raceDist / t.lapLength));
+    const finalLap = k.lapOf(t.lapLength) >= race.laps && (t.closed || lapFrac > 0.8);
     const gap = k.raceDist - player.raceDist;
     // 3. End-game clutch on the final lap.
     if (finalLap) {
@@ -179,7 +189,8 @@ export class AIDriver {
       if (gap > 0 && gap < 10 && lapFrac > 0.82 && straight) return true; // leading: break the slipstream
       const kasbah = t.sectors.findIndex((s) => s.name === 'Kasbah');
       const sector = t.sectorAt[k.hit.index];
-      if (gap < 0 && (kasbah < 0 ? lapFrac > 0.4 && lapFrac < 0.7 : sector === kasbah)) return true; // trailing: freeze them in the S-bends
+      // Trailing: freeze them in the S-bends (the Kasbah on the Algiers circuit); on a stage, anywhere in the run-in.
+      if (gap < 0 && (!t.closed || (kasbah < 0 ? lapFrac > 0.4 && lapFrac < 0.7 : sector === kasbah))) return true;
       return false;
     }
     // 2. Apex gap-freezer: a tight bend or a jump within 40 m, player close.

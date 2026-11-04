@@ -71,9 +71,9 @@ const G = (sat: number, contrast: number, warmth: number, vignette: number, bloo
 
 export const ATMOS: Record<string, Atmosphere> = {
   algiers: {
-    time: 'sunset', sky: 'sunset', wet: 0.8, weather: ['spray'], lights: ['lamps'], neon: [0xffc27a, 0xffe2b0], fogFar: 1100, flare: true, sunAz: 2.2,
+    time: 'sunset', sky: 'sunset', wet: 0.8, weather: ['spray'], lights: ['lamps'], neon: [0xffc27a, 0xffe2b0], fogFar: 2400, flare: true, sunAz: 2.2,
     procSky: true, skyTop: 0x1e2c5c, skyMid: 0xf0905a, skyHorizon: 0xffb25a,
-    vibe: 'Algiers Grand Prix at sunset: the harbour front above the port, palms on the promenade, the white city and Maqam Echahid lit on the hill.',
+    vibe: "Algiers at sunset, across the whole bay: Notre-Dame d'Afrique on its cliff, the Bab El Oued seafront under the Casbah, the white arcades of the Front de Mer, Maqam Echahid lit on the hill and the great minaret of Djamaa El Djazair across the water.",
     road: 'Freshly rained-on asphalt mirroring the sunset and the street lamps.', grade: G(1.15, 1.15, 0.15, 0.25, 0.5),
   },
   marrakech: {

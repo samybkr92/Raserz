@@ -6,7 +6,7 @@ import { Track } from './track';
 import { Kart, noControls, RADIUS, ULT_SECONDS, type Controls, type KartSetup } from './kart';
 import { usePod } from './pods';
 import { activateUltimate, updateUltimate } from './ultimates';
-import { AIDriver } from './ai';
+import { AIDriver, STAGE_BOSS, ultLeg } from './ai';
 
 export type Format = 'standard' | 'elimination' | 'chrono' | 'boss' | 'heat' | 'league';
 
@@ -101,7 +101,7 @@ export class Race {
       // A boss on a long point-to-point stage brings its best car: one more upgrade level on every stat (it would
       // otherwise lose the corners of 20+ km to a fully upgraded player every time).
       const setup = cfg.format === 'boss' && !this.track.closed && !setup0.isPlayer
-        ? { ...setup0, levels: Object.fromEntries(Object.entries(setup0.levels).map(([k2, v]) => [k2, Math.min(5, v + 1)])) as typeof setup0.levels }
+        ? { ...setup0, levels: Object.fromEntries(Object.entries(setup0.levels).map(([k2, v]) => [k2, Math.min(5, v + STAGE_BOSS.levels)])) as typeof setup0.levels }
         : setup0;
       const k = new Kart(i, setup);
       const row = Math.floor(i / 2), col = i % 2;
@@ -124,8 +124,15 @@ export class Race {
 
   // ---------- setup ----------
 
+  /** A clean lap's time: the car's pace on the straights, held to the track's safe corner speeds through the bends
+   *  (a hypercar cannot use its top speed in Monaco's hairpins). */
   private estLap(): number {
-    return this.track.lapLength / (this.player.topSpeed * 0.76);
+    // Safe speeds assume a base car's grip; a grippier (higher-class) car corners faster by the square root.
+    const t = this.track, top = this.player.topSpeed * 0.76, ds = t.length / t.n, corner = 0.9 * Math.sqrt(this.player.grip / 14.2);
+    const i0 = t.closed ? 0 : t.indexAt(t.startS), i1 = t.closed ? t.n : t.indexAt(t.finishS);
+    let time = 0;
+    for (let i = i0; i < i1; i++) time += ds / Math.min(top, t.safeSpeed[i] * corner);
+    return time;
   }
 
   private chronoStart(): number {
@@ -390,7 +397,7 @@ export class Race {
   private remotePilots = new Map<number, AIDriver>();
 
   private tryUltimate(k: Kart): void {
-    const lap = Math.max(1, k.lapOf(this.track.lapLength));
+    const lap = Math.max(1, this.track.legOf(k.raceDist, ultLeg(k)));
     if (k.ult < 1 || k.ultLapUsed === lap || k.busted || k.ultTime > 0 || k.ultWindup > 0 || k.finished) return;
     k.ult = 0;
     k.ultLapUsed = lap;

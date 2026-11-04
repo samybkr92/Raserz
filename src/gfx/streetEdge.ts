@@ -117,7 +117,8 @@ export function buildStreetEdges(track: Track, style: StreetStyle = streetStyle(
 
   // Street trees in square iron grates, behind the railing.
   if (withTrees && style.trees.length) {
-    const trees: StreetTree[] = [];
+    // Trees go in 1.5 km pieces along the route so a long stage only draws the stretch in view.
+    const pieces = new Map<number, StreetTree[]>();
     const grates: THREE.Matrix4[] = [];
     let k = 0;
     const skip = (s: number) => (track.closed ? Math.min(s, track.length - s) < 30 : Math.abs(s - track.startS) < 30 || Math.abs(s - track.finishS) < 30);
@@ -129,12 +130,14 @@ export function buildStreetEdges(track: Track, style: StreetStyle = streetStyle(
         p.y += KERB_H;
         const t = track.tangents[i];
         const yaw = Math.atan2(t.x, t.z);
-        trees.push({ p, yaw, species: style.trees[k++ % style.trees.length], scale: 0.88 + ((k * 37) % 10) * 0.025 });
+        const piece = Math.floor(s / 1500);
+        if (!pieces.has(piece)) pieces.set(piece, []);
+        pieces.get(piece)!.push({ p, yaw, species: style.trees[k++ % style.trees.length], scale: 0.88 + ((k * 37) % 10) * 0.025 });
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
         grates.push(new THREE.Matrix4().compose(p.clone().setY(p.y + 0.012), q, one));
       }
     }
-    group.add(buildStreetTrees(trees));
+    for (const list of pieces.values()) group.add(buildStreetTrees(list));
     const grate = new THREE.InstancedMesh(new THREE.BoxGeometry(1.3, 0.02, 1.3), new THREE.MeshStandardMaterial({ color: 0x1d1e20, metalness: 0.6, roughness: 0.6 }), grates.length);
     grates.forEach((g, i) => grate.setMatrixAt(i, g));
     grate.computeBoundingSphere();

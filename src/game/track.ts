@@ -7,6 +7,9 @@ import { REAL_TRACKS, type RealTrack } from '../data/realTracks';
 import { atmosphereFor } from '../data/atmosphere';
 
 /** A stunt ramp on half the road: a kicker launches straight, a roll ramp is tilted and throws the car into a barrel roll. */
+/** A stage's once-per-lap rules (ultimates) reset every this many metres. */
+export const STAGE_LEG = 3000;
+
 export interface Ramp { s: number; lat: number; half: number; len: number; h: number; kind: 'kicker' | 'roll'; side: number }
 
 /** Standing water on a wet road: an ellipse len x w metres at lap distance s, lateral offset lat. */
@@ -92,6 +95,12 @@ export class Track {
   private grid = new Map<string, number[]>();
 
   /** Race distance of one lap (loop) or of the whole stage (start line to finish line). */
+  /** Which leg a distance falls in, for once-per-lap rules (an ultimate): a lap on a circuit, every 3 km of a stage. */
+  legOf(raceDist: number, leg = STAGE_LEG): number { return Math.floor(raceDist / (this.closed ? this.lapLength : leg)) + 1; }
+
+  /** How far through the current leg, 0..1. */
+  legFrac(raceDist: number): number { const L = this.closed ? this.lapLength : STAGE_LEG; return (((raceDist % L) + L) % L) / L; }
+
   get lapLength(): number { return this.closed ? this.length : this.finishS - this.startS; }
 
   /** Neighbour index: wraps on a loop, clamps at the ends of a stage. */

@@ -42,9 +42,19 @@ TERRAIN = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.p
 CITIES: dict[str, dict] = {
     # The arcaded harbour front (Boulevard Zighoud Youcef / Che Guevara) above the port, back along Benboulaid;
     # Maqam Echahid lit on its hill to the south, the white city and Kasbah climbing behind.
-    'algiers': dict(center=(36.7770, 3.0612), coast=True, terrain=9000, prefer=['Zighoud', 'Guevara', 'Benboulai', 'Abane'],
-                    via=[(36.7735, 3.0610), (36.7800, 3.0612), (36.7800, 3.0601), (36.7735, 3.0598)],
-                    landmarks=[('maqam-echahid', 36.7456, 3.0697), ('grande-poste', 36.7729, 3.0588), ('ketchaoua', 36.7853, 3.0608), ('port-cranes', 36.7680, 3.0640)]),
+    # Algiers stage: from Bouzaréah village and its observatory high over the whole bay, past Notre-Dame d'Afrique on its cliff, down the Bab El Oued seafront past the Casbah and the
+    # arcades of the Front de Mer, up the Telemly hill road to Maqam Echahid, down by the Jardin d'Essai to the
+    # Sablettes and along the bay to Djamaa El Djazair.
+    'algiers': dict(center=(36.7770, 3.0612), coast=True, terrain=14000,
+                    route=[(36.7903, 3.0173), (36.8031, 3.0268), (36.8019, 3.0428), (36.8040, 3.0470), (36.7945, 3.0560), (36.7883, 3.0640), (36.7858, 3.0624),
+                           (36.7809, 3.0613), (36.7729, 3.0588), (36.7710, 3.0511), (36.7624, 3.0471), (36.7502, 3.0551),
+                           (36.7457, 3.0697), (36.7467, 3.0727), (36.7451, 3.1058), (36.7348, 3.1403)],
+                    area=(36.770, 3.080, 7500),
+                    sights=[('Bouzaréah', 36.7903, 3.0173), ('Observatoire', 36.8031, 3.0268), ("Notre-Dame d'Afrique", 36.8019, 3.0428), ('Bab El Oued', 36.7945, 3.0560), ('Kasbah', 36.7858, 3.0624),
+                            ('Front de Mer', 36.7809, 3.0613), ('Telemly', 36.7710, 3.0511), ('Maqam Echahid', 36.7457, 3.0697),
+                            ("Jardin d'Essai", 36.7467, 3.0727), ('Les Sablettes', 36.7451, 3.1058), ('Djamaa El Djazair', 36.7348, 3.1403)],
+                    landmarks=[('notre-dame-afrique', 36.8012, 3.0420), ('maqam-echahid', 36.7456, 3.0697), ('ketchaoua', 36.7853, 3.0608),
+                               ('port-cranes', 36.7680, 3.0640), ('djamaa-el-djazair', 36.7347, 3.1403)]),
     'tokyo': dict(center=(35.6600, 139.7010), landmarks=[('shibuya-crossing', 35.6595, 139.7005), ('tokyo-tower', 35.6586, 139.7454)]),
     'rocky': dict(center=(51.1770, -115.5700), terrain=14000, landmarks=[('cascade-mountain', 51.2210, -115.5590)]),
     'london': dict(center=(51.5010, -0.1230), river=True, landmarks=[('big-ben', 51.5007, -0.1246), ('london-eye', 51.5033, -0.1196)]),
@@ -80,6 +90,8 @@ CITIES: dict[str, dict] = {
     'bejaia': dict(center=(36.7525, 5.0840), coast=True, terrain=14000,
                    route=[(36.7631, 5.0756), (36.7549, 5.0408), (36.7319, 5.0518), (36.7215, 5.0678), (36.7432, 5.0550), (36.7524, 5.0854), (36.7571, 5.0937)],
                    area=(36.775, 5.022, 8000),
+                   sights=[('Yemma Gouraya', 36.7631, 5.0756), ('Tala Merkha', 36.7549, 5.0408), ('Ighil Ouazzoug', 36.7319, 5.0518),
+                           ('Iryahen', 36.7215, 5.0678), ('Ihaddaden', 36.7432, 5.0550), ('Old Town', 36.7524, 5.0854), ('Brise de Mer', 36.7571, 5.0937)],
                    landmarks=[('cap-carbon', 36.7769, 5.1047), ('yemma-gouraya', 36.7631, 5.0756), ('port-bejaia', 36.7465, 5.0920)]),
     # Monte-Carlo: the loop search centres on the casino quarter (Monaco's old town is too tight for a full lap).
     'monaco': dict(center=(43.7384, 7.4246), coast=True, terrain=9000, search=(43.7405, 7.4270), minlen=1600,
@@ -702,6 +714,13 @@ def bake(tid: str, preview_dir: Path | None) -> dict:
         names.append(e['name'])
     # Real elevation along the loop, smoothed and grade-limited for driving.
     elev = np.array([dem.at(*proj.ll(x, z)) for x, z in rs])
+    # Terrain tiles carry junk depths along some shores (thousands of metres below the sea). A road is never under the
+    # sea, and a lone sample far off its neighbours is an artefact, not a cliff: clamp, then replace such outliers.
+    elev = np.maximum(elev, 0.0 if cfg.get('coast') else elev.min())
+    w = 15
+    padded = np.concatenate([np.full(w, elev[0]), elev, np.full(w, elev[-1])])
+    med = np.array([np.median(padded[i:i + 2 * w + 1]) for i in range(len(elev))])
+    elev = np.where(np.abs(elev - med) > 25, med, elev)
     k = 9
     for _ in range(3):
         pad = (np.full(k, elev[0]), np.full(k, elev[-1])) if stage else (elev[-k:], elev[:k])
@@ -716,6 +735,14 @@ def bake(tid: str, preview_dir: Path | None) -> dict:
             runs.append([nme, i, i])
     named = sorted([r for r in runs if r[0]], key=lambda r: r[1] - r[2])[:3]
     sectors = sorted([{'at': round(r[1] / len(rs), 3), 'name': r[0]} for r in named], key=lambda s: s['at'])
+    if stage and cfg.get('sights'):
+        # A stage's sectors are the places it runs through, named as people know them, where it passes each one.
+        sectors = []
+        for nme, a, b in cfg['sights']:
+            x, z = proj.xz(a, b)
+            i = int(np.argmin(((rs - (x, z)) ** 2).sum(1)))
+            sectors.append({'at': 0.0 if not sectors else round(i / len(rs), 3), 'name': nme})
+        sectors.sort(key=lambda s: s['at'])
 
     # ---------------- city data around the circuit
     mx = float(np.abs(rs).max())

@@ -82,7 +82,8 @@ describe('Raserz Core Career, Economy & Tournament Logic', () => {
       assert.ok(ARCH_SPECS[tr.id], `Missing ARCH_SPECS for city track ${tr.id}`);
     }
 
-    const track = new Track(TRACKS[0]);
+    // A circuit (Algiers, the first place, is a point-to-point stage sampled by its length).
+    const track = new Track(TRACKS.find((t) => t.id === 'tokyo')!);
     assert.ok(track.points.length === 2400);
     assert.ok(track.safeSpeed.length === 2400);
 
@@ -131,13 +132,15 @@ describe('Raserz Core Career, Economy & Tournament Logic', () => {
     // Verify smooth elevation without stair-step jumps across city tracks
     for (const def of TRACKS.slice(0, 6)) {
       const tr = new Track(def);
-      let maxStep = 0;
-      for (let i = 0; i < tr.points.length; i++) {
-        const next = tr.points[(i + 1) % tr.points.length];
-        const dy = Math.abs(next.y - tr.points[i].y);
-        if (dy > maxStep) maxStep = dy;
+      // Grade between neighbouring samples (a stage's two ends are not neighbours).
+      let maxGrade = 0;
+      const last = tr.closed ? tr.points.length : tr.points.length - 1;
+      for (let i = 0; i < last; i++) {
+        const a = tr.points[i], next = tr.points[(i + 1) % tr.points.length];
+        const grade = Math.abs(next.y - a.y) / Math.max(Math.hypot(next.x - a.x, next.z - a.z), 1e-3);
+        if (grade > maxGrade) maxGrade = grade;
       }
-      assert.ok(maxStep < 0.25, `Track ${def.id} has stair-step elevation spike of ${maxStep.toFixed(3)}m between adjacent samples`);
+      assert.ok(maxGrade < 0.35, `Track ${def.id} has a stair-step elevation spike (${(maxGrade * 100).toFixed(0)} % between adjacent samples)`);
     }
   });
 

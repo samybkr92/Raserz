@@ -39,8 +39,9 @@ function runRace(opts: { track: string; format: Format; drivers: string[]; cls?:
 }
 
 describe('race engine', () => {
-  it('standard 8-car race on Algiers finishes cleanly with pods, ultimates and jumps', () => {
-    const { race, stats } = runRace({ track: 'algiers', format: 'standard', drivers: ['amine', 'teko', 'rook', 'mila', 'ox', 'gena', 'vera', 'dread'] });
+  // A circuit race (Algiers is now a point-to-point stage, covered by the stage tests).
+  it('standard 8-car race on Marrakech finishes cleanly with pods, ultimates and jumps', () => {
+    const { race, stats } = runRace({ track: 'marrakech', format: 'standard', drivers: ['amine', 'teko', 'rook', 'mila', 'ox', 'gena', 'vera', 'dread'] });
     const res = race.outcome!;
     expect(race.done).toBe(true);
     expect(stats.nan).toBe(false);
@@ -95,8 +96,18 @@ describe('race engine', () => {
       expect(bendS).toBeGreaterThan(0);
       at(race, samy, bendS); at(race, race.player, bendS + 15);
       expect(ai.think(1 / 60).ult).toBe(true); }
-    // 3. Final lap, trailing, inside the Kasbah sector.
+    // 3. End game, trailing: in the run-in of the Algiers stage (the last fifth)...
     { const { race, samy, ai, t } = make();
+      if (!t.closed) {
+        const sIn = t.startS + t.lapLength * 0.9;
+        at(race, samy, sIn); at(race, race.player, sIn + 120);
+        expect(ai.think(1 / 60).ult).toBe(true);
+        // ...but not halfway down the stage when the player is far ahead on a straight.
+        const sMid = t.startS + t.lapLength * 0.5;
+        at(race, samy, sMid); at(race, race.player, sMid + 400);
+        expect(ai.think(1 / 60).ult).toBe(false);
+        return;
+      }
       const kasbah = t.sectors.findIndex((x) => x.name === 'Kasbah');
       // Real-street Algiers has no "Kasbah" sector: Samy then uses the middle of the lap.
       const sIn = kasbah >= 0 ? t.dist[t.sectorAt.findIndex((x, i) => x === kasbah && i > 0)] + 40 : t.length * 0.5;

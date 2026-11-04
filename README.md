@@ -51,7 +51,15 @@ Menus are fully navigable with D-pad/arrows; LB/RB switch tabs.
 - **Race formats:** Standard (12 cars, 2 laps), Elimination (last place out every 15 s),
   Chronometer (solo lap, checkpoint gates add time), Boss 1v1, tournament heats.
 - **Power-Up Pods (25):** `src/data/powerups.ts`, behaviour in `src/game/pods.ts`.
-- **Signature Ultimates (22):** 5 s, once per lap, re-arm on the line — `src/game/ultimates.ts`.
+- **Signature Ultimates (22):** 5 s, once per lap, re-arm on the line — `src/game/ultimates.ts`. On a
+  point-to-point stage they come back every 3 km instead (Samy's Time Stop every 6 km).
+- **Stages:** Algiers and Bejaia are point-to-point runs through the real city, about 10 min in a 250 HP car
+  and 6 min in a 1000 HP one (a stage is one run; the HUD names the sight you are passing).
+  Algiers (23.7 km): Bouzaréah and its observatory high over the bay, Notre-Dame d'Afrique, the Bab El Oued
+  seafront, the Kasbah, the Front de Mer arcades, the Telemly hill road, Maqam Echahid, the Jardin d'Essai,
+  the Sablettes, and the finish at Djamaa El Djazair. Bejaia (23.5 km): Yemma Gouraya, the hill villages
+  (Tala Merkha, Ighil Ouazzoug, Iryahen, Ihaddaden), the old town and Brise de Mer. Routes are set by
+  waypoints in `tools/maps/bake.py` (`route`, `sights`) and baked onto the real road network.
 - **Story:** Leo and Eva share one career. 29 chapters, one per place, in four power classes: 20 end
   in a 1v1 with a rival who then joins the crew (and can be driven), 9 in an elimination showdown.
   Then Samy: Algiers (medium-hard) and the final test in Bejaia (very hard, the only race ever run

@@ -58,6 +58,10 @@ export const DRIFT_COLORS = [0xffffff, 0x38bdf8, 0xf43f5e, 0xc084fc];
 export const RADIUS = 1.4;
 export const ULT_SECONDS = 5;
 
+/** How a power class shows on the clock: top speed rises with horsepower, and so does grip (the faster classes carry
+ *  aero), so a 1000 HP car is quicker through the bends as well as on the straights. */
+export const CLASS_SCALE = { base: 24.6, speed: 0.0416, grip: 0.0006 };
+
 export class Kart {
   readonly id: number;
   readonly setup: KartSetup;
@@ -148,10 +152,11 @@ export class Kart {
     const { levels: lv, car, driver, cls } = setup;
     const talent = 1 + (driver.stat - 350) * 0.0015;
     const ai = setup.isPlayer ? 1 : setup.skill;
-    this.topSpeed = (29.5 + cls * 0.022 + lv.speed * 1.25) * (car.feel.speed ?? 1) * ai;
+    const C = CLASS_SCALE;
+    this.topSpeed = (C.base + cls * C.speed + lv.speed * 1.25) * (car.feel.speed ?? 1) * ai;
     this.accel = (23.0 + cls * 0.015 + lv.accel * 1.55) * car.feel.accel * talent * ai;
     this.turnRate = 2.75 * (1 + lv.handling * 0.048) * car.feel.handling * talent;
-    this.grip = 14.2 * (1 + lv.handling * 0.065);
+    this.grip = 14.2 * (1 + lv.handling * 0.065) * (1 + (cls - 250) * C.grip);
     this.armor = lv.armor;
     this.mass = car.feel.weight;
   }

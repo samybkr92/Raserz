@@ -65,4 +65,31 @@ describe('point-to-point stage', () => {
     for (let i = 0; i < 600; i++) { r.update(DT, { throttle: 1, steer: 0, drift: false, nitro: false, item: false, ult: false }); r.events = []; }
     for (const k of r.karts.filter((k) => k.finished)) expect(k.hit.s).toBeLessThan(r.track.length - 1);
   });
+
+  it('the real stages run through their sights in order, at a 10 min (250 HP) length', () => {
+    const want: Record<string, string[]> = {
+      algiers: ['Bouzaréah', "Notre-Dame d'Afrique", 'Bab El Oued', 'Kasbah', 'Front de Mer', 'Telemly', 'Maqam Echahid', "Jardin d'Essai", 'Les Sablettes', 'Djamaa El Djazair'],
+      bejaia: ['Yemma Gouraya', 'Tala Merkha', 'Ighil Ouazzoug', 'Iryahen', 'Ihaddaden', 'Old Town', 'Brise de Mer'],
+    };
+    for (const [id, sights] of Object.entries(want)) {
+      const t = new Track(trackById(id));
+      expect(t.closed, id).toBe(false);
+      // ~10 min at a 250 HP car's ~145 km/h average, ~6 min for a hypercar.
+      expect(t.lapLength, id).toBeGreaterThan(22000);
+      expect(t.lapLength, id).toBeLessThan(26000);
+      const names = t.sectors.map((x) => x.name);
+      const order = sights.map((n) => names.indexOf(n));
+      expect(order.every((i) => i >= 0), `${id} sights ${names.join(', ')}`).toBe(true);
+      expect([...order].sort((a, b) => a - b), id).toEqual(order);
+    }
+  });
+
+  it('ultimates come back every 3 km of a stage, Samy\'s Time Stop every 6 km', () => {
+    const t = new Track(trackById('algiers'));
+    expect(t.legOf(100)).toBe(1);
+    expect(t.legOf(3100)).toBe(2);
+    expect(t.legOf(3100, 6000)).toBe(1);
+    expect(t.legOf(6100, 6000)).toBe(2);
+  });
 });
+

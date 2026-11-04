@@ -287,7 +287,7 @@ export async function buildTrackView(track: Track, density: number, quality: 'lo
     wet: { mats: wetMats, flat },
     update(dt, time, cam) {
       lights.update(dt, time, cam);
-      city?.update(dt, time);
+      city?.update(dt, time, cam);
       for (const w of water) {
         const n = (w.material as THREE.MeshStandardMaterial).normalMap!;
         n.offset.x = time * 0.0045;

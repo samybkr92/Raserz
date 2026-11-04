@@ -7,7 +7,8 @@ import {
   setupToWire, wireToConfig, encodeEvents, encodeSnapshot, applySnapshot, encodeResult, decodeResult, mergeRemote, ControlBuffer, type WireConfig,
 } from '../src/net/sync';
 
-function wire(format: Format, track = 'algiers'): WireConfig {
+// A circuit: the online race test needs a short lap (Algiers is a 23 km stage now).
+function wire(format: Format, track = 'marrakech'): WireConfig {
   const host = { ...setupToWire(aiSetup('teko', 250, 0.5), 'host'), tag: 'HOST' };
   const guest = { ...setupToWire(aiSetup('mila', 250, 0.5), 'p1'), tag: 'GUEST' };
   const ais = ['rook', 'amine', 'samy'].map((id) => setupToWire(aiSetup(id, 250, 0.4), ''));

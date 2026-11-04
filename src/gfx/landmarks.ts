@@ -670,10 +670,131 @@ function route66(): THREE.Group {
 }
 
 /** Iconic landmark at real scale (null where the real terrain or real buildings already show it). */
+/** Notre-Dame d'Afrique: the neo-Byzantine basilica on its cliff above Bab El Oued, ochre stone banded in rose,
+ *  a silver dome on a drum over the crossing, the square bell tower at the front with its own small dome. */
+function notreDameAfrique(): THREE.Group {
+  const g = new THREE.Group();
+  const ochre = mat(0xd9b98a, { rough: 0.85 });
+  const band = mat(0xb47a5e, { rough: 0.85 });
+  const silver = mat(0xb9c2c8, { rough: 0.35, metal: 0.65 });
+  // Nave and transept with banded walls (thin courses of darker stone).
+  g.add(mesh(new THREE.BoxGeometry(16, 20, 46), ochre, 0, 10, 0));
+  g.add(mesh(new THREE.BoxGeometry(32, 18, 14), ochre, 0, 9, 4));
+  for (const y of [4, 8, 12, 16]) {
+    g.add(mesh(new THREE.BoxGeometry(16.3, 0.7, 46.3), band, 0, y, 0));
+    g.add(mesh(new THREE.BoxGeometry(32.3, 0.7, 14.3), band, 0, y, 4));
+  }
+  // Apse at the back.
+  g.add(mesh(new THREE.CylinderGeometry(8, 8, 18, 20, 1, false, 0, Math.PI), ochre, 0, 9, 23));
+  // Drum and dome over the crossing.
+  g.add(mesh(new THREE.CylinderGeometry(8.5, 9, 7, 16), ochre, 0, 23.5, 4));
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    g.add(mesh(new THREE.BoxGeometry(1.2, 3.2, 0.4), mat(0x2b2620, { rough: 0.6 }), Math.sin(a) * 8.75, 23.5, 4 + Math.cos(a) * 8.75).rotateY(a));
+  }
+  g.add(mesh(new THREE.SphereGeometry(8.6, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), silver, 0, 27, 4));
+  g.add(mesh(new THREE.CylinderGeometry(0.5, 0.7, 4, 8), silver, 0, 37, 4));
+  g.add(mesh(new THREE.BoxGeometry(0.4, 2.4, 0.4), mat(0xd8c07a, { metal: 0.8, rough: 0.3 }), 0, 40, 4));
+  g.add(mesh(new THREE.BoxGeometry(1.6, 0.4, 0.4), mat(0xd8c07a, { metal: 0.8, rough: 0.3 }), 0, 40.4, 4));
+  // Bell tower at the front, with a smaller dome.
+  g.add(mesh(new THREE.BoxGeometry(9, 32, 9), ochre, 0, 16, -27));
+  for (const y of [6, 12, 18, 24]) g.add(mesh(new THREE.BoxGeometry(9.3, 0.7, 9.3), band, 0, y, -27));
+  for (const [x, z, r] of [[0, -31.6, 0], [0, -22.4, 0], [4.6, -27, Math.PI / 2], [-4.6, -27, Math.PI / 2]] as const) {
+    g.add(mesh(new THREE.BoxGeometry(2.4, 5, 0.3), mat(0x2b2620, { rough: 0.6 }), x, 27, z).rotateY(r));
+  }
+  g.add(mesh(new THREE.CylinderGeometry(3.8, 4.4, 3, 12), ochre, 0, 33.5, -27));
+  g.add(mesh(new THREE.SphereGeometry(3.8, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), silver, 0, 35, -27));
+  // Terrace and steps on the cliff top.
+  g.add(mesh(new THREE.BoxGeometry(44, 1.2, 70), mat(0xcbbfa8, { rough: 0.9 }), 0, 0.3, -4));
+  // Long axis along x, the way the placer lines a model up with the real footprint's long side.
+  g.rotation.y = Math.PI / 2;
+  const out = new THREE.Group();
+  out.add(g);
+  return out;
+}
+
+/** Djamaa El Djazair, the Great Mosque of Algiers on the bay: a square prayer hall under a broad white dome on an
+ *  octagonal drum, the arcaded court, and the 265 m minaret, its shaft in a fine geometric lattice, with a lit
+ *  lantern and a red aviation beacon at the top. */
+function djamaaElDjazair(): THREE.Group {
+  const g = new THREE.Group();
+  const white = mat(0xf1eee6, { rough: 0.7 });
+  const pale = mat(0xe2ded4, { rough: 0.75 });
+  const glass = mat(0x8ea4b4, { rough: 0.2, metal: 0.6 });
+  // Prayer hall and its dome.
+  g.add(mesh(new THREE.BoxGeometry(140, 26, 140), white, 0, 13, 0));
+  g.add(mesh(new THREE.BoxGeometry(142, 2, 142), pale, 0, 26, 0));
+  g.add(mesh(new THREE.CylinderGeometry(30, 32, 14, 8), white, 0, 33, 0));
+  g.add(mesh(new THREE.CylinderGeometry(30.5, 30.5, 3, 8), glass, 0, 36, 0));
+  g.add(mesh(new THREE.SphereGeometry(29, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xf6f4ef, { rough: 0.45 }), 0, 40, 0));
+  g.add(mesh(new THREE.CylinderGeometry(2.4, 3.2, 6, 12), pale, 0, 71, 0));
+  // Arcaded court between the hall and the minaret.
+  for (const x of [-60, 60]) g.add(mesh(new THREE.BoxGeometry(14, 14, 130), pale, x, 7, -140));
+  g.add(mesh(new THREE.BoxGeometry(134, 14, 14), pale, 0, 7, -208));
+  g.add(mesh(new THREE.BoxGeometry(120, 0.6, 130), mat(0xd9d4c8, { rough: 0.6 }), 0, 0.3, -140));
+  // The minaret: lattice shaft (a canvas pattern), four stages, the lantern, the finial and the beacon.
+  const lat = latticeTexture();
+  const shaft = new THREE.MeshStandardMaterial({ color: 0xf3f0e9, map: lat, roughness: 0.6 });
+  const mz = -260;
+  let y = 0;
+  for (const [h, w] of [[70, 27], [70, 26], [70, 25], [30, 24]] as const) {
+    const m = mesh(new THREE.BoxGeometry(w, h, w), shaft, 0, y + h / 2, mz);
+    const uv = m.geometry.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / 12), uv.getY(i) * (h / 12));
+    g.add(m);
+    y += h;
+    g.add(mesh(new THREE.BoxGeometry(w + 1.4, 1.6, w + 1.4), pale, 0, y, mz));
+  }
+  const lantern = mat(0xfff1d2, { emissive: 0xffe6b8, ei: 1.6, rough: 0.3 });
+  g.add(mesh(new THREE.BoxGeometry(21, 14, 21), lantern, 0, y + 7, mz));
+  g.add(mesh(new THREE.BoxGeometry(23, 1.6, 23), pale, 0, y + 14.8, mz));
+  g.add(mesh(new THREE.CylinderGeometry(6, 8, 8, 8), white, 0, y + 19.5, mz));
+  g.add(mesh(new THREE.SphereGeometry(6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), white, 0, y + 23.5, mz));
+  g.add(mesh(new THREE.CylinderGeometry(0.4, 0.8, 9, 8), mat(0xd8c07a, { metal: 0.8, rough: 0.3 }), 0, y + 33, mz));
+  const beacon = new THREE.Group();
+  beacon.userData.blink = 1.8;
+  const red = halo(0xff2a1a, 40);
+  red.position.set(0, y + 38.5, mz);
+  beacon.add(red);
+  beacon.add(mesh(new THREE.SphereGeometry(1, 8, 6), mat(0xff3020, { emissive: 0xff2a1a, ei: 6 }), 0, y + 38.5, mz));
+  g.add(beacon);
+  return g;
+}
+
+/** A pierced geometric screen: eight-point stars in a square grid, white stone over shadow. */
+function latticeTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#f3f0e9';
+  x.fillRect(0, 0, 128, 128);
+  x.fillStyle = '#7f8790';
+  for (const [cx, cy] of [[32, 32], [96, 32], [32, 96], [96, 96]]) {
+    for (const r of [0, Math.PI / 4]) {
+      x.save();
+      x.translate(cx, cy);
+      x.rotate(r);
+      x.fillRect(-13, -13, 26, 26);
+      x.restore();
+    }
+  }
+  x.fillStyle = '#f3f0e9';
+  for (const [cx, cy] of [[32, 32], [96, 32], [32, 96], [96, 96]]) { x.beginPath(); x.arc(cx, cy, 7, 0, Math.PI * 2); x.fill(); }
+  x.fillStyle = '#9aa1a8';
+  for (const [cx, cy] of [[0, 0], [64, 0], [0, 64], [64, 64], [128, 0], [0, 128], [128, 128], [64, 128], [128, 64]]) x.fillRect(cx - 4, cy - 4, 8, 8);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
 export function cityLandmark(name: string, rand: Rand): { obj: THREE.Object3D; clear: number } | null {
   void rand;
   switch (name) {
     case 'maqam-echahid': return { obj: fit(maqamEchahid(), 92), clear: 45 };
+    case 'notre-dame-afrique': return { obj: notreDameAfrique(), clear: 40 };
+    case 'djamaa-el-djazair': return { obj: djamaaElDjazair(), clear: 0 };
     case 'ketchaoua': { const g = new THREE.Group(); for (const x of [-14, 14]) { const m = minaret(30, 0xf6f2ea, 0x2f8a5a); m.position.x = x; g.add(m); } return { obj: g, clear: 0 }; }
     case 'tokyo-tower': return { obj: fit(tower(80, 0xff4a2b, 5), 333), clear: 55 };
     case 'big-ben': return { obj: fit(clockTower(), 96), clear: 14 };
